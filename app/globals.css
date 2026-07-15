@@ -1,1 +1,185 @@
 @import "tailwindcss";
+
+@theme {
+  --font-pretendard: var(--font-pretendard-local), sans-serif;
+
+  --color-pri-50: #fff9e6;
+  --color-pri-100: #ffecb2;
+  --color-pri-200: #ffe38c;
+  --color-pri-300: #ffd658;
+  --color-pri-400: #ffce37;
+  --color-pri-500: #ffc205;
+  --color-pri-600: #ffb301;
+  --color-pri-700: #ffa000;
+  --color-pri-800: #ff8f00;
+  --color-pri-900: #ff7000;
+
+  --color-secon-50: #faf5ea;
+  --color-secon-100: #eedfbf;
+  --color-secon-200: #e6d0a0;
+  --color-secon-300: #dbbb75;
+  --color-secon-400: #d4ad5a;
+  --color-secon-500: #c99931;
+  --color-secon-600: #b78b2d;
+  --color-secon-700: #8f6d23;
+  --color-secon-800: #6f541b;
+  --color-secon-900: #544015;
+
+  --color-gray-50: #fafafa;
+  --color-gray-100: #f4f4f4;
+  --color-gray-200: #dcdcdc;
+  --color-gray-300: #bfbfbf;
+  --color-gray-400: #9b9b9b;
+  --color-gray-500: #707070;
+  --color-gray-600: #474747;
+  --color-gray-700: #2e2e2e;
+  --color-gray-800: #1c1c1c;
+  --color-gray-900: #0f0f0f;
+
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-dim: rgb(0 0 0 / 60%);
+
+  --color-red-50: #fff7f5;
+  --color-red-200: #f8a89f;
+  --color-red-500: #ef422e;
+  --color-red-700: #aa2f21;
+  --color-red-900: #641c13;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  background-color: var(--color-white);
+}
+
+@layer utilities {
+  .typo-display1-sb-36 {
+    font-size: 36px;
+    font-weight: 600;
+    line-height: 150%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-display2-sb-32 {
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 150%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-display2-m-32 {
+    font-size: 32px;
+    font-weight: 500;
+    line-height: 150%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-display3-m-28 {
+    font-size: 28px;
+    font-weight: 500;
+    line-height: 150%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-head1-sb-24 {
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-head1-m-24 {
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-head2-sb-20 {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-head2-m-20 {
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-head3-m-18 {
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-head3-r-18 {
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-body1-b-15 {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-body1-sb-15 {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-body1-m-15 {
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-body1-r-15 {
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-body3-m-13 {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-body3-r-13 {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-caption1-m-11 {
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+
+  .typo-caption1-r-11 {
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 140%;
+    letter-spacing: -0.03em;
+  }
+}
