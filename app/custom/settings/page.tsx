@@ -23,15 +23,17 @@ export default function CustomSettingsPage() {
       title="나만의 노른자 동네 취향"
     >
       <div className="grid gap-3">
-        {["교통", "생활 편의", "안전", "소음", "인구 특성"].map((label, index) => (
-          <div
-            className="flex items-center justify-between rounded-lg border border-gray-200 bg-white p-4"
-            key={label}
-          >
-            <span>{index + 1}순위</span>
-            <strong>{label}</strong>
-          </div>
-        ))}
+        {["교통", "생활 편의", "안전", "소음", "인구 특성"].map(
+          (label, index) => (
+            <div
+              className="flex items-center justify-between rounded-lg border border-gray-200 bg-white p-4"
+              key={label}
+            >
+              <span>{index + 1}순위</span>
+              <strong>{label}</strong>
+            </div>
+          ),
+        )}
       </div>
       <Link
         className="rounded-lg bg-pri-500 px-5 py-3 text-center text-sm font-bold text-gray-900"
