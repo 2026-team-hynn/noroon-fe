@@ -5,3 +5,4 @@ build
 coverage
 yarn.lock
 next-env.d.ts
+README.md
