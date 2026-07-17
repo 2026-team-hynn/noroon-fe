@@ -1,0 +1,74 @@
+import type { RouteDetail } from "@/src/types/navigation";
+
+export const ROUTES = {
+  splash: "/",
+  onboarding: "/onboarding",
+  setup: "/setup",
+  setupEdit: "/setup/edit",
+  home: "/home",
+  search: "/search",
+  regionDetail: "/regions/sample-region",
+  compare: "/compare",
+  rankings: "/rankings",
+  customSettings: "/custom/settings",
+  customLoading: "/custom/loading",
+  customResults: "/custom/results",
+} as const;
+
+export const ROUTE_DETAILS: RouteDetail[] = [
+  {
+    href: ROUTES.onboarding,
+    title: "온보딩",
+    description: "위치 정보 활용 동의와 서비스 소개를 진행합니다.",
+  },
+  {
+    href: ROUTES.setup,
+    title: "초기 설정",
+    description: "예산, 자주 가는 지역, 이동 시간 등 탐색 조건을 입력합니다.",
+  },
+  {
+    href: ROUTES.setupEdit,
+    title: "내 노른자 동네 조건 수정",
+    description: "초기 설정에서 입력한 탐색 조건을 다시 수정합니다.",
+  },
+  {
+    href: ROUTES.home,
+    title: "홈",
+    description: "지도 기반으로 지역을 탐색하고 선택 지역 정보를 확인합니다.",
+  },
+  {
+    href: ROUTES.regionDetail,
+    title: "지역 상세",
+    description: "선택한 지역의 카테고리별 상세 분석 정보를 확인합니다.",
+  },
+  {
+    href: ROUTES.customSettings,
+    title: "맞춤 동네 설정",
+    description: "사용자가 중요하게 보는 조건의 우선순위를 설정합니다.",
+  },
+  {
+    href: ROUTES.customLoading,
+    title: "맞춤 동네 로딩",
+    description: "맞춤 동네 결과를 계산하는 동안 로딩 화면을 보여줍니다.",
+  },
+  {
+    href: ROUTES.customResults,
+    title: "맞춤 동네 결과",
+    description: "사용자 조건 기반의 추천 지역 결과를 확인합니다.",
+  },
+  {
+    href: ROUTES.compare,
+    title: "지역 비교",
+    description: "2~3개 지역을 비교함에 담아 지표를 비교합니다.",
+  },
+  {
+    href: ROUTES.rankings,
+    title: "랭킹",
+    description: "조건 내 점수 상위 지역 목록을 확인합니다.",
+  },
+  {
+    href: ROUTES.search,
+    title: "검색",
+    description: "지역 검색과 최근 검색 목록을 확인합니다.",
+  },
+];
