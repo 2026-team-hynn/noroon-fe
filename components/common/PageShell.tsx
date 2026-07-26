@@ -13,7 +13,7 @@ interface PageShellProps {
  * @param {PageShellProps} props - 페이지 헤더와 본문 콘텐츠입니다.
  * @returns {JSX.Element} - 라우트 확인용 기본 페이지 레이아웃입니다.
  * @note 실제 UI 구현 전까지 각 라우트의 책임을 명확하게 표시합니다.
- * @author noroon-fe
+ * @author 목소연
  */
 export default function PageShell({
   eyebrow,

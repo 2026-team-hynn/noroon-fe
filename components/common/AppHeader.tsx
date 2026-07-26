@@ -7,7 +7,7 @@ import { ROUTES } from "@/src/lib/routes";
  *
  * @returns {JSX.Element} - 노른 서비스의 기본 상단 내비게이션입니다.
  * @note 라우트 구조 검증을 위한 공통 헤더입니다.
- * @author noroon-fe
+ * @author 목소연
  */
 export default function AppHeader() {
   return (

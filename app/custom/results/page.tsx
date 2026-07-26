@@ -11,7 +11,7 @@ export const metadata: Metadata = {
  *
  * @returns {JSX.Element} - 사용자 조건 기반 추천 결과 페이지입니다.
  * @note 추천 지역 목록과 추천 근거를 함께 보여줍니다.
- * @author noroon-fe
+ * @author 목소연
  */
 export default function CustomResultsPage() {
   return (

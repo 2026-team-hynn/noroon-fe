@@ -11,7 +11,7 @@ export const metadata: Metadata = {
  *
  * @returns {JSX.Element} - 여러 지역의 비교 결과를 확인하는 페이지입니다.
  * @note 비교함에 담은 2~3개 지역의 주요 지표를 나란히 보여줍니다.
- * @author noroon-fe
+ * @author 목소연
  */
 export default function ComparePage() {
   return (

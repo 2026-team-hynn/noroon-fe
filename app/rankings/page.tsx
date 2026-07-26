@@ -11,7 +11,7 @@ export const metadata: Metadata = {
  *
  * @returns {JSX.Element} - 조건 내 상위 지역 랭킹을 보여주는 페이지입니다.
  * @note 점수 상위 지역 카드를 노출합니다.
- * @author noroon-fe
+ * @author 목소연
  */
 export default function RankingsPage() {
   return (

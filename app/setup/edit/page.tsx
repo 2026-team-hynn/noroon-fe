@@ -11,7 +11,7 @@ export const metadata: Metadata = {
  *
  * @returns {JSX.Element} - 초기 설정에서 입력한 정보를 수정하는 페이지입니다.
  * @note 예산, 주요 방문 지역, 최대 이동 시간 조건을 다시 설정합니다.
- * @author noroon-fe
+ * @author 목소연
  */
 export default function SetupEditPage() {
   return (

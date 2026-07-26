@@ -11,7 +11,7 @@ export const metadata: Metadata = {
  *
  * @returns {JSX.Element} - 지역의 세부 분석 정보를 제공하는 페이지입니다.
  * @note 홈 바텀시트의 상세 분석 버튼을 통해 진입합니다.
- * @author noroon-fe
+ * @author 목소연
  */
 export default function RegionDetailPage() {
   return (

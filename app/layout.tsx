@@ -92,7 +92,7 @@ export const metadata: Metadata = {
  * @param {{ children: React.ReactNode }} props - 앱 전체에 렌더링할 페이지입니다.
  * @returns {JSX.Element} - Pretendard 폰트와 전역 스타일을 적용한 루트 레이아웃입니다.
  * @note App Router의 최상위 레이아웃입니다.
- * @author noroon-fe
+ * @author 목소연
  */
 export default function RootLayout({
   children,

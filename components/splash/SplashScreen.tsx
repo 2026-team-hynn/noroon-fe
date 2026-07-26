@@ -13,7 +13,7 @@ const SPLASH_DURATION_MS = 1200;
  *
  * @returns {JSX.Element} - 초기 진입 시 로고를 잠깐 보여준 뒤 온보딩으로 이동하는 화면입니다.
  * @note 추후 온보딩 완료 여부가 저장되면 이동 목적지를 홈으로 분기할 수 있습니다.
- * @author noroon-fe
+ * @author 목소연
  */
 export default function SplashScreen() {
   const router = useRouter();
