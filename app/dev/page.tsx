@@ -5,12 +5,14 @@ import AppHeader from "@/components/common/AppHeader";
 import Button from "@/components/common/Button";
 import CancelButton from "@/components/common/CancelButton";
 import CompareResultChip from "@/components/common/CompareResultChip";
+import DetailCard from "@/components/common/DetailCard";
 import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
 import InfoButton from "@/components/common/InfoButton";
 import ModalTab from "@/components/common/ModalTab";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
+import Tooltip from "@/components/common/Tooltip";
 import IcCheck from "@/src/assets/icon/ic_check.svg";
 import IcDownload from "@/src/assets/icon/ic_download.svg";
 import IcNext from "@/src/assets/icon/ic_next.svg";
@@ -24,6 +26,8 @@ const BUTTON_STATES = [
   "progress",
   "icon",
 ] as const;
+
+const TOOLTIP_PREVIEW_CONTENT = "툴팁 내용입니다\n툴팁 내용입니다";
 
 /**
  * @component DevPage
@@ -301,6 +305,31 @@ export default function DevPage() {
                 <ModalTab className="w-full" label="캐시 삭제하기" />
               </div>
             </ButtonStateRow>
+
+            <ButtonStateRow title="Tooltip">
+              <div className="grid w-full gap-5">
+                <TooltipUsagePreview />
+                <div className="grid gap-3">
+                  <span className="typo-body3-m-13 text-gray-600">
+                    Variant 확인
+                  </span>
+                  <div className="flex flex-wrap items-start gap-4">
+                    <TooltipVariantPreview label="dark-left" leftAligned>
+                      <Tooltip
+                        content={TOOLTIP_PREVIEW_CONTENT}
+                        variant="dark-left"
+                      />
+                    </TooltipVariantPreview>
+                  </div>
+                </div>
+              </div>
+            </ButtonStateRow>
+
+            <ButtonStateRow title="DetailCard">
+              <div className="w-full max-w-[404px]">
+                <DetailCard lines={["2", "8"]} stationName="잠실역" />
+              </div>
+            </ButtonStateRow>
           </div>
         </ComponentSection>
 
@@ -472,6 +501,68 @@ function StationTagPreview({ title, lines }: StationTagPreviewProps) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+const TOOLTIP_USAGE_ROWS = [
+  { category: "교통", result: "수유동" },
+  { category: "생활 편의", result: "명동" },
+  { category: "안전", result: "이태원동" },
+  { category: "소음", result: "이태원동" },
+] as const;
+
+/**
+ * @component TooltipUsagePreview
+ *
+ * @returns {JSX.Element} - Figma 사용 예시를 따라 구성한 Tooltip 확인 영역입니다.
+ * @note 각 InfoButton을 누르면 Tooltip이 열리고 기본값인 5초 후 닫힙니다.
+ */
+function TooltipUsagePreview() {
+  return (
+    <div className="grid w-full max-w-[360px] rounded-lg bg-gray-900 p-4">
+      <div className="grid gap-2">
+        {TOOLTIP_USAGE_ROWS.map(({ category, result }) => (
+          <div className="flex items-center justify-between" key={category}>
+            <div className="flex items-center">
+              <span className="typo-body1-r-15 text-white">{category}</span>
+              <Tooltip
+                content={TOOLTIP_PREVIEW_CONTENT}
+                triggerLabel={`${category} 정보 보기`}
+              />
+            </div>
+            <span className="typo-body1-r-15 flex h-8 items-center rounded px-2 text-white bg-gray-700">
+              {result}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+interface TooltipVariantPreviewProps {
+  label: string;
+  children: React.ReactNode;
+  leftAligned?: boolean;
+}
+
+/**
+ * @component TooltipVariantPreview
+ *
+ * @param {TooltipVariantPreviewProps} props - variant 이름과 Tooltip 예시입니다.
+ * @returns {JSX.Element} - Tooltip 말풍선을 위한 개발용 확인 영역입니다.
+ * @note dev 페이지 내부에서만 사용하는 보조 컴포넌트입니다.
+ */
+function TooltipVariantPreview({
+  label,
+  children,
+  leftAligned = false,
+}: TooltipVariantPreviewProps) {
+  return (
+    <div className="grid w-[100px] justify-items-center gap-1 rounded-lg bg-gray-50 p-3">
+      <span className="typo-caption1-r-11 text-gray-500">{label}</span>
+      <div className={leftAligned ? "justify-self-start" : ""}>{children}</div>
     </div>
   );
 }
