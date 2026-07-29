@@ -1,7 +1,16 @@
 import { notFound } from "next/navigation";
 
+import AreaChip from "@/components/common/AreaChip";
 import AppHeader from "@/components/common/AppHeader";
 import Button from "@/components/common/Button";
+import CancelButton from "@/components/common/CancelButton";
+import CompareResultChip from "@/components/common/CompareResultChip";
+import EggScore from "@/components/common/EggScore";
+import FloatingActionButton from "@/components/common/FloatingActionButton";
+import InfoButton from "@/components/common/InfoButton";
+import ModalTab from "@/components/common/ModalTab";
+import StationTag from "@/components/common/StationTag";
+import TagButton from "@/components/common/TagButton";
 import IcCheck from "@/src/assets/icon/ic_check.svg";
 import IcDownload from "@/src/assets/icon/ic_download.svg";
 import IcNext from "@/src/assets/icon/ic_next.svg";
@@ -174,6 +183,128 @@ export default function DevPage() {
         </ComponentSection>
 
         <ComponentSection
+          description="담당한 Utility, Indicator, Chip 컴포넌트의 variant와 실제 조합 예시입니다."
+          title="Assigned common components"
+        >
+          <div className="grid gap-6">
+            <ButtonStateRow title="Utility buttons">
+              <div className="grid justify-items-center gap-2">
+                <CancelButton />
+                <span className="typo-caption1-r-11 text-gray-500">
+                  CancelButton
+                </span>
+              </div>
+              <div className="grid justify-items-center gap-2">
+                <InfoButton />
+                <span className="typo-caption1-r-11 text-gray-500">
+                  InfoButton
+                </span>
+              </div>
+              <div className="grid justify-items-center gap-2">
+                <FloatingActionButton variant="up" />
+                <span className="typo-caption1-r-11 text-gray-500">
+                  FAB / up
+                </span>
+              </div>
+              <div className="grid justify-items-center gap-2">
+                <FloatingActionButton variant="location" />
+                <span className="typo-caption1-r-11 text-gray-500">
+                  FAB / location
+                </span>
+              </div>
+            </ButtonStateRow>
+
+            <ButtonStateRow title="EggScore">
+              <div className="grid justify-items-center gap-2">
+                <EggScore score={82} />
+                <span className="typo-caption1-r-11 text-gray-500">small</span>
+              </div>
+              <div className="grid justify-items-center gap-2">
+                <EggScore size="large" score={82} topPercent={28} />
+                <span className="typo-caption1-r-11 text-gray-500">large</span>
+              </div>
+            </ButtonStateRow>
+
+            <ButtonStateRow title="AreaChip">
+              <div className="grid justify-items-center gap-2">
+                <AreaChip label="암사동" />
+                <span className="typo-caption1-r-11 text-gray-500">
+                  default / hover / press
+                </span>
+              </div>
+              <div className="grid justify-items-center gap-2">
+                <AreaChip label="암사동" selected />
+                <span className="typo-caption1-r-11 text-gray-500">
+                  selected
+                </span>
+              </div>
+            </ButtonStateRow>
+
+            <ButtonStateRow title="CompareResultChip">
+              <div className="grid justify-items-center gap-2 rounded-lg bg-gray-600 p-3">
+                <CompareResultChip label="명동" />
+                <span className="typo-caption1-r-11 text-gray-200">
+                  default / hover / press
+                </span>
+              </div>
+              <div className="grid justify-items-center gap-2 rounded-lg bg-gray-600 p-3">
+                <CompareResultChip empty label="비교 지역" />
+                <span className="typo-caption1-r-11 text-gray-200">empty</span>
+              </div>
+            </ButtonStateRow>
+
+            <ButtonStateRow title="TagButton">
+              <div className="grid w-full gap-4 rounded-lg bg-gray-500 p-4">
+                <TagButtonStatePreview label="s" size="s" />
+                <TagButtonStatePreview label="l" showOff size="l" />
+                <TagButtonStatePreview label="xl_v1" size="xl_v1" />
+                <TagButtonStatePreview label="xl_v2" size="xl_v2" />
+              </div>
+            </ButtonStateRow>
+
+            <ButtonStateRow title="StationTag">
+              <div className="grid w-full gap-4">
+                <StationTagPreview
+                  lines={["1", "2", "3", "4", "5", "6", "7", "8", "9"]}
+                  title="수도권 1–9호선"
+                />
+                <StationTagPreview
+                  lines={[
+                    "gj",
+                    "sb1",
+                    "sb2",
+                    "gc",
+                    "gh",
+                    "us",
+                    "sl",
+                    "gtx",
+                    "sh",
+                    "gp",
+                    "ic1",
+                    "uj",
+                    "ic2",
+                    "ye",
+                    "gg",
+                  ]}
+                  title="기타 노선"
+                />
+              </div>
+            </ButtonStateRow>
+
+            <ButtonStateRow title="ModalTab usage">
+              <div
+                aria-label="사용자 메뉴"
+                className="flex flex-col items-start rounded-lg bg-white p-2 shadow-[0_0_10px_rgb(0_0_0/10%)]"
+                role="tablist"
+              >
+                <ModalTab label="내 정보 수정하기" />
+                <ModalTab className="w-full" label="캐시 삭제하기" />
+              </div>
+            </ButtonStateRow>
+          </div>
+        </ComponentSection>
+
+        <ComponentSection
           description="실제 코드에서 바로 참고할 수 있는 사용 예시입니다."
           title="Usage snippets"
         >
@@ -274,6 +405,73 @@ function ButtonStateRow({ title, children }: ButtonStateRowProps) {
     <div className="grid gap-3 border-t border-gray-100 pt-4 first:border-t-0 first:pt-0">
       <h3 className="typo-body1-b-15">{title}</h3>
       <div className="flex flex-wrap items-center gap-3">{children}</div>
+    </div>
+  );
+}
+
+interface TagButtonStatePreviewProps {
+  label: string;
+  size: "s" | "l" | "xl_v1" | "xl_v2";
+  showOff?: boolean;
+}
+
+/**
+ * @component TagButtonStatePreview
+ *
+ * @param {TagButtonStatePreviewProps} props - 크기명과 off 상태 표시 여부입니다.
+ * @returns {JSX.Element} - TagButton의 Figma 상태를 크기별 한 행으로 표시합니다.
+ * @note dev 페이지 내부에서만 사용하는 보조 컴포넌트입니다.
+ */
+function TagButtonStatePreview({
+  label,
+  size,
+  showOff = false,
+}: TagButtonStatePreviewProps) {
+  const states = showOff
+    ? (["on", "off", "hover", "press"] as const)
+    : (["on", "hover", "press"] as const);
+
+  return (
+    <div className="grid grid-cols-[56px_1fr] items-center gap-3">
+      <span className="typo-body3-m-13 text-white">{label}</span>
+      <div className="flex flex-wrap gap-3">
+        {states.map((state) => (
+          <div className="grid justify-items-center gap-1" key={state}>
+            <TagButton label="연립다세대" size={size} state={state} />
+            <span className="typo-caption1-r-11 text-gray-200">{state}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type StationLine = React.ComponentProps<typeof StationTag>["line"];
+
+interface StationTagPreviewProps {
+  title: string;
+  lines: StationLine[];
+}
+
+/**
+ * @component StationTagPreview
+ *
+ * @param {StationTagPreviewProps} props - 노선 그룹명과 표시할 노선 목록입니다.
+ * @returns {JSX.Element} - StationTag를 노선 그룹별로 표시합니다.
+ * @note dev 페이지 내부에서만 사용하는 보조 컴포넌트입니다.
+ */
+function StationTagPreview({ title, lines }: StationTagPreviewProps) {
+  return (
+    <div className="grid gap-2">
+      <span className="typo-body3-m-13 text-gray-600">{title}</span>
+      <div className="flex flex-wrap items-start gap-3">
+        {lines.map((line) => (
+          <div className="grid justify-items-center gap-1" key={line}>
+            <StationTag line={line} />
+            <span className="typo-caption1-r-11 text-gray-500">{line}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
