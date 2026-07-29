@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, type ChangeEventHandler } from "react";
+import { useId, type ChangeEventHandler, type CSSProperties } from "react";
 
 import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcEgg from "@/src/assets/icon/ic_egg.svg";
 import IcMenu from "@/src/assets/icon/ic_menu_5x4.svg";
 import IcX from "@/src/assets/icon/ic_x.svg";
+import { COLORS } from "@/src/lib/colors";
 
 type AppHeaderVariant = "none" | "skip" | "home" | "search";
 
@@ -26,11 +27,14 @@ interface AppHeaderProps {
 const ICON_STROKE_WIDTH = 2;
 
 const HEADER_VARIANT_CLASS: Record<AppHeaderVariant, string> = {
-  none: "items-center bg-white px-1",
-  skip: "items-center justify-end bg-white px-4",
+  none: "items-center px-1",
+  skip: "items-center justify-end px-4",
   home: "items-center justify-center gap-2 px-4 py-1",
-  search: "items-center bg-white px-1 py-0.5",
+  search: "items-center px-1 py-0.5",
 };
+
+type AppHeaderColorStyle = CSSProperties &
+  Record<`--app-header-${string}`, string>;
 
 /**
  * @function joinClassNames
@@ -39,12 +43,57 @@ const HEADER_VARIANT_CLASS: Record<AppHeaderVariant, string> = {
  * @returns {string} - falsy 값을 제거하고 공백으로 병합한 className 문자열입니다.
  * @example joinClassNames("flex", condition && "hidden")
  * @note 외부 유틸 의존성 없이 Tailwind className을 조합하기 위한 내부 헬퍼입니다.
- * @author noroon-fe
+ * @author 목소연
  */
 function joinClassNames(
   ...classNames: Array<string | false | null | undefined>
 ): string {
   return classNames.filter(Boolean).join(" ");
+}
+
+/**
+ * @function createAlphaColor
+ *
+ * @param {string} hexColor - alpha를 적용할 HEX 컬러팔레트 토큰입니다.
+ * @param {number} alpha - 적용할 투명도 값입니다.
+ * @returns {string} - CSS rgb alpha 색상 문자열입니다.
+ * @example createAlphaColor(COLORS.common.black, 0.1)
+ * @note shadow처럼 alpha가 필요한 색상을 팔레트 토큰 기준으로 생성합니다.
+ * @author 목소연
+ */
+function createAlphaColor(hexColor: string, alpha: number): string {
+  const normalizedHexColor = hexColor.replace("#", "");
+  const red = Number.parseInt(normalizedHexColor.slice(0, 2), 16);
+  const green = Number.parseInt(normalizedHexColor.slice(2, 4), 16);
+  const blue = Number.parseInt(normalizedHexColor.slice(4, 6), 16);
+
+  return `rgb(${red} ${green} ${blue} / ${alpha})`;
+}
+
+/**
+ * @function createAppHeaderColorStyle
+ *
+ * @returns {AppHeaderColorStyle} - gnb가 사용하는 컬러팔레트 CSS variable입니다.
+ * @example createAppHeaderColorStyle()
+ * @note Tailwind arbitrary class가 참조할 CSS variable을 생성합니다.
+ * @author 목소연
+ */
+function createAppHeaderColorStyle(): AppHeaderColorStyle {
+  return {
+    "--app-header-bg": COLORS.common.white,
+    "--app-header-text": COLORS.common.black,
+    "--app-header-muted": COLORS.gray[400],
+    "--app-header-muted-hover": COLORS.gray[500],
+    "--app-header-muted-active": COLORS.gray[600],
+    "--app-header-search-bg": COLORS.gray[50],
+    "--app-header-search-press": COLORS.gray[100],
+    "--app-header-clear-bg": COLORS.gray[300],
+    "--app-header-clear-hover": COLORS.gray[400],
+    "--app-header-clear-active": COLORS.gray[500],
+    "--app-header-egg-bg": COLORS.secon[800],
+    "--app-header-egg-active": COLORS.secon[900],
+    "--app-header-shadow": createAlphaColor(COLORS.common.black, 0.1),
+  };
 }
 
 /**
@@ -54,7 +103,7 @@ function joinClassNames(
  * @returns {JSX.Element} - Figma 디자인 시스템 gnb 컴포넌트를 구현한 공통 앱 헤더입니다.
  * @example <AppHeader variant="home" searchPlaceholder="지역 명, 지하철 역" />
  * @note none이 기본 variant이며, skip은 우측 CTA가 있는 gnb로 사용합니다.
- * @author noroon-fe
+ * @author 목소연
  */
 export default function AppHeader({
   variant = "none",
@@ -71,20 +120,22 @@ export default function AppHeader({
 }: AppHeaderProps) {
   const hasSearchValue = searchValue.length > 0;
   const searchInputId = useId();
+  const appHeaderColorStyle = createAppHeaderColorStyle();
 
   return (
     <header
       className={joinClassNames(
-        "flex h-12 w-full shrink-0",
+        "flex h-12 w-full shrink-0 bg-[var(--app-header-bg)]",
         HEADER_VARIANT_CLASS[variant],
         className,
       )}
+      style={appHeaderColorStyle}
     >
       {variant === "none" && renderBackButton(onBackClick)}
 
       {variant === "skip" && (
         <button
-          className="flex h-11 items-center justify-center text-gray-400 transition-colors hover:text-gray-500 active:text-gray-600 typo-body1-r-15"
+          className="flex h-11 items-center justify-center text-[var(--app-header-muted)] transition-colors hover:text-[var(--app-header-muted-hover)] active:text-[var(--app-header-muted-active)] typo-body1-r-15"
           onClick={onCtaClick}
           type="button"
         >
@@ -95,7 +146,7 @@ export default function AppHeader({
       {variant === "home" && (
         <>
           <button
-            className="flex h-10 min-w-0 flex-1 items-center rounded-lg bg-white text-gray-400 shadow-[2px_4px_4px_rgba(0,0,0,0.1)] transition-colors hover:bg-gray-50 active:bg-gray-100"
+            className="flex h-10 min-w-0 flex-1 items-center rounded-lg bg-[var(--app-header-bg)] text-[var(--app-header-muted)] shadow-[2px_4px_4px_var(--app-header-shadow)] transition-colors hover:bg-[var(--app-header-search-bg)] active:bg-[var(--app-header-search-press)]"
             onClick={onHomeSearchClick}
             type="button"
           >
@@ -115,7 +166,7 @@ export default function AppHeader({
           </button>
           <button
             aria-label="노른 홈"
-            className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-secon-800 transition-colors hover:bg-secon-900 active:bg-secon-900"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--app-header-egg-bg)] transition-colors hover:bg-[var(--app-header-egg-active)] active:bg-[var(--app-header-egg-active)]"
             onClick={onEggClick}
             type="button"
           >
@@ -132,13 +183,13 @@ export default function AppHeader({
       {variant === "search" && (
         <>
           {renderBackButton(onBackClick)}
-          <div className="flex h-10 min-w-0 flex-1 items-center justify-between rounded-lg bg-gray-50">
+          <div className="flex h-10 min-w-0 flex-1 items-center justify-between rounded-lg bg-[var(--app-header-search-bg)]">
             <label className="sr-only" htmlFor={searchInputId}>
               검색어
             </label>
             <input
               id={searchInputId}
-              className="min-w-0 flex-1 bg-transparent px-3 text-black outline-none placeholder:text-gray-400 typo-body1-r-15"
+              className="min-w-0 flex-1 bg-transparent px-3 text-[var(--app-header-text)] outline-none placeholder:text-[var(--app-header-muted)] typo-body1-r-15"
               onChange={onSearchChange}
               placeholder={searchPlaceholder}
               readOnly={!onSearchChange}
@@ -147,11 +198,11 @@ export default function AppHeader({
             {hasSearchValue && (
               <button
                 aria-label="검색어 지우기"
-                className="flex size-11 shrink-0 items-center justify-center text-gray-300 transition-colors hover:text-gray-400 active:text-gray-500"
+                className="flex size-11 shrink-0 items-center justify-center text-[var(--app-header-clear-bg)] transition-colors hover:text-[var(--app-header-clear-hover)] active:text-[var(--app-header-clear-active)]"
                 onClick={onSearchClear}
                 type="button"
               >
-                <span className="flex size-5 items-center justify-center rounded-[10px] bg-gray-300 text-white">
+                <span className="flex size-5 items-center justify-center rounded-[10px] bg-[var(--app-header-clear-bg)] text-[var(--app-header-bg)]">
                   <IcX
                     aria-hidden="true"
                     className="size-3"
@@ -177,13 +228,13 @@ export default function AppHeader({
  * @returns {JSX.Element} - gnb 내부에서 사용하는 뒤로가기 아이콘 버튼입니다.
  * @example renderBackButton(handleBack)
  * @note 타입 A SVG 규칙에 따라 width, height, stroke, strokeWidth를 명시합니다.
- * @author noroon-fe
+ * @author 목소연
  */
 function renderBackButton(onClick?: () => void) {
   return (
     <button
       aria-label="뒤로가기"
-      className="flex h-11 w-9 shrink-0 items-center justify-center text-black transition-colors hover:text-gray-500 active:text-gray-600"
+      className="flex h-11 w-9 shrink-0 items-center justify-center text-[var(--app-header-text)] transition-colors hover:text-[var(--app-header-muted-hover)] active:text-[var(--app-header-muted-active)]"
       onClick={onClick}
       type="button"
     >

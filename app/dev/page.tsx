@@ -143,6 +143,37 @@ export default function DevPage() {
         </ComponentSection>
 
         <ComponentSection
+          description="AppHeader variant별 기본 사용 예시입니다."
+          title="AppHeader usage snippets"
+        >
+          <pre className="overflow-x-auto rounded-lg bg-gray-900 p-5 text-white typo-body3-r-13">
+            {`<AppHeader />
+
+<AppHeader
+  variant="skip"
+  ctaLabel="건너뛰기"
+  onCtaClick={handleSkip}
+/>
+
+<AppHeader
+  variant="home"
+  searchPlaceholder="지역 명, 지하철 역"
+  onHomeSearchClick={handleSearchOpen}
+  onEggClick={handleHome}
+/>
+
+<AppHeader
+  variant="search"
+  searchValue={searchKeyword}
+  searchPlaceholder="지역 명, 지하철 역"
+  onBackClick={handleBack}
+  onSearchChange={handleSearchChange}
+  onSearchClear={handleSearchClear}
+/>`}
+          </pre>
+        </ComponentSection>
+
+        <ComponentSection
           description="실제 코드에서 바로 참고할 수 있는 사용 예시입니다."
           title="Usage snippets"
         >
