@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import AppHeader from "@/components/common/AppHeader";
 import Button from "@/components/common/Button";
 import IcCheck from "@/src/assets/icon/ic_check.svg";
 import IcDownload from "@/src/assets/icon/ic_download.svg";
@@ -20,7 +21,7 @@ const BUTTON_STATES = [
  *
  * @returns {JSX.Element} - 개발 단계에서 공통 컴포넌트 사용 예시를 확인하는 페이지입니다.
  * @note 프로덕션 환경에서는 404로 처리합니다.
- * @author noroon-fe
+ * @author 목소연
  */
 export default function DevPage() {
   if (process.env.NODE_ENV === "production") {
@@ -122,6 +123,26 @@ export default function DevPage() {
         </ComponentSection>
 
         <ComponentSection
+          description="Figma gnb 컴포넌트의 none, skip, home, search property 예시입니다."
+          title="AppHeader variants"
+        >
+          <div className="grid gap-4">
+            <AppHeaderPreview title="none / default">
+              <AppHeader />
+            </AppHeaderPreview>
+            <AppHeaderPreview title="skip / cta">
+              <AppHeader variant="skip" />
+            </AppHeaderPreview>
+            <AppHeaderPreview title="home">
+              <AppHeader variant="home" />
+            </AppHeaderPreview>
+            <AppHeaderPreview title="search">
+              <AppHeader searchValue="명일역" variant="search" />
+            </AppHeaderPreview>
+          </div>
+        </ComponentSection>
+
+        <ComponentSection
           description="실제 코드에서 바로 참고할 수 있는 사용 예시입니다."
           title="Usage snippets"
         >
@@ -147,6 +168,31 @@ export default function DevPage() {
   );
 }
 
+interface AppHeaderPreviewProps {
+  title: string;
+  children: React.ReactNode;
+}
+
+/**
+ * @component AppHeaderPreview
+ *
+ * @param {AppHeaderPreviewProps} props - gnb 예시 제목과 미리보기 콘텐츠입니다.
+ * @returns {JSX.Element} - 모바일 폭 기준으로 AppHeader를 보여주는 개발용 프레임입니다.
+ * @example <AppHeaderPreview title="home">...</AppHeaderPreview>
+ * @note dev 페이지 내부에서만 사용하는 보조 컴포넌트입니다.
+ * @author 목소연
+ */
+function AppHeaderPreview({ title, children }: AppHeaderPreviewProps) {
+  return (
+    <div className="grid gap-2">
+      <h3 className="typo-body1-b-15">{title}</h3>
+      <div className="w-full max-w-[360px] overflow-hidden bg-gray-200">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 interface ComponentSectionProps {
   title: string;
   description: string;
@@ -160,7 +206,7 @@ interface ComponentSectionProps {
  * @returns {JSX.Element} - 컴포넌트 예시를 그룹화하는 개발용 섹션입니다.
  * @example <ComponentSection title="Button" description="버튼 예시">...</ComponentSection>
  * @note dev 페이지 내부에서만 사용하는 보조 컴포넌트입니다.
- * @author noroon-fe
+ * @author 목소연
  */
 function ComponentSection({
   title,
@@ -190,7 +236,7 @@ interface ButtonStateRowProps {
  * @returns {JSX.Element} - 버튼 상태 예시를 한 줄로 묶어 보여주는 행입니다.
  * @example <ButtonStateRow title="pri / l">...</ButtonStateRow>
  * @note dev 페이지 내부에서만 사용하는 보조 컴포넌트입니다.
- * @author noroon-fe
+ * @author 목소연
  */
 function ButtonStateRow({ title, children }: ButtonStateRowProps) {
   return (
@@ -214,7 +260,7 @@ interface ButtonIconProps {
  * @returns {JSX.Element} - Button에 전달할 타입 A SVG 아이콘입니다.
  * @example <ButtonIcon icon="download" />
  * @note 타입 A SVG 규칙에 따라 width, height, stroke, strokeWidth를 명시합니다.
- * @author noroon-fe
+ * @author 목소연
  */
 function ButtonIcon({ icon }: ButtonIconProps) {
   const iconProps = {

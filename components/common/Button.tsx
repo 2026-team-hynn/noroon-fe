@@ -78,7 +78,7 @@ const DEFAULT_ICON_STROKE_WIDTH = 1.5;
  * @returns {string} - falsy 값을 제거하고 공백으로 병합한 className 문자열입니다.
  * @example joinClassNames("flex", condition && "hidden")
  * @note 외부 유틸 의존성 없이 Tailwind className을 조합하기 위한 내부 헬퍼입니다.
- * @author noroon-fe
+ * @author 목소연
  */
 function joinClassNames(
   ...classNames: Array<string | false | null | undefined>
@@ -94,7 +94,7 @@ function joinClassNames(
  * @returns {ButtonSize} - variant에서 허용되는 최종 버튼 크기입니다.
  * @example getResolvedButtonSize("dark", "s")
  * @note Figma에서 구현 대상으로 지정된 조합만 허용하기 위해 사용합니다.
- * @author noroon-fe
+ * @author 목소연
  */
 function getResolvedButtonSize(
   variant: ButtonVariant,
@@ -117,7 +117,7 @@ function getResolvedButtonSize(
  * @returns {string} - variant와 state에 대응하는 Tailwind className입니다.
  * @example getButtonVariantClass("pri", "press")
  * @note 모바일은 press까지, 데스크톱은 hover/press까지 대응할 수 있도록 상태 class를 분리합니다.
- * @author noroon-fe
+ * @author 목소연
  */
 function getButtonVariantClass(
   variant: ButtonVariant,
@@ -186,7 +186,7 @@ function getButtonVariantClass(
  * @returns {string} - Figma typography token에 대응하는 Tailwind utility class입니다.
  * @example getButtonTypographyClass("outline", "l")
  * @note pri/l과 dark/m은 Medium, pri/s와 outline 계열은 Regular를 사용합니다.
- * @author noroon-fe
+ * @author 목소연
  */
 function getButtonTypographyClass(
   variant: ButtonVariant,
@@ -210,7 +210,7 @@ function getButtonTypographyClass(
  * @returns {JSX.Element} - Figma btn 컴포넌트의 지정된 variant 조합을 구현한 공통 버튼입니다.
  * @example <Button variant="pri" size="l">다음</Button>
  * @note 구현 대상 조합은 pri/l, pri/s, outline/l, outline/s, dark/m입니다.
- * @author noroon-fe
+ * @author 목소연
  */
 export default function Button({
   variant,
