@@ -1,6 +1,7 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 
 import IcDownload from "@/src/assets/icon/ic_download.svg";
+import { COLORS } from "@/src/lib/colors";
 
 type ButtonVariant = "pri" | "outline" | "dark";
 type ButtonSize = "l" | "m" | "s";
@@ -70,6 +71,21 @@ const ALLOWED_SIZE_BY_VARIANT: Record<ButtonVariant, ButtonSize[]> = {
 };
 
 const DEFAULT_ICON_STROKE_WIDTH = 1.5;
+const TRANSPARENT_COLOR = "transparent";
+
+interface ButtonColorTokens {
+  backgroundColor: string;
+  borderColor: string;
+  color: string;
+  hoverBackgroundColor: string;
+  hoverBorderColor: string;
+  hoverColor: string;
+  activeBackgroundColor: string;
+  activeBorderColor: string;
+  activeColor: string;
+}
+
+type ButtonColorStyle = CSSProperties & Record<`--button-${string}`, string>;
 
 /**
  * @function joinClassNames
@@ -110,72 +126,191 @@ function getResolvedButtonSize(
 }
 
 /**
- * @function getButtonVariantClass
+ * @function getButtonColorTokens
  *
  * @param {ButtonVariant} variant - 버튼의 시각적 종류입니다.
  * @param {ButtonState} state - 버튼의 강제 표시 상태입니다.
- * @returns {string} - variant와 state에 대응하는 Tailwind className입니다.
- * @example getButtonVariantClass("pri", "press")
- * @note 모바일은 press까지, 데스크톱은 hover/press까지 대응할 수 있도록 상태 class를 분리합니다.
+ * @returns {ButtonColorTokens} - variant와 state에 대응하는 컬러팔레트 토큰입니다.
+ * @example getButtonColorTokens("pri", "press")
+ * @note 색상값은 src/lib/colors.ts의 COLORS 상수를 기준으로 관리합니다.
  * @author 목소연
  */
-function getButtonVariantClass(
+function getButtonColorTokens(
   variant: ButtonVariant,
   state: ButtonState,
-): string {
+): ButtonColorTokens {
   if (state === "disabled") {
     if (variant === "dark") {
-      return "border-transparent bg-gray-800 text-gray-600";
+      return createButtonColorTokens(
+        COLORS.gray[800],
+        COLORS.gray[600],
+        TRANSPARENT_COLOR,
+      );
     }
 
     if (variant === "outline") {
-      return "border-transparent bg-gray-100 text-gray-300";
+      return createButtonColorTokens(
+        COLORS.gray[100],
+        COLORS.gray[300],
+        TRANSPARENT_COLOR,
+      );
     }
 
-    return "border-transparent bg-gray-200 text-gray-400";
+    return createButtonColorTokens(
+      COLORS.gray[200],
+      COLORS.gray[400],
+      TRANSPARENT_COLOR,
+    );
   }
 
   if (variant === "outline") {
-    if (state === "icon") {
-      return "border-gray-200 bg-white text-black hover:bg-gray-50 active:bg-gray-100";
-    }
-
     if (state === "press") {
-      return "border-gray-200 bg-gray-100 text-gray-900";
+      return createButtonColorTokens(
+        COLORS.gray[100],
+        COLORS.gray[900],
+        COLORS.gray[200],
+      );
     }
 
     if (state === "hover") {
-      return "border-gray-200 bg-gray-50 text-gray-900";
+      return createButtonColorTokens(
+        COLORS.gray[50],
+        COLORS.gray[900],
+        COLORS.gray[200],
+        COLORS.gray[100],
+      );
     }
 
-    return "border-gray-200 bg-white text-gray-900 hover:bg-gray-50 active:bg-gray-100";
+    return createButtonColorTokens(
+      COLORS.common.white,
+      state === "icon" ? COLORS.common.black : COLORS.gray[900],
+      COLORS.gray[200],
+      COLORS.gray[50],
+      COLORS.gray[100],
+    );
   }
 
   if (variant === "dark") {
     if (state === "icon") {
-      return "border-white bg-gray-700 text-white hover:border-pri-600 hover:bg-gray-800 active:bg-gray-900";
+      return createButtonColorTokens(
+        COLORS.gray[700],
+        COLORS.common.white,
+        COLORS.common.white,
+        COLORS.gray[800],
+        COLORS.gray[900],
+        COLORS.pri[600],
+      );
     }
 
     if (state === "press") {
-      return "border-pri-600 bg-gray-900 text-white";
+      return createButtonColorTokens(
+        COLORS.gray[900],
+        COLORS.common.white,
+        COLORS.pri[600],
+      );
     }
 
     if (state === "hover") {
-      return "border-pri-600 bg-gray-800 text-white";
+      return createButtonColorTokens(
+        COLORS.gray[800],
+        COLORS.common.white,
+        COLORS.pri[600],
+        COLORS.gray[900],
+      );
     }
 
-    return "border-pri-500 bg-gray-700 text-white hover:border-pri-600 hover:bg-gray-800 active:bg-gray-900";
+    return createButtonColorTokens(
+      COLORS.gray[700],
+      COLORS.common.white,
+      COLORS.pri[500],
+      COLORS.gray[800],
+      COLORS.gray[900],
+      COLORS.pri[600],
+    );
   }
 
   if (state === "press") {
-    return "border-transparent bg-pri-600 text-black";
+    return createButtonColorTokens(
+      COLORS.pri[600],
+      COLORS.common.black,
+      TRANSPARENT_COLOR,
+    );
   }
 
   if (state === "hover") {
-    return "border-transparent bg-pri-500 text-black";
+    return createButtonColorTokens(
+      COLORS.pri[500],
+      COLORS.common.black,
+      TRANSPARENT_COLOR,
+      COLORS.pri[600],
+    );
   }
 
-  return "border-transparent bg-pri-400 text-black hover:bg-pri-500 active:bg-pri-600";
+  return createButtonColorTokens(
+    COLORS.pri[400],
+    COLORS.common.black,
+    TRANSPARENT_COLOR,
+    COLORS.pri[500],
+    COLORS.pri[600],
+  );
+}
+
+/**
+ * @function createButtonColorTokens
+ *
+ * @param {string} backgroundColor - 기본 배경색 토큰입니다.
+ * @param {string} color - 기본 글자색 토큰입니다.
+ * @param {string} borderColor - 기본 테두리색 토큰입니다.
+ * @param {string} hoverBackgroundColor - hover 배경색 토큰입니다.
+ * @param {string} activeBackgroundColor - press 배경색 토큰입니다.
+ * @param {string} interactionBorderColor - hover/press 테두리색 토큰입니다.
+ * @returns {ButtonColorTokens} - 버튼 상태별 컬러 토큰 묶음입니다.
+ * @example createButtonColorTokens(COLORS.pri[400], COLORS.common.black, "transparent")
+ * @note 지정하지 않은 interaction 색상은 기본 색상과 동일하게 유지합니다.
+ * @author 목소연
+ */
+function createButtonColorTokens(
+  backgroundColor: string,
+  color: string,
+  borderColor: string,
+  hoverBackgroundColor = backgroundColor,
+  activeBackgroundColor = hoverBackgroundColor,
+  interactionBorderColor = borderColor,
+): ButtonColorTokens {
+  return {
+    backgroundColor,
+    borderColor,
+    color,
+    hoverBackgroundColor,
+    hoverBorderColor: interactionBorderColor,
+    hoverColor: color,
+    activeBackgroundColor,
+    activeBorderColor: interactionBorderColor,
+    activeColor: color,
+  };
+}
+
+/**
+ * @function createButtonColorStyle
+ *
+ * @param {ButtonColorTokens} tokens - 버튼 컬러팔레트 토큰 묶음입니다.
+ * @returns {ButtonColorStyle} - CSS variable로 변환한 버튼 색상 스타일입니다.
+ * @example createButtonColorStyle(getButtonColorTokens("pri", "default"))
+ * @note Tailwind arbitrary class가 참조할 CSS variable을 생성합니다.
+ * @author 목소연
+ */
+function createButtonColorStyle(tokens: ButtonColorTokens): ButtonColorStyle {
+  return {
+    "--button-bg": tokens.backgroundColor,
+    "--button-border": tokens.borderColor,
+    "--button-text": tokens.color,
+    "--button-hover-bg": tokens.hoverBackgroundColor,
+    "--button-hover-border": tokens.hoverBorderColor,
+    "--button-hover-text": tokens.hoverColor,
+    "--button-active-bg": tokens.activeBackgroundColor,
+    "--button-active-border": tokens.activeBorderColor,
+    "--button-active-text": tokens.activeColor,
+  };
 }
 
 /**
@@ -221,6 +356,7 @@ export default function Button({
   rightIcon,
   children = "Button",
   className,
+  style,
   type = "button",
   ...buttonProps
 }: ButtonProps) {
@@ -229,6 +365,9 @@ export default function Button({
   const isProgress = state === "progress";
   const isButtonDisabled = isDisabled || state === "disabled" || isProgress;
   const visualState = isDisabled ? "disabled" : state;
+  const buttonColorStyle = createButtonColorStyle(
+    getButtonColorTokens(variant, visualState),
+  );
   const defaultIcon = (
     <IcDownload
       aria-hidden="true"
@@ -248,12 +387,13 @@ export default function Button({
           ? ICON_BUTTON_SIZE_CLASS[resolvedSize]
           : BUTTON_SIZE_CLASS[resolvedSize],
         !isIconOnly && getButtonTypographyClass(variant, resolvedSize),
-        getButtonVariantClass(variant, visualState),
+        "border-[var(--button-border)] bg-[var(--button-bg)] text-[var(--button-text)] hover:border-[var(--button-hover-border)] hover:bg-[var(--button-hover-bg)] hover:text-[var(--button-hover-text)] active:border-[var(--button-active-border)] active:bg-[var(--button-active-bg)] active:text-[var(--button-active-text)]",
         isButtonDisabled && "cursor-not-allowed",
         isProgress && PROGRESS_MIN_WIDTH_CLASS[resolvedSize],
         className,
       )}
       disabled={isButtonDisabled}
+      style={{ ...buttonColorStyle, ...style }}
       type={type}
       {...buttonProps}
     >
