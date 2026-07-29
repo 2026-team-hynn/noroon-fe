@@ -1,6 +1,6 @@
 import type { ComponentPropsWithoutRef } from "react";
 
-type StationLine =
+export type StationLine =
   | "1"
   | "2"
   | "3"
@@ -71,7 +71,7 @@ const STATION_LINE_CONFIG: Record<StationLine, StationLineConfig> = {
  *
  * @param {StationTagProps} props - 노선과 선택적인 표시 문구입니다.
  * @returns {JSX.Element} - 지하철 노선을 나타내는 텍스트 태그입니다.
- * @note 노선명은 SVG가 아닌 디자인 시스템의 caption1_r_11 텍스트로 표시합니다.
+ * @note 노선명은 caption1_r_11 텍스트로 표시합니다.
  */
 export default function StationTag({
   className = "",
