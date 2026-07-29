@@ -10,6 +10,7 @@ import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
 import InfoButton from "@/components/common/InfoButton";
 import ModalTab from "@/components/common/ModalTab";
+import RegionCard from "@/components/common/RegionCard";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
 import Tooltip from "@/components/common/Tooltip";
@@ -28,6 +29,21 @@ const BUTTON_STATES = [
 ] as const;
 
 const TOOLTIP_PREVIEW_CONTENT = "툴팁 내용입니다\n툴팁 내용입니다";
+
+const REGION_CARD_PREVIEW_DATA = {
+  averageRent: "56만 원",
+  categoryScores: {
+    traffic: 43,
+    convenience: 58,
+    safety: 58,
+    noise: 82,
+  },
+  destinationLabel: "수유역까지",
+  districtName: "강동구",
+  rank: 1,
+  regionName: "암사동",
+  travelTime: "1시간 40분",
+} as const;
 
 /**
  * @component DevPage
@@ -328,6 +344,35 @@ export default function DevPage() {
             <ButtonStateRow title="DetailCard">
               <div className="w-full max-w-[404px]">
                 <DetailCard lines={["2", "8"]} stationName="잠실역" />
+              </div>
+            </ButtonStateRow>
+
+            <ButtonStateRow title="RegionCard">
+              <div className="grid w-full gap-6 rounded-lg bg-gray-300 p-4">
+                <div className="flex flex-wrap items-start gap-4">
+                  <RegionCard
+                    {...REGION_CARD_PREVIEW_DATA}
+                    theme="dark"
+                    variant="similar"
+                  />
+                  <RegionCard
+                    {...REGION_CARD_PREVIEW_DATA}
+                    theme="light"
+                    variant="similar"
+                  />
+                  <RegionCard
+                    {...REGION_CARD_PREVIEW_DATA}
+                    eggScore={82}
+                    variant="map"
+                  />
+                </div>
+                <RegionCard
+                  {...REGION_CARD_PREVIEW_DATA}
+                  className="w-full flex-col md:flex-row [&>button]:aspect-[304/200] [&>button]:w-full [&>div]:w-full md:[&>button]:aspect-auto md:[&>button]:min-w-0 md:[&>button]:flex-[572_1_0] md:[&>div]:min-w-0 md:[&>div]:flex-[404_1_0]"
+                  eggScore={82}
+                  layout="desktop"
+                  variant="map"
+                />
               </div>
             </ButtonStateRow>
           </div>
