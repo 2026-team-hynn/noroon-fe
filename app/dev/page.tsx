@@ -10,6 +10,7 @@ import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
 import InfoButton from "@/components/common/InfoButton";
 import ModalTab from "@/components/common/ModalTab";
+import PopupModal from "@/components/common/PopupModal";
 import RegionCard from "@/components/common/RegionCard";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
@@ -371,6 +372,33 @@ export default function DevPage() {
                   className="w-full flex-col md:flex-row [&>button]:aspect-[304/200] [&>button]:w-full [&>div]:w-full md:[&>button]:aspect-auto md:[&>button]:min-w-0 md:[&>button]:flex-[572_1_0] md:[&>div]:min-w-0 md:[&>div]:flex-[404_1_0]"
                   eggScore={82}
                   layout="desktop"
+                  variant="map"
+                />
+              </div>
+            </ButtonStateRow>
+
+            <ButtonStateRow title="PopupModal">
+              <div className="flex w-full flex-wrap items-start gap-4">
+                <PopupModal
+                  deposit="1,000만원"
+                  period="6개월"
+                  presentation="inline"
+                  services={[
+                    { service: "npay", href: "#" },
+                    { service: "zigbang", href: "#" },
+                  ]}
+                  variant="estate"
+                />
+                <PopupModal
+                  departureStation="수유역"
+                  destinationStation="강남역"
+                  duration="35분"
+                  presentation="inline"
+                  regionName="수유동"
+                  services={[
+                    { service: "naver", href: "#" },
+                    { service: "kakao", href: "#" },
+                  ]}
                   variant="map"
                 />
               </div>
