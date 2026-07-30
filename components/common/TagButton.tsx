@@ -57,7 +57,9 @@ function getColorClass(size: TagButtonSize, state: TagButtonState): string {
  *
  * @param {TagButtonProps} props - 태그명, 크기와 표시 상태입니다.
  * @returns {JSX.Element} - 조건과 카테고리를 선택할 때 사용하는 태그 버튼입니다.
+ * @example <TagButton label="연립다세대" size="l" state="on" />
  * @note Figma에 정의되지 않은 size/state 조합은 해당 크기의 on으로 표시합니다.
+ * @author 송은지
  */
 export default function TagButton({
   className = "",

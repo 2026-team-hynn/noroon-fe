@@ -20,7 +20,9 @@ interface DetailCardProps extends Omit<
  *
  * @param {DetailCardProps} props - 역 이름, 노선 목록과 보조 문구입니다.
  * @returns {JSX.Element} - 가까운 지하철역의 상세 정보로 이동하는 카드입니다.
+ * @example <DetailCard stationName="잠실역" lines={["2", "8"]} />
  * @note 여러 StationTag는 카드 배경색 테두리를 두고 2px씩 겹쳐 표시합니다.
+ * @author 송은지
  */
 export default function DetailCard({
   className = "",

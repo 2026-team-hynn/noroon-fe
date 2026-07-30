@@ -70,7 +70,19 @@ const CATEGORY_ITEMS: Array<{
  *
  * @param {RegionCardProps} props - 지역 정보와 카드 표현 방식입니다.
  * @returns {JSX.Element} - 지역 순위, 생활 정보와 지도를 조합한 카드입니다.
+ * @example
+ * <RegionCard
+ *   variant="similar"
+ *   theme="dark"
+ *   regionName="암사동"
+ *   districtName="강동구"
+ *   averageRent="56만 원"
+ *   destinationLabel="수유역까지"
+ *   travelTime="1시간 40분"
+ *   categoryScores={{ traffic: 43, convenience: 58, safety: 58, noise: 82 }}
+ * />
  * @note map/desktop은 동일한 정보를 지도와 패널의 좌우 레이아웃으로 표시합니다.
+ * @author 송은지
  */
 export default function RegionCard({
   averageRent,
@@ -150,12 +162,6 @@ export default function RegionCard({
   );
 }
 
-/**
- * @component RegionCardContent
- *
- * @param {RegionCardContentProps} props - 카드에 공통으로 표시할 지역 정보입니다.
- * @returns {JSX.Element} - 헤더, 통계와 카테고리 점수를 묶은 영역입니다.
- */
 function RegionCardContent({
   averageRent,
   categoryScores,
@@ -233,12 +239,6 @@ interface RegionMetricProps {
   theme: "dark" | "light";
 }
 
-/**
- * @component RegionMetric
- *
- * @param {RegionMetricProps} props - 통계 이름, 값과 테마입니다.
- * @returns {JSX.Element} - RegionCard 내부의 통계 박스입니다.
- */
 function RegionMetric({ label, theme, value }: RegionMetricProps) {
   const isLight = theme === "light";
 
@@ -272,12 +272,6 @@ interface RegionCardActionsProps {
   onDetailClick?: MouseEventHandler<HTMLButtonElement>;
 }
 
-/**
- * @component RegionCardActions
- *
- * @param {RegionCardActionsProps} props - 테마와 버튼 클릭 동작입니다.
- * @returns {JSX.Element} - 지도와 상세 분석 액션 버튼 영역입니다.
- */
 function RegionCardActions({
   onDetailClick,
   onMapClick,
@@ -331,12 +325,6 @@ interface MapPreviewProps {
   onClick?: MouseEventHandler<HTMLButtonElement>;
 }
 
-/**
- * @component MapPreview
- *
- * @param {MapPreviewProps} props - 지도 영역의 크기와 클릭 동작입니다.
- * @returns {JSX.Element} - RegionCard에서 사용하는 회색 지도 플레이스홀더입니다.
- */
 function MapPreview({ className = "", onClick }: MapPreviewProps) {
   return (
     <button

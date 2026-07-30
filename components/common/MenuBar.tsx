@@ -50,6 +50,9 @@ const MENU_ICON: Record<
  *
  * @param {MenuBarProps} props - 현재 메뉴, 테마와 메뉴별 클릭 동작입니다.
  * @returns {JSX.Element} - 데스크톱 화면 좌측에 사용하는 세로 내비게이션입니다.
+ * @example <MenuBar defaultActiveItem="home" theme="light" />
+ * @note activeItem을 전달하면 외부에서 선택 상태를 제어할 수 있습니다.
+ * @author 송은지
  */
 export default function MenuBar({
   activeItem,
@@ -124,13 +127,6 @@ interface MenuBarItemProps extends Omit<
   theme?: MenuTheme;
 }
 
-/**
- * @component MenuBarItem
- *
- * @param {MenuBarItemProps} props - 메뉴 종류, 선택 상태와 테마입니다.
- * @returns {JSX.Element} - MenuBar 내부에서 사용하는 아이콘 메뉴 버튼입니다.
- * @note MenuBar 전용 보조 컴포넌트이며 외부로 공개하지 않습니다.
- */
 function MenuBarItem({
   className = "",
   item,

@@ -15,7 +15,9 @@ interface ModalTabProps extends Omit<
  *
  * @param {ModalTabProps} props - 탭의 라벨과 선택 상태입니다.
  * @returns {JSX.Element} - 모달 내부 콘텐츠를 전환하는 텍스트 탭입니다.
+ * @example <ModalTab label="내 정보 수정하기" selected />
  * @note 여러 ModalTab을 감싸는 부모 요소에서 tablist 역할을 설정합니다.
+ * @author 송은지
  */
 export default function ModalTab({
   className = "",

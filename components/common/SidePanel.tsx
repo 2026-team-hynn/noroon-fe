@@ -15,7 +15,12 @@ interface SidePanelProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
  *
  * @param {SidePanelProps} props - 패널 콘텐츠, 열림 상태와 전환 동작입니다.
  * @returns {JSX.Element} - MenuBar와 페이지 콘텐츠 사이에서 열고 닫는 패널입니다.
- * @note 내부 검색·카드 콘텐츠는 페이지별로 달라질 수 있어 children으로 받습니다.
+ * @example
+ * <SidePanel open={open} onOpenChange={setOpen}>
+ *   <PageContent />
+ * </SidePanel>
+ * @note 페이지마다 내부 콘텐츠가 달라지므로 공통 레이아웃만 담당합니다.
+ * @author 송은지
  */
 export default function SidePanel({
   children,
@@ -59,13 +64,6 @@ interface SidePanelToggleProps extends Omit<
   onToggle?: () => void;
 }
 
-/**
- * @component SidePanelToggle
- *
- * @param {SidePanelToggleProps} props - 패널 열림 상태와 전환 동작입니다.
- * @returns {JSX.Element} - SidePanel 우측 중앙에 배치되는 여닫기 버튼입니다.
- * @note SidePanel 전용 보조 컴포넌트이며 외부로 공개하지 않습니다.
- */
 function SidePanelToggle({
   className = "",
   onToggle,

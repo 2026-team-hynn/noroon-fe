@@ -17,7 +17,9 @@ interface CompareResultChipProps extends Omit<
  *
  * @param {CompareResultChipProps} props - 비교 지역명과 빈 슬롯 여부입니다.
  * @returns {JSX.Element} - 비교 결과 화면에서 지역을 표시하는 칩입니다.
+ * @example <CompareResultChip label="명동" />
  * @note hover와 press는 CSS 상태로, 빈 슬롯은 empty로 표현합니다.
+ * @author 송은지
  */
 export default function CompareResultChip({
   className = "",

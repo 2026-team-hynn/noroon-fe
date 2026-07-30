@@ -4,8 +4,10 @@ import type { ComponentPropsWithoutRef } from "react";
 
 import IcX from "@/src/assets/icon/ic_x.svg";
 
-interface CancelButtonProps
-  extends Omit<ComponentPropsWithoutRef<"button">, "children"> {
+interface CancelButtonProps extends Omit<
+  ComponentPropsWithoutRef<"button">,
+  "children"
+> {
   "aria-label"?: string;
 }
 
@@ -14,7 +16,9 @@ interface CancelButtonProps
  *
  * @param {CancelButtonProps} props - 닫기 버튼에 전달할 속성입니다.
  * @returns {JSX.Element} - 모달과 패널을 닫을 때 사용하는 아이콘 버튼입니다.
+ * @example <CancelButton onClick={handleClose} />
  * @note 44px 터치 영역 안에 20px 원형 닫기 아이콘을 표시합니다.
+ * @author 송은지
  */
 export default function CancelButton({
   "aria-label": ariaLabel = "닫기",

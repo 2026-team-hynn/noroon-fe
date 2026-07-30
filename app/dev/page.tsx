@@ -541,13 +541,6 @@ interface TagButtonStatePreviewProps {
   showOff?: boolean;
 }
 
-/**
- * @component TagButtonStatePreview
- *
- * @param {TagButtonStatePreviewProps} props - 크기명과 off 상태 표시 여부입니다.
- * @returns {JSX.Element} - TagButton의 Figma 상태를 크기별 한 행으로 표시합니다.
- * @note dev 페이지 내부에서만 사용하는 보조 컴포넌트입니다.
- */
 function TagButtonStatePreview({
   label,
   size,
@@ -579,13 +572,6 @@ interface StationTagPreviewProps {
   lines: StationLine[];
 }
 
-/**
- * @component StationTagPreview
- *
- * @param {StationTagPreviewProps} props - 노선 그룹명과 표시할 노선 목록입니다.
- * @returns {JSX.Element} - StationTag를 노선 그룹별로 표시합니다.
- * @note dev 페이지 내부에서만 사용하는 보조 컴포넌트입니다.
- */
 function StationTagPreview({ title, lines }: StationTagPreviewProps) {
   return (
     <div className="grid gap-2">
@@ -609,12 +595,6 @@ const TOOLTIP_USAGE_ROWS = [
   { category: "소음", result: "이태원동" },
 ] as const;
 
-/**
- * @component TooltipUsagePreview
- *
- * @returns {JSX.Element} - Figma 사용 예시를 따라 구성한 Tooltip 확인 영역입니다.
- * @note 각 InfoButton을 누르면 Tooltip이 열리고 기본값인 5초 후 닫힙니다.
- */
 function TooltipUsagePreview() {
   return (
     <div className="grid w-full max-w-[360px] rounded-lg bg-gray-900 p-4">
@@ -644,13 +624,6 @@ interface TooltipVariantPreviewProps {
   leftAligned?: boolean;
 }
 
-/**
- * @component TooltipVariantPreview
- *
- * @param {TooltipVariantPreviewProps} props - variant 이름과 Tooltip 예시입니다.
- * @returns {JSX.Element} - Tooltip 말풍선을 위한 개발용 확인 영역입니다.
- * @note dev 페이지 내부에서만 사용하는 보조 컴포넌트입니다.
- */
 function TooltipVariantPreview({
   label,
   children,

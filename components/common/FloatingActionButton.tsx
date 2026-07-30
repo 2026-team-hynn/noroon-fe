@@ -7,8 +7,10 @@ import IcUp from "@/src/assets/icon/ic_up.svg";
 
 type FloatingActionButtonVariant = "up" | "location";
 
-interface FloatingActionButtonProps
-  extends Omit<ComponentPropsWithoutRef<"button">, "children"> {
+interface FloatingActionButtonProps extends Omit<
+  ComponentPropsWithoutRef<"button">,
+  "children"
+> {
   variant?: FloatingActionButtonVariant;
   "aria-label"?: string;
 }
@@ -28,7 +30,9 @@ const VARIANT_LABELS: Record<FloatingActionButtonVariant, string> = {
  *
  * @param {FloatingActionButtonProps} props - 플로팅 액션 버튼에 전달할 속성입니다.
  * @returns {JSX.Element} - 화면 위에 떠 있는 위치 이동용 아이콘 버튼입니다.
+ * @example <FloatingActionButton variant="location" onClick={handleMove} />
  * @note 위로 이동과 현재 위치 이동 두 가지 형태를 제공합니다.
+ * @author 송은지
  */
 export default function FloatingActionButton({
   "aria-label": ariaLabel,

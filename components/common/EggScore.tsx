@@ -2,10 +2,7 @@ import type { ComponentPropsWithoutRef } from "react";
 
 import IcEgg from "@/src/assets/icon/ic_egg.svg";
 
-type EggScoreBaseProps = Omit<
-  ComponentPropsWithoutRef<"div">,
-  "children"
-> & {
+type EggScoreBaseProps = Omit<ComponentPropsWithoutRef<"div">, "children"> & {
   score: number;
 };
 
@@ -26,7 +23,9 @@ type EggScoreProps = EggScoreBaseProps &
  *
  * @param {EggScoreProps} props - 점수와 크기별 표시 정보입니다.
  * @returns {JSX.Element} - 달걀 아이콘과 지역 점수를 표시하는 배지입니다.
+ * @example <EggScore score={82} />
  * @note large 크기에서는 점수 아래에 상위 비율을 함께 표시합니다.
+ * @author 송은지
  */
 export default function EggScore({
   className = "",
@@ -40,9 +39,7 @@ export default function EggScore({
   return (
     <div
       className={`flex flex-col items-center justify-center bg-secon-900 py-1.5 pl-2 pr-3 ${
-        isLarge
-          ? "h-[57px] w-[100px] rounded-[28px]"
-          : "h-9 rounded-[20px]"
+        isLarge ? "h-[57px] w-[100px] rounded-[28px]" : "h-9 rounded-[20px]"
       } ${className}`}
       {...props}
     >

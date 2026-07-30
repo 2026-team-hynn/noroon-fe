@@ -74,7 +74,17 @@ const SERVICE_CONFIG: Record<
  *
  * @param {PopupModalProps} props - 모달 variant, 표시 데이터와 닫기 동작입니다.
  * @returns {JSX.Element | null} - 배경 overlay를 포함한 반응형 팝업 모달입니다.
+ * @example
+ * <PopupModal
+ *   open={open}
+ *   onClose={() => setOpen(false)}
+ *   variant="estate"
+ *   deposit="1,000만원"
+ *   period="6개월"
+ *   services={[{ service: "npay", href: "/estate" }]}
+ * />
  * @note 모바일에서는 300px, md 이상에서는 520px 너비로 표시합니다.
+ * @author 송은지
  */
 export default function PopupModal(props: PopupModalProps) {
   const {

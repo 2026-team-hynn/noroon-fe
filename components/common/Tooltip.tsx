@@ -55,7 +55,9 @@ const NEIGHBORHOOD_TAG_GAP = 8;
  *
  * @param {TooltipProps} props - 안내 문구, 스타일과 노출 제어 속성입니다.
  * @returns {JSX.Element} - InfoButton과 안내 말풍선을 조합한 툴팁입니다.
+ * @example <Tooltip content="툴팁 내용입니다" variant="dark" />
  * @note 기본적으로 열린 뒤 5초 후 닫히며, 바깥 클릭과 Escape로도 닫힙니다.
+ * @author 송은지
  */
 export default function Tooltip({
   arrowAlign = "center",
@@ -131,6 +133,7 @@ export default function Tooltip({
       return;
     }
 
+    // 기준 아이콘과 주변 콘텐츠의 실제 위치를 사용해 말풍선이 겹치거나 잘리지 않게 합니다.
     const updatePosition = () => {
       const root = rootRef.current;
       const infoIcon = root?.querySelector("button svg");

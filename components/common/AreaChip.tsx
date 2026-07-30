@@ -2,11 +2,10 @@
 
 import type { ComponentPropsWithoutRef } from "react";
 
-interface AreaChipProps
-  extends Omit<
-    ComponentPropsWithoutRef<"button">,
-    "aria-pressed" | "children"
-  > {
+interface AreaChipProps extends Omit<
+  ComponentPropsWithoutRef<"button">,
+  "aria-pressed" | "children"
+> {
   label: string;
   selected?: boolean;
 }
@@ -16,7 +15,9 @@ interface AreaChipProps
  *
  * @param {AreaChipProps} props - 지역명과 선택 상태입니다.
  * @returns {JSX.Element} - 지도와 지역 목록에서 사용하는 선택형 지역 칩입니다.
+ * @example <AreaChip label="암사동" selected />
  * @note hover와 press는 CSS 상태로, 선택 여부는 selected로 표현합니다.
+ * @author 송은지
  */
 export default function AreaChip({
   className = "",
