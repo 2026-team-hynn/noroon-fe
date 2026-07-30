@@ -10,8 +10,10 @@ import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
 import InfoButton from "@/components/common/InfoButton";
 import ModalTab from "@/components/common/ModalTab";
+import MenuBar from "@/components/common/MenuBar";
 import PopupModal from "@/components/common/PopupModal";
 import RegionCard from "@/components/common/RegionCard";
+import SidePanel from "@/components/common/SidePanel";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
 import Tooltip from "@/components/common/Tooltip";
@@ -401,6 +403,28 @@ export default function DevPage() {
                   ]}
                   variant="map"
                 />
+              </div>
+            </ButtonStateRow>
+
+            <ButtonStateRow title="MenuBar">
+              <div className="flex h-[520px] flex-wrap items-start gap-4">
+                <MenuBar theme="light" />
+                <MenuBar theme="dark" />
+              </div>
+            </ButtonStateRow>
+
+            <ButtonStateRow title="SidePanel">
+              <div className="flex w-full flex-wrap items-start gap-10 overflow-hidden rounded-lg bg-gray-300 p-4">
+                <div className="h-[420px]">
+                  <SidePanel open>
+                    <span />
+                  </SidePanel>
+                </div>
+                <div className="h-[420px] w-10">
+                  <SidePanel open={false}>
+                    <span />
+                  </SidePanel>
+                </div>
               </div>
             </ButtonStateRow>
           </div>
