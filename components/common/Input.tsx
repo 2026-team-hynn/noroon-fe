@@ -7,6 +7,7 @@ import IcX from "@/src/assets/icon/ic_x.svg";
 import { COLORS } from "@/src/lib/colors";
 
 type InputState = "default" | "hover" | "focus" | "fill";
+type InputIdleIcon = "search" | "none";
 
 interface InputProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -14,6 +15,7 @@ interface InputProps extends Omit<
 > {
   state?: InputState;
   suffix?: string;
+  idleIcon?: InputIdleIcon;
   onClear?: () => void;
   clearButtonLabel?: string;
   inputClassName?: string;
@@ -109,20 +111,21 @@ function createInputColorStyle(tokens: InputColorTokens): InputColorStyle {
 /**
  * @component Input
  *
- * @param {InputProps} props - input 상태, 고정 suffix, clear 동작과 기본 input 속성입니다.
- * @returns {JSX.Element} - Figma input 컴포넌트의 default, hover, focus, fill 상태를 구현한 공통 입력창입니다.
- * @example <Input state="fill" value="수유" onChange={handleChange} onClear={handleClear} />
- * @note suffix는 사용자가 삭제할 수 없는 고정 텍스트이며, 필요하지 않은 경우 빈 문자열을 전달합니다.
+ * @param {InputProps} props - input 상태, 고정 단위 suffix, idle 아이콘, clear 동작과 기본 input 속성입니다.
+ * @returns {JSX.Element} - 지역명, 주거비, 거주기간, 통근시간 등 단위 입력에 활용하는 공통 입력창입니다.
+ * @example <Input state="fill" value="50" suffix="만 원" inputMode="numeric" />
+ * @note suffix는 사용자가 삭제할 수 없는 고정 텍스트이며, 역 입력 외 단위 입력에는 suffix와 idleIcon을 조합합니다.
  * @author 목소연
  */
 export default function Input({
   className,
   clearButtonLabel = "입력값 지우기",
   disabled = false,
+  idleIcon = "search",
   inputClassName,
   onChange,
   onClear,
-  placeholder = "",
+  placeholder = "수유",
   state = "default",
   style,
   suffix = "역",
@@ -134,7 +137,7 @@ export default function Input({
   const inputColorStyle = createInputColorStyle(getInputColorTokens());
   const shouldShowClearButton =
     !disabled && (state === "focus" || state === "fill");
-  const shouldShowSearchIcon = !shouldShowClearButton;
+  const shouldShowSearchIcon = !shouldShowClearButton && idleIcon === "search";
   const isPlaceholderState = state === "default" || state === "hover";
   const resolvedValue = value;
   const inputValueText = String(resolvedValue ?? "");
@@ -163,7 +166,7 @@ export default function Input({
         <input
           {...inputProps}
           className={joinClassNames(
-            "min-w-[1ch] bg-transparent px-px text-center text-[var(--input-text)] outline-none caret-[var(--input-caret)] placeholder:text-[var(--input-placeholder)] typo-head3-r-18",
+            "w-auto min-w-[1ch] bg-transparent px-px text-center text-[var(--input-text)] outline-none caret-[var(--input-caret)] placeholder:text-[var(--input-placeholder)] [field-sizing:content] typo-head3-r-18",
             isPlaceholderState && "text-[var(--input-placeholder)]",
             disabled && "cursor-not-allowed",
             inputClassName,

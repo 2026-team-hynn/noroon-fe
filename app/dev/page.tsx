@@ -37,6 +37,23 @@ const BUTTON_STATES = [
 
 const TOOLTIP_PREVIEW_CONTENT = "툴팁 내용입니다\n툴팁 내용입니다";
 const INPUT_STATES = ["default", "hover", "focus", "fill"] as const;
+const UNIT_INPUT_PREVIEW_ITEMS = [
+  {
+    label: "주거비",
+    suffix: "만 원",
+    value: "50",
+  },
+  {
+    label: "거주기간",
+    suffix: "개월",
+    value: "24",
+  },
+  {
+    label: "통근시간",
+    suffix: "분",
+    value: "30",
+  },
+] as const;
 const SEARCH_PREVIEW_ITEMS = [
   {
     label: "short",
@@ -283,6 +300,27 @@ export default function DevPage() {
   readOnly
 />`}
           </pre>
+        </ComponentSection>
+
+        <ComponentSection
+          description="suffix를 바꿔 주거비, 거주기간, 통근시간 같은 단위 입력으로 활용하는 예시입니다."
+          title="Input unit variants"
+        >
+          <div className="grid gap-4">
+            {UNIT_INPUT_PREVIEW_ITEMS.map(({ label, suffix, value }) => (
+              <div className="grid gap-2" key={label}>
+                <h3 className="typo-body1-b-15">{label}</h3>
+                <Input
+                  idleIcon="none"
+                  inputMode="numeric"
+                  readOnly
+                  state="fill"
+                  suffix={suffix}
+                  value={value}
+                />
+              </div>
+            ))}
+          </div>
         </ComponentSection>
 
         <ComponentSection
