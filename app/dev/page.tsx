@@ -14,6 +14,7 @@ import ModalTab from "@/components/common/ModalTab";
 import MenuBar from "@/components/common/MenuBar";
 import PopupModal from "@/components/common/PopupModal";
 import RegionCard from "@/components/common/RegionCard";
+import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
@@ -36,6 +37,38 @@ const BUTTON_STATES = [
 
 const TOOLTIP_PREVIEW_CONTENT = "툴팁 내용입니다\n툴팁 내용입니다";
 const INPUT_STATES = ["default", "hover", "focus", "fill"] as const;
+const SEARCH_PREVIEW_ITEMS = [
+  {
+    label: "short",
+    state: "short",
+    surface: "white",
+    value: "",
+  },
+  {
+    label: "short / hover",
+    state: "short",
+    surface: "gray",
+    value: "",
+  },
+  {
+    label: "default",
+    state: "default",
+    surface: "gray",
+    value: "",
+  },
+  {
+    label: "focus",
+    state: "focus",
+    surface: "gray",
+    value: "명일역",
+  },
+  {
+    label: "fill",
+    state: "fill",
+    surface: "gray",
+    value: "명일역",
+  },
+] as const;
 
 const REGION_CARD_PREVIEW_DATA = {
   averageRent: "56만 원",
@@ -247,6 +280,47 @@ export default function DevPage() {
 <Input
   state="fill"
   value="수유"
+  readOnly
+/>`}
+          </pre>
+        </ComponentSection>
+
+        <ComponentSection
+          description="Figma search_bar 컴포넌트의 short, short hover, default, focus, fill 상태 예시입니다."
+          title="Search states"
+        >
+          <div className="grid gap-4">
+            {SEARCH_PREVIEW_ITEMS.map(({ label, state, surface, value }) => (
+              <div className="grid gap-2" key={label}>
+                <h3 className="typo-body1-b-15">{label}</h3>
+                <Search
+                  readOnly
+                  state={state}
+                  surface={surface}
+                  value={value}
+                />
+              </div>
+            ))}
+          </div>
+        </ComponentSection>
+
+        <ComponentSection
+          description="Search는 검색어 입력, focus 상태 clear 버튼, short 상태 좌측 메뉴 아이콘을 함께 제공합니다."
+          title="Search usage snippets"
+        >
+          <pre className="overflow-x-auto rounded-lg bg-gray-900 p-5 text-white typo-body3-r-13">
+            {`<Search state="default" placeholder="지역 명, 지하철 역" />
+
+<Search
+  state="focus"
+  value={searchKeyword}
+  onChange={handleSearchChange}
+  onClear={handleSearchClear}
+/>
+
+<Search
+  state="short"
+  surface="white"
   readOnly
 />`}
           </pre>

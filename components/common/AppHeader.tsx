@@ -1,11 +1,10 @@
 "use client";
 
-import { useId, type ChangeEventHandler, type CSSProperties } from "react";
+import type { ChangeEventHandler, CSSProperties } from "react";
 
+import Search from "@/components/common/Search";
 import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcEgg from "@/src/assets/icon/ic_egg.svg";
-import IcMenu from "@/src/assets/icon/ic_menu_5x4.svg";
-import IcX from "@/src/assets/icon/ic_x.svg";
 import { COLORS } from "@/src/lib/colors";
 
 type AppHeaderVariant = "none" | "skip" | "home" | "search";
@@ -119,9 +118,8 @@ export default function AppHeader({
   onSearchChange,
   onSearchClear,
 }: AppHeaderProps) {
-  const hasSearchValue = searchValue.length > 0;
-  const searchInputId = useId();
   const appHeaderColorStyle = createAppHeaderColorStyle();
+  const searchState = searchValue ? "focus" : "default";
 
   return (
     <header
@@ -146,25 +144,14 @@ export default function AppHeader({
 
       {variant === "home" && (
         <>
-          <button
-            className="flex h-10 min-w-0 flex-1 items-center rounded-lg bg-[var(--app-header-bg)] text-[var(--app-header-muted)] shadow-[2px_4px_4px_var(--app-header-shadow)] transition-colors hover:bg-[var(--app-header-search-bg)] active:bg-[var(--app-header-search-press)]"
-            onClick={onHomeSearchClick}
-            type="button"
-          >
-            <span className="flex h-10 w-11 shrink-0 items-center justify-center">
-              <IcMenu
-                aria-hidden="true"
-                className="size-5"
-                height={20}
-                stroke="currentColor"
-                strokeWidth={ICON_STROKE_WIDTH}
-                width={20}
-              />
-            </span>
-            <span className="truncate typo-body1-r-15">
-              {searchPlaceholder}
-            </span>
-          </button>
+          <Search
+            className="min-w-0 flex-1 shadow-[2px_4px_4px_var(--app-header-shadow)]"
+            onSearchClick={onHomeSearchClick}
+            placeholder={searchPlaceholder}
+            searchButtonLabel="지역 검색 열기"
+            state="short"
+            surface="white"
+          />
           <button
             aria-label="노른 홈"
             className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--app-header-egg-bg)] transition-colors hover:bg-[var(--app-header-egg-active)] active:bg-[var(--app-header-egg-active)]"
@@ -184,38 +171,14 @@ export default function AppHeader({
       {variant === "search" && (
         <>
           {renderBackButton(onBackClick)}
-          <div className="flex h-10 min-w-0 flex-1 items-center justify-between rounded-lg bg-[var(--app-header-search-bg)]">
-            <label className="sr-only" htmlFor={searchInputId}>
-              검색어
-            </label>
-            <input
-              id={searchInputId}
-              className="min-w-0 flex-1 bg-transparent px-3 text-[var(--app-header-text)] caret-[var(--app-header-caret)] outline-none placeholder:text-[var(--app-header-muted)] typo-body1-r-15"
-              onChange={onSearchChange}
-              placeholder={searchPlaceholder}
-              readOnly={!onSearchChange}
-              value={searchValue}
-            />
-            {hasSearchValue && (
-              <button
-                aria-label="검색어 지우기"
-                className="flex size-11 shrink-0 items-center justify-center text-[var(--app-header-clear-bg)] transition-colors hover:text-[var(--app-header-clear-hover)] active:text-[var(--app-header-clear-active)]"
-                onClick={onSearchClear}
-                type="button"
-              >
-                <span className="flex size-5 items-center justify-center rounded-[10px] bg-[var(--app-header-clear-bg)] text-[var(--app-header-bg)]">
-                  <IcX
-                    aria-hidden="true"
-                    className="size-3"
-                    height={12}
-                    stroke="currentColor"
-                    strokeWidth={ICON_STROKE_WIDTH}
-                    width={12}
-                  />
-                </span>
-              </button>
-            )}
-          </div>
+          <Search
+            className="min-w-0 flex-1"
+            onChange={onSearchChange}
+            onClear={onSearchClear}
+            placeholder={searchPlaceholder}
+            state={searchState}
+            value={searchValue}
+          />
         </>
       )}
     </header>
