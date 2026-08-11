@@ -54,9 +54,22 @@ html {
 body {
   min-width: 320px;
   background-color: var(--color-white);
+  font-family: var(--font-pretendard-local), var(--font-pretendard), sans-serif;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
 }
 
 @layer utilities {
+  :where([class*="typo-"]) {
+    font-family:
+      var(--font-pretendard-local), var(--font-pretendard), sans-serif;
+  }
+
   .typo-display1-sb-36 {
     font-size: 36px;
     font-weight: 600;
