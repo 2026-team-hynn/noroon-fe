@@ -37,27 +37,6 @@ export default function HomePage() {
           </Link>
         </div>
       </header>
-      <section className="absolute inset-x-4 bottom-4 z-10 rounded-lg border border-gray-200 bg-white p-5 shadow-xl">
-        <p className="typo-caption1-m-11 text-pri-700">선택 지역</p>
-        <h1 className="typo-head1-sb-24 mt-2">암사동</h1>
-        <p className="typo-body1-r-15 mt-2 text-gray-600">
-          임시 바텀시트 영역입니다.
-        </p>
-        <div className="mt-4 flex gap-2">
-          <Link
-            className="flex-1 rounded-lg bg-pri-500 px-4 py-3 text-center text-sm font-bold text-gray-900"
-            href={ROUTES.regionDetail}
-          >
-            상세 분석
-          </Link>
-          <Link
-            className="flex-1 rounded-lg border border-gray-300 px-4 py-3 text-center text-sm font-bold"
-            href={ROUTES.compare}
-          >
-            비교함
-          </Link>
-        </div>
-      </section>
     </main>
   );
 }

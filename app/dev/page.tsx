@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import AreaChip from "@/components/common/AreaChip";
 import AppHeader from "@/components/common/AppHeader";
+import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
 import CancelButton from "@/components/common/CancelButton";
 import CompareResultChip from "@/components/common/CompareResultChip";
@@ -24,6 +25,7 @@ import IcDownload from "@/src/assets/icon/ic_download.svg";
 import IcNext from "@/src/assets/icon/ic_next.svg";
 import IcSearch from "@/src/assets/icon/ic_search.svg";
 
+import BottomSheetPlayground from "./BottomSheetPlayground";
 import InputPlayground from "./InputPlayground";
 
 const BUTTON_STATES = [
@@ -365,6 +367,109 @@ export default function DevPage() {
         </ComponentSection>
 
         <ComponentSection
+          description="모바일 지도 선택과 온보딩 입력 흐름에 사용하는 바텀시트 예시입니다."
+          title="BottomSheet variants"
+        >
+          <div className="grid gap-6">
+            <BottomSheetPreview title="map / default">
+              <BottomSheet
+                presentation="inline"
+                region={REGION_CARD_PREVIEW_DATA}
+                variant="map"
+              />
+            </BottomSheetPreview>
+
+            <BottomSheetPreview title="onboarding / default">
+              <BottomSheet
+                footer={
+                  <div className="flex gap-2">
+                    <Button
+                      className="flex-1"
+                      leftIcon={null}
+                      rightIcon={null}
+                      size="l"
+                      variant="outline"
+                    >
+                      상관없음
+                    </Button>
+                    <Button
+                      className="flex-1"
+                      leftIcon={null}
+                      rightIcon={null}
+                      size="l"
+                      variant="pri"
+                    >
+                      다음
+                    </Button>
+                  </div>
+                }
+                presentation="inline"
+                title="자주 방문하는 지하철 역이 있나요?"
+                variant="onboarding"
+              >
+                <div className="grid gap-3">
+                  <p className="typo-caption1-r-11 text-gray-500">
+                    출퇴근이나 통학 시간을 고려해 추천을 조정합니다.
+                  </p>
+                  <Input idleIcon="none" readOnly suffix="역" value="수유" />
+                </div>
+              </BottomSheet>
+            </BottomSheetPreview>
+
+            <BottomSheetPreview title="onboarding / long">
+              <BottomSheet
+                footer={
+                  <Button
+                    className="w-full"
+                    leftIcon={null}
+                    rightIcon={null}
+                    size="l"
+                    variant="pri"
+                  >
+                    다음
+                  </Button>
+                }
+                presentation="inline"
+                sheetState="long"
+                title="자주 방문하는 지하철 역이 있나요?"
+                variant="onboarding"
+              >
+                <div className="grid gap-4">
+                  <Input idleIcon="none" readOnly suffix="역" value="서울" />
+                  <div className="grid gap-3">
+                    {["홍대입구역", "서울대입구역", "잠실역"].map(
+                      (stationName) => (
+                        <div
+                          className="flex items-center justify-between"
+                          key={stationName}
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <StationTag line="2" />
+                            <span className="typo-body3-m-13">
+                              {stationName}
+                            </span>
+                          </span>
+                          <span className="typo-caption1-r-11 text-gray-500">
+                            12.4 km
+                          </span>
+                        </div>
+                      ),
+                    )}
+                  </div>
+                </div>
+              </BottomSheet>
+            </BottomSheetPreview>
+          </div>
+        </ComponentSection>
+
+        <ComponentSection
+          description="핸들을 드래그하거나 상태 버튼을 눌러 BottomSheet의 높이 전환과 닫힘 동작을 확인합니다."
+          title="BottomSheet playground"
+        >
+          <BottomSheetPlayground />
+        </ComponentSection>
+
+        <ComponentSection
           description="Input과 AppHeader search variant에 실제로 텍스트를 입력하고 clear 동작을 확인하는 영역입니다."
           title="Input playground"
         >
@@ -625,6 +730,31 @@ export default function DevPage() {
 interface AppHeaderPreviewProps {
   title: string;
   children: React.ReactNode;
+}
+
+interface BottomSheetPreviewProps {
+  title: string;
+  children: React.ReactNode;
+}
+
+/**
+ * @component BottomSheetPreview
+ *
+ * @param {BottomSheetPreviewProps} props - 바텀시트 예시 제목과 미리보기 콘텐츠입니다.
+ * @returns {JSX.Element} - 모바일 화면 하단 기준으로 BottomSheet를 보여주는 개발용 프레임입니다.
+ * @example <BottomSheetPreview title="map / default">...</BottomSheetPreview>
+ * @note dev 페이지 내부에서만 사용하는 보조 컴포넌트입니다.
+ * @author 목소연
+ */
+function BottomSheetPreview({ title, children }: BottomSheetPreviewProps) {
+  return (
+    <div className="grid gap-2">
+      <h3 className="typo-body1-b-15">{title}</h3>
+      <div className="flex min-h-[680px] w-full max-w-[360px] items-end overflow-hidden rounded-lg bg-gray-200 pt-12">
+        {children}
+      </div>
+    </div>
+  );
 }
 
 /**
