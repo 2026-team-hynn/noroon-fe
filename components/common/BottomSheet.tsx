@@ -6,7 +6,7 @@ import type {
   PointerEvent,
   ReactNode,
 } from "react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import IcMap from "@/src/assets/icon/ic_map.svg";
 import IcRight from "@/src/assets/icon/ic_right.svg";
@@ -95,7 +95,7 @@ const SHEET_HEIGHT_CLASS: Record<
   },
   onboarding: {
     collapsed: "h-[180px]",
-    default: "h-[411px] max-h-[calc(100dvh-24px)]",
+    default: "h-auto max-h-[min(411px,calc(100dvh-24px))]",
     long: "h-[619px] max-h-[calc(100dvh-24px)]",
   },
 };
@@ -137,14 +137,18 @@ function getDragTransform(
  * @function getOnboardingDragHeight
  *
  * @param {BottomSheetState} currentState - 현재 온보딩 바텀시트 상태입니다.
+ * @param {number} startHeight - 드래그 시작 시점의 바텀시트 높이입니다.
+ * @param {boolean} canExpand - long 상태로 확장할 수 있는지 여부입니다.
  * @param {number} deltaY - 드래그 중인 세로 이동 거리입니다.
  * @returns {string} - 드래그 중 적용할 온보딩 바텀시트 높이입니다.
- * @example getOnboardingDragHeight("default", -120)
+ * @example getOnboardingDragHeight("default", 240, true, -120)
  * @note 바텀시트 하단은 고정한 채 손잡이 이동량만큼 높이를 늘리거나 줄입니다.
  * @author 목소연
  */
 function getOnboardingDragHeight(
   currentState: BottomSheetState,
+  startHeight: number,
+  canExpand: boolean,
   deltaY: number,
 ): string {
   const baseHeight =
@@ -152,10 +156,13 @@ function getOnboardingDragHeight(
       ? COLLAPSED_VISIBLE_HEIGHT
       : currentState === "long"
         ? ONBOARDING_LONG_HEIGHT
-        : ONBOARDING_DEFAULT_HEIGHT;
+        : Math.min(startHeight, ONBOARDING_DEFAULT_HEIGHT);
+  const maxHeight = canExpand
+    ? ONBOARDING_LONG_HEIGHT
+    : Math.max(startHeight, COLLAPSED_VISIBLE_HEIGHT);
   const nextHeight = Math.min(
     Math.max(baseHeight - deltaY, COLLAPSED_VISIBLE_HEIGHT),
-    ONBOARDING_LONG_HEIGHT,
+    maxHeight,
   );
 
   return `min(${nextHeight}px, calc(100dvh - 24px))`;
@@ -307,11 +314,21 @@ export default function BottomSheet({
 }: BottomSheetProps) {
   const initialState =
     defaultSheetState ?? (variant === "map" ? "default" : "default");
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const [internalState, setInternalState] =
     useState<BottomSheetState>(initialState);
   const [dragStartY, setDragStartY] = useState<number | null>(null);
   const [dragDeltaY, setDragDeltaY] = useState(0);
+  const [dragStartHeight, setDragStartHeight] = useState(
+    ONBOARDING_DEFAULT_HEIGHT,
+  );
+  const [canExpandToLong, setCanExpandToLong] = useState(false);
   const currentState = sheetState ?? internalState;
+  const resolvedCurrentState =
+    variant === "onboarding" && currentState === "long" && !canExpandToLong
+      ? "default"
+      : currentState;
   const bottomSheetColorStyle = createBottomSheetColorStyle(
     getBottomSheetColorTokens(),
   );
@@ -319,12 +336,37 @@ export default function BottomSheet({
   const shouldResizeOnDrag = isDragging && variant === "onboarding";
   const dragStyle: BottomSheetRuntimeStyle = {
     ...bottomSheetColorStyle,
-    "--bottom-sheet-drag-transform": getDragTransform(currentState, dragDeltaY),
+    "--bottom-sheet-drag-transform": getDragTransform(
+      resolvedCurrentState,
+      dragDeltaY,
+    ),
     height: shouldResizeOnDrag
-      ? getOnboardingDragHeight(currentState, dragDeltaY)
+      ? getOnboardingDragHeight(
+          resolvedCurrentState,
+          dragStartHeight,
+          canExpandToLong,
+          dragDeltaY,
+        )
       : undefined,
     ...style,
   };
+
+  useLayoutEffect(() => {
+    if (variant !== "onboarding" || resolvedCurrentState !== "default") {
+      return;
+    }
+
+    const contentElement = contentRef.current;
+
+    if (!contentElement) {
+      return;
+    }
+
+    const nextCanExpand =
+      contentElement.scrollHeight > contentElement.clientHeight + 1;
+
+    setCanExpandToLong(nextCanExpand);
+  }, [children, footer, title, description, resolvedCurrentState, variant]);
 
   if (!isOpen) {
     return null;
@@ -340,6 +382,10 @@ export default function BottomSheet({
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
+    setDragStartHeight(
+      sheetRef.current?.getBoundingClientRect().height ??
+        ONBOARDING_DEFAULT_HEIGHT,
+    );
     setDragStartY(event.clientY);
     setDragDeltaY(0);
   };
@@ -366,7 +412,7 @@ export default function BottomSheet({
 
     const nextState = getNextDragState(
       variant,
-      currentState,
+      resolvedCurrentState,
       event.clientY - dragStartY,
     );
     setDragStartY(null);
@@ -378,6 +424,10 @@ export default function BottomSheet({
 
     if (nextState === "close") {
       onClose?.();
+      return;
+    }
+
+    if (nextState === "long" && variant === "onboarding" && !canExpandToLong) {
       return;
     }
 
@@ -394,13 +444,14 @@ export default function BottomSheet({
   return (
     <section
       {...props}
+      ref={sheetRef}
       className={joinClassNames(
         "flex w-full max-w-[430px] flex-col overflow-hidden rounded-t-[16px] bg-[var(--bottom-sheet-bg)] text-[var(--bottom-sheet-text)] shadow-[0_-4px_16px_var(--bottom-sheet-shadow)] transition-[height,transform] duration-300 ease-out",
         SHEET_PRESENTATION_CLASS[presentation],
-        SHEET_HEIGHT_CLASS[variant][currentState],
+        SHEET_HEIGHT_CLASS[variant][resolvedCurrentState],
         isDragging && variant === "map"
           ? "[transform:var(--bottom-sheet-drag-transform)] transition-none"
-          : SHEET_STATE_CLASS[currentState],
+          : SHEET_STATE_CLASS[resolvedCurrentState],
         shouldResizeOnDrag && "translate-y-0 transition-none",
         className,
       )}
@@ -433,6 +484,7 @@ export default function BottomSheet({
         )}
 
         <div
+          ref={contentRef}
           className={joinClassNames(
             "min-h-0 flex-1",
             variant === "map" ? "overflow-visible" : "overflow-y-auto",
