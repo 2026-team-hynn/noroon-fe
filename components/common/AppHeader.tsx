@@ -85,6 +85,7 @@ function createAppHeaderColorStyle(): AppHeaderColorStyle {
     "--app-header-muted": COLORS.gray[400],
     "--app-header-muted-hover": COLORS.gray[500],
     "--app-header-muted-active": COLORS.gray[600],
+    "--app-header-caret": COLORS.pri[500],
     "--app-header-search-bg": COLORS.gray[50],
     "--app-header-search-press": COLORS.gray[100],
     "--app-header-clear-bg": COLORS.gray[300],
@@ -189,7 +190,7 @@ export default function AppHeader({
             </label>
             <input
               id={searchInputId}
-              className="min-w-0 flex-1 bg-transparent px-3 text-[var(--app-header-text)] outline-none placeholder:text-[var(--app-header-muted)] typo-body1-r-15"
+              className="min-w-0 flex-1 bg-transparent px-3 text-[var(--app-header-text)] caret-[var(--app-header-caret)] outline-none placeholder:text-[var(--app-header-muted)] typo-body1-r-15"
               onChange={onSearchChange}
               placeholder={searchPlaceholder}
               readOnly={!onSearchChange}
