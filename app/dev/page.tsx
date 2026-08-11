@@ -9,6 +9,7 @@ import DetailCard from "@/components/common/DetailCard";
 import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
 import InfoButton from "@/components/common/InfoButton";
+import Input from "@/components/common/Input";
 import ModalTab from "@/components/common/ModalTab";
 import MenuBar from "@/components/common/MenuBar";
 import PopupModal from "@/components/common/PopupModal";
@@ -22,6 +23,8 @@ import IcDownload from "@/src/assets/icon/ic_download.svg";
 import IcNext from "@/src/assets/icon/ic_next.svg";
 import IcSearch from "@/src/assets/icon/ic_search.svg";
 
+import InputPlayground from "./InputPlayground";
+
 const BUTTON_STATES = [
   "default",
   "hover",
@@ -32,6 +35,7 @@ const BUTTON_STATES = [
 ] as const;
 
 const TOOLTIP_PREVIEW_CONTENT = "툴팁 내용입니다\n툴팁 내용입니다";
+const INPUT_STATES = ["default", "hover", "focus", "fill"] as const;
 
 const REGION_CARD_PREVIEW_DATA = {
   averageRent: "56만 원",
@@ -203,6 +207,56 @@ export default function DevPage() {
   onSearchClear={handleSearchClear}
 />`}
           </pre>
+        </ComponentSection>
+
+        <ComponentSection
+          description="Figma input 컴포넌트의 default, hover, focus, fill 상태 예시입니다."
+          title="Input states"
+        >
+          <div className="grid gap-4">
+            {INPUT_STATES.map((state) => (
+              <div className="grid gap-2" key={state}>
+                <h3 className="typo-body1-b-15">{state}</h3>
+                <Input
+                  readOnly
+                  state={state}
+                  value={state === "focus" ? "" : "수유"}
+                />
+              </div>
+            ))}
+          </div>
+        </ComponentSection>
+
+        <ComponentSection
+          description="Input은 앞부분만 입력값으로 받고, suffix는 지울 수 없는 고정 텍스트로 표시합니다."
+          title="Input usage snippets"
+        >
+          <pre className="overflow-x-auto rounded-lg bg-gray-900 p-5 text-white typo-body3-r-13">
+            {`<Input
+  placeholder="수유"
+  suffix="역"
+/>
+
+<Input
+  state="focus"
+  value={stationName}
+  onChange={handleStationChange}
+  onClear={handleStationClear}
+/>
+
+<Input
+  state="fill"
+  value="수유"
+  readOnly
+/>`}
+          </pre>
+        </ComponentSection>
+
+        <ComponentSection
+          description="Input과 AppHeader search variant에 실제로 텍스트를 입력하고 clear 동작을 확인하는 영역입니다."
+          title="Input playground"
+        >
+          <InputPlayground />
         </ComponentSection>
 
         <ComponentSection
