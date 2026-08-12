@@ -70,7 +70,7 @@ const ALLOWED_SIZE_BY_VARIANT: Record<ButtonVariant, ButtonSize[]> = {
   dark: ["m"],
 };
 
-const DEFAULT_ICON_STROKE_WIDTH = 1.5;
+const DEFAULT_ICON_STROKE_WIDTH = 1.2;
 const TRANSPARENT_COLOR = "transparent";
 
 interface ButtonColorTokens {
@@ -374,6 +374,8 @@ export default function Button({
       className={ICON_SIZE_CLASS[resolvedSize]}
       height={16}
       stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       strokeWidth={DEFAULT_ICON_STROKE_WIDTH}
       width={16}
     />

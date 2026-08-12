@@ -295,6 +295,8 @@ function RegionCardActions({
           aria-hidden="true"
           className={`size-5 ${isLight ? "stroke-gray-400" : "stroke-white"}`}
           focusable="false"
+          strokeLinecap="round"
+          strokeLinejoin="round"
           strokeWidth={1.5}
         />
       </button>
@@ -313,6 +315,8 @@ function RegionCardActions({
           aria-hidden="true"
           className={`size-3 ${isLight ? "stroke-black" : "stroke-white"}`}
           focusable="false"
+          strokeLinecap="round"
+          strokeLinejoin="round"
           strokeWidth={1.2}
         />
       </button>

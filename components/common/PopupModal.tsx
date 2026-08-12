@@ -238,6 +238,8 @@ function PopupModalLinkButton({ href, label, service }: PopupModalLink) {
         <IcArrow
           aria-hidden="true"
           className="size-3 stroke-black"
+          strokeLinecap="round"
+          strokeLinejoin="round"
           strokeWidth={1.2}
         />
       </span>

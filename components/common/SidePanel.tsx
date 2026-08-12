@@ -84,6 +84,8 @@ function SidePanelToggle({
         className={`size-4 stroke-current transition-transform ${
           open ? "rotate-180" : ""
         }`}
+        strokeLinecap="round"
+        strokeLinejoin="round"
         strokeWidth={1.2}
       />
     </button>

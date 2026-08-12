@@ -191,7 +191,7 @@ export default function AppHeader({
  * @param {(() => void) | undefined} onClick - 뒤로가기 버튼 클릭 핸들러입니다.
  * @returns {JSX.Element} - gnb 내부에서 사용하는 뒤로가기 아이콘 버튼입니다.
  * @example renderBackButton(handleBack)
- * @note 타입 A SVG 규칙에 따라 width, height, stroke, strokeWidth를 명시합니다.
+ * @note 타입 A SVG 규칙에 따라 width, height, stroke, strokeWidth와 stroke round 속성을 명시합니다.
  * @author 목소연
  */
 function renderBackButton(onClick?: () => void) {
@@ -207,6 +207,8 @@ function renderBackButton(onClick?: () => void) {
         className="h-5 w-2.5"
         height={20}
         stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
         strokeWidth={ICON_STROKE_WIDTH}
         width={10}
       />

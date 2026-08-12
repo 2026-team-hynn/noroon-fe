@@ -45,6 +45,8 @@ const MENU_ICON: Record<
   ranking: IcRanking,
 };
 
+const MENU_ICON_STROKE_WIDTH = 2;
+
 /**
  * @component MenuBar
  *
@@ -111,7 +113,9 @@ export default function MenuBar({
           className="size-6"
           fill="none"
           stroke="currentColor"
-          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={MENU_ICON_STROKE_WIDTH}
         />
       </button>
     </nav>
@@ -166,7 +170,9 @@ function MenuBarItem({
             : "none"
         }
         stroke="currentColor"
-        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={MENU_ICON_STROKE_WIDTH}
       />
       <span className="typo-body2-m-13 text-center whitespace-nowrap">
         {MENU_LABEL[item]}
