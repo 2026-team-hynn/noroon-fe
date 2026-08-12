@@ -54,7 +54,6 @@ html {
 body {
   min-width: 320px;
   background-color: var(--color-white);
-  font-family: var(--font-pretendard-local), var(--font-pretendard), sans-serif;
 }
 
 button,
@@ -65,9 +64,8 @@ select {
 }
 
 @layer utilities {
-  :where([class*="typo-"]) {
-    font-family:
-      var(--font-pretendard-local), var(--font-pretendard), sans-serif;
+  [class*="typo-"] {
+    font-family: inherit;
   }
 
   .typo-display1-sb-36 {

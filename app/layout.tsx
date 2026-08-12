@@ -101,7 +101,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko">
-      <body className={`${pretendard.variable} font-pretendard text-gray-900`}>
+      <body
+        className={`${pretendard.variable} ${pretendard.className} text-gray-900`}
+      >
         {children}
       </body>
     </html>
