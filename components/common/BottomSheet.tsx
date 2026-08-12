@@ -8,11 +8,10 @@ import type {
 } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 
-import IcMap from "@/src/assets/icon/ic_map.svg";
+import IcDownload from "@/src/assets/icon/ic_download.svg";
 import IcRight from "@/src/assets/icon/ic_right.svg";
 import { COLORS } from "@/src/lib/colors";
 
-import Button from "./Button";
 import EggScore from "./EggScore";
 
 type BottomSheetVariant = "map" | "onboarding";
@@ -50,8 +49,10 @@ interface BottomSheetProps extends Omit<
   footer?: ReactNode;
   onClose?: () => void;
   onSheetStateChange?: (state: BottomSheetState) => void;
+  onCompareAddClick?: () => void;
   onDetailClick?: () => void;
   onMapClick?: () => void;
+  compareButtonLabel?: string;
 }
 
 interface BottomSheetColorTokens {
@@ -63,6 +64,9 @@ interface BottomSheetColorTokens {
   borderColor: string;
   cardBackgroundColor: string;
   metricBackgroundColor: string;
+  primaryButtonBackgroundColor: string;
+  primaryButtonHoverBackgroundColor: string;
+  primaryButtonPressBackgroundColor: string;
   shadowColor: string;
 }
 
@@ -89,9 +93,9 @@ const SHEET_HEIGHT_CLASS: Record<
   Record<BottomSheetState, string>
 > = {
   map: {
-    collapsed: "h-[284px]",
-    default: "h-[284px]",
-    long: "h-[284px]",
+    collapsed: "h-[264px]",
+    default: "h-[264px]",
+    long: "h-[264px]",
   },
   onboarding: {
     collapsed: "h-[180px]",
@@ -104,13 +108,6 @@ const SHEET_PRESENTATION_CLASS: Record<BottomSheetPresentation, string> = {
   fixed: "fixed inset-x-0 bottom-0 z-40 mx-auto",
   inline: "relative",
 };
-
-const CATEGORY_ITEMS = [
-  { key: "traffic", label: "교통" },
-  { key: "convenience", label: "생활편의" },
-  { key: "safety", label: "안전" },
-  { key: "noise", label: "소음" },
-] as const;
 
 /**
  * @function getDragTransform
@@ -220,7 +217,10 @@ function getBottomSheetColorTokens(): BottomSheetColorTokens {
     borderColor: COLORS.gray[200],
     cardBackgroundColor: COLORS.gray[50],
     metricBackgroundColor: COLORS.gray[100],
-    shadowColor: createAlphaColor(COLORS.common.black, 0.12),
+    primaryButtonBackgroundColor: COLORS.pri[400],
+    primaryButtonHoverBackgroundColor: COLORS.pri[500],
+    primaryButtonPressBackgroundColor: COLORS.pri[600],
+    shadowColor: createAlphaColor(COLORS.common.black, 0.1),
   };
 }
 
@@ -245,6 +245,11 @@ function createBottomSheetColorStyle(
     "--bottom-sheet-border": tokens.borderColor,
     "--bottom-sheet-card-bg": tokens.cardBackgroundColor,
     "--bottom-sheet-metric-bg": tokens.metricBackgroundColor,
+    "--bottom-sheet-primary-button-bg": tokens.primaryButtonBackgroundColor,
+    "--bottom-sheet-primary-button-hover-bg":
+      tokens.primaryButtonHoverBackgroundColor,
+    "--bottom-sheet-primary-button-press-bg":
+      tokens.primaryButtonPressBackgroundColor,
     "--bottom-sheet-shadow": tokens.shadowColor,
   };
 }
@@ -301,6 +306,7 @@ export default function BottomSheet({
   footer,
   isOpen = true,
   onClose,
+  onCompareAddClick,
   onDetailClick,
   onMapClick,
   onSheetStateChange,
@@ -310,6 +316,7 @@ export default function BottomSheet({
   style,
   title,
   variant = "onboarding",
+  compareButtonLabel,
   ...props
 }: BottomSheetProps) {
   const initialState =
@@ -446,7 +453,10 @@ export default function BottomSheet({
       {...props}
       ref={sheetRef}
       className={joinClassNames(
-        "flex w-full max-w-[430px] flex-col overflow-hidden rounded-t-[16px] bg-[var(--bottom-sheet-bg)] text-[var(--bottom-sheet-text)] shadow-[0_-4px_16px_var(--bottom-sheet-shadow)] transition-[height,transform] duration-300 ease-out",
+        "flex w-full flex-col overflow-hidden bg-[var(--bottom-sheet-bg)] text-[var(--bottom-sheet-text)] transition-[height,transform] duration-300 ease-out",
+        variant === "map"
+          ? "max-w-[360px] rounded-t-[20px] shadow-[-2px_0_20px_var(--bottom-sheet-shadow)]"
+          : "max-w-[430px] rounded-t-[16px] shadow-[0_-4px_16px_var(--bottom-sheet-shadow)]",
         SHEET_PRESENTATION_CLASS[presentation],
         SHEET_HEIGHT_CLASS[variant][resolvedCurrentState],
         isDragging && variant === "map"
@@ -459,17 +469,30 @@ export default function BottomSheet({
     >
       <button
         aria-label="바텀시트 높이 조절"
-        className="flex h-8 shrink-0 touch-none items-center justify-center"
+        className={joinClassNames(
+          "flex shrink-0 touch-none items-center justify-center",
+          variant === "map" ? "h-4" : "h-8",
+        )}
         onPointerCancel={handlePointerCancel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         type="button"
       >
-        <span className="h-1 w-8 rounded-[2px] bg-[var(--bottom-sheet-handle)]" />
+        <span
+          className={joinClassNames(
+            "h-1 rounded-[2px] bg-[var(--bottom-sheet-handle)]",
+            variant === "map" ? "w-10" : "w-8",
+          )}
+        />
       </button>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 px-5 pb-5">
+      <div
+        className={joinClassNames(
+          "flex min-h-0 flex-1 flex-col",
+          variant === "map" ? "gap-0 px-4 pb-6 pt-5" : "gap-4 px-5 pb-5",
+        )}
+      >
         {title && (
           <div className="grid gap-1">
             <h2 className="typo-body1-b-15 text-[var(--bottom-sheet-text)]">
@@ -493,6 +516,8 @@ export default function BottomSheet({
           {children ??
             (variant === "map" ? (
               <MapBottomSheetContent
+                compareButtonLabel={compareButtonLabel}
+                onCompareAddClick={onCompareAddClick}
                 onDetailClick={onDetailClick}
                 onMapClick={onMapClick}
                 region={region}
@@ -508,6 +533,8 @@ export default function BottomSheet({
 
 interface MapBottomSheetContentProps {
   region?: BottomSheetRegionData;
+  compareButtonLabel?: string;
+  onCompareAddClick?: () => void;
   onDetailClick?: () => void;
   onMapClick?: () => void;
 }
@@ -522,6 +549,8 @@ interface MapBottomSheetContentProps {
  * @author 목소연
  */
 function MapBottomSheetContent({
+  compareButtonLabel = "비교함",
+  onCompareAddClick,
   onDetailClick,
   onMapClick,
   region,
@@ -542,9 +571,9 @@ function MapBottomSheetContent({
   };
 
   return (
-    <article className="grid gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-baseline gap-1.5">
+    <article className="grid w-full gap-5">
+      <div className="flex w-full items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <h3 className="truncate typo-head1-m-24">
             {resolvedRegion.regionName}
           </h3>
@@ -553,7 +582,7 @@ function MapBottomSheetContent({
           </span>
         </div>
         {resolvedRegion.eggScore !== undefined && (
-          <EggScore score={resolvedRegion.eggScore} />
+          <EggScore className="shrink-0" score={resolvedRegion.eggScore} />
         )}
       </div>
 
@@ -565,56 +594,37 @@ function MapBottomSheetContent({
         />
       </div>
 
-      {resolvedRegion.categoryScores && (
-        <div className="flex items-center justify-between gap-2">
-          {CATEGORY_ITEMS.map(({ key, label }) => (
-            <span className="flex items-center gap-1" key={key}>
-              <span className="typo-body3-r-13 text-[var(--bottom-sheet-subtle)]">
-                {label}
-              </span>
-              <span className="typo-body3-m-13">
-                {resolvedRegion.categoryScores?.[key]}
-              </span>
-            </span>
-          ))}
-        </div>
-      )}
-
-      <div className="flex h-11 gap-2">
+      <div className="flex h-12 gap-2">
         <button
-          aria-label="지도 보기"
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg border-[1.5px] border-[var(--bottom-sheet-border)] bg-[var(--bottom-sheet-bg)] text-[var(--bottom-sheet-subtle)] transition-colors hover:bg-[var(--bottom-sheet-card-bg)] active:bg-[var(--bottom-sheet-metric-bg)]"
-          onClick={onMapClick}
+          className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-lg border-[1.5px] border-[var(--bottom-sheet-border)] bg-[var(--bottom-sheet-bg)] px-5 py-3.5 text-[var(--bottom-sheet-text)] transition-colors hover:bg-[var(--bottom-sheet-card-bg)] active:bg-[var(--bottom-sheet-metric-bg)] typo-body1-r-15"
+          onClick={onCompareAddClick ?? onMapClick}
           type="button"
         >
-          <IcMap
+          <span>{compareButtonLabel}</span>
+          <IcDownload
             aria-hidden="true"
-            className="size-5"
-            height={20}
+            className="size-4"
+            height={16}
             stroke="currentColor"
             strokeWidth={ICON_STROKE_WIDTH}
-            width={20}
+            width={16}
           />
         </button>
-        <Button
-          className="min-w-0 flex-1"
-          leftIcon={null}
+        <button
+          className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-[var(--bottom-sheet-primary-button-bg)] px-5 py-3.5 text-[var(--bottom-sheet-text)] transition-colors hover:bg-[var(--bottom-sheet-primary-button-hover-bg)] active:bg-[var(--bottom-sheet-primary-button-press-bg)] typo-body1-m-15"
           onClick={onDetailClick}
-          rightIcon={
-            <IcRight
-              aria-hidden="true"
-              className="size-3"
-              height={12}
-              stroke="currentColor"
-              strokeWidth={1.2}
-              width={12}
-            />
-          }
-          size="l"
-          variant="pri"
+          type="button"
         >
-          상세 분석
-        </Button>
+          <span>상세 분석</span>
+          <IcRight
+            aria-hidden="true"
+            className="size-4"
+            height={16}
+            stroke="currentColor"
+            strokeWidth={1.2}
+            width={16}
+          />
+        </button>
       </div>
     </article>
   );
@@ -636,7 +646,7 @@ interface MapMetricProps {
  */
 function MapMetric({ label, value }: MapMetricProps) {
   return (
-    <div className="flex h-16 min-w-0 flex-col items-center justify-center rounded-lg bg-[var(--bottom-sheet-metric-bg)]">
+    <div className="flex h-20 min-w-0 flex-col items-center justify-center rounded-lg bg-[var(--bottom-sheet-metric-bg)]">
       <span className="typo-body3-r-13 text-[var(--bottom-sheet-muted)]">
         {label}
       </span>

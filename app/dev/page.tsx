@@ -407,7 +407,7 @@ export default function DevPage() {
             <BottomSheetPreview title="map / default">
               <BottomSheet
                 presentation="inline"
-                region={REGION_CARD_PREVIEW_DATA}
+                region={{ ...REGION_CARD_PREVIEW_DATA, eggScore: 82 }}
                 variant="map"
               />
             </BottomSheetPreview>
