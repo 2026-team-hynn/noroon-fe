@@ -1,6 +1,11 @@
 "use client";
 
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+import {
+  useId,
+  type ButtonHTMLAttributes,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
 
 import IcNext from "@/src/assets/icon/ic_next.svg";
 
@@ -29,6 +34,8 @@ export default function SidePanel({
   open,
   ...props
 }: SidePanelProps) {
+  const panelContentId = useId();
+
   return (
     <aside
       {...props}
@@ -41,6 +48,8 @@ export default function SidePanel({
         className={`h-full overflow-hidden bg-white shadow-[2px_0_2px_rgb(0_0_0/10%)] transition-opacity ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
+        id={panelContentId}
+        inert={!open}
       >
         <div className="flex h-full w-[436px] flex-col gap-2.5 px-4 pt-5 pb-20">
           {children}
@@ -48,6 +57,8 @@ export default function SidePanel({
       </div>
 
       <SidePanelToggle
+        aria-controls={panelContentId}
+        aria-expanded={open}
         className="absolute top-1/2 right-0 translate-x-full -translate-y-1/2"
         onToggle={() => onOpenChange?.(!open)}
         open={open}
