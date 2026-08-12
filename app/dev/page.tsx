@@ -5,6 +5,7 @@ import AppHeader from "@/components/common/AppHeader";
 import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
 import CancelButton from "@/components/common/CancelButton";
+import CompareBar from "@/components/common/CompareBar";
 import CompareResultChip from "@/components/common/CompareResultChip";
 import DetailCard from "@/components/common/DetailCard";
 import EggScore from "@/components/common/EggScore";
@@ -28,6 +29,7 @@ import IcNext from "@/src/assets/icon/ic_next.svg";
 import IcSearch from "@/src/assets/icon/ic_search.svg";
 
 import BottomSheetPlayground from "./BottomSheetPlayground";
+import CompareBarPlayground from "./CompareBarPlayground";
 import InputPlayground from "./InputPlayground";
 import PriorityItemPlayground from "./PriorityItemPlayground";
 
@@ -103,6 +105,20 @@ const TAB_BAR_PREVIEW_ITEMS = [
   {
     label: "유사 지역",
     value: "similar",
+  },
+] as const;
+const COMPARE_BAR_PREVIEW_ITEMS = [
+  {
+    id: "apgujeong",
+    label: "압구정",
+  },
+  {
+    id: "amsa",
+    label: "암사동",
+  },
+  {
+    id: "suyu",
+    label: "수유동",
   },
 ] as const;
 
@@ -519,6 +535,33 @@ export default function DevPage() {
               />
             </div>
           </div>
+        </ComponentSection>
+
+        <ComponentSection
+          description="Figma compare_bar와 compare_bar_chip 기준으로 지역 비교함을 표시하는 예시입니다."
+          title="CompareBar states"
+        >
+          <div className="grid gap-4">
+            <div className="grid gap-2">
+              <h3 className="typo-body1-b-15">1 item</h3>
+              <div className="flex max-w-[392px] items-end overflow-hidden rounded-lg bg-gray-200 p-4">
+                <CompareBar items={COMPARE_BAR_PREVIEW_ITEMS.slice(0, 1)} />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <h3 className="typo-body1-b-15">3 items</h3>
+              <div className="flex max-w-[392px] items-end overflow-hidden rounded-lg bg-gray-200 p-4">
+                <CompareBar items={COMPARE_BAR_PREVIEW_ITEMS} />
+              </div>
+            </div>
+          </div>
+        </ComponentSection>
+
+        <ComponentSection
+          description="지도에서 지역을 비교함에 담는 흐름처럼 chip 추가, 삭제, 최대 3개 제한을 테스트합니다."
+          title="CompareBar playground"
+        >
+          <CompareBarPlayground />
         </ComponentSection>
 
         <ComponentSection
