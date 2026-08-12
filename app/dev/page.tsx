@@ -18,6 +18,7 @@ import RegionCard from "@/components/common/RegionCard";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
 import StationTag from "@/components/common/StationTag";
+import TabBar from "@/components/common/TabBar";
 import TagButton from "@/components/common/TagButton";
 import Tooltip from "@/components/common/Tooltip";
 import IcCheck from "@/src/assets/icon/ic_check.svg";
@@ -86,6 +87,20 @@ const SEARCH_PREVIEW_ITEMS = [
     state: "fill",
     surface: "gray",
     value: "명일역",
+  },
+] as const;
+const TAB_BAR_PREVIEW_ITEMS = [
+  {
+    label: "평균 분석",
+    value: "average",
+  },
+  {
+    label: "세부 점수",
+    value: "score",
+  },
+  {
+    label: "유사 지역",
+    value: "similar",
   },
 ] as const;
 
@@ -459,6 +474,48 @@ export default function DevPage() {
                 </div>
               </BottomSheet>
             </BottomSheetPreview>
+          </div>
+        </ComponentSection>
+
+        <ComponentSection
+          description="Figma tab_bar와 tab_bar_item 컴포넌트의 dark, light, hover 상태 예시입니다."
+          title="TabBar states"
+        >
+          <div className="grid gap-5">
+            <div className="grid gap-2">
+              <h3 className="typo-body1-b-15">dark</h3>
+              <TabBar
+                defaultActiveValue="average"
+                items={TAB_BAR_PREVIEW_ITEMS}
+                theme="dark"
+              />
+            </div>
+            <div className="grid gap-2">
+              <h3 className="typo-body1-b-15">dark / hover</h3>
+              <TabBar
+                defaultActiveValue="average"
+                items={TAB_BAR_PREVIEW_ITEMS}
+                theme="dark"
+                visualState="hover"
+              />
+            </div>
+            <div className="grid gap-2">
+              <h3 className="typo-body1-b-15">light</h3>
+              <TabBar
+                defaultActiveValue="average"
+                items={TAB_BAR_PREVIEW_ITEMS}
+                theme="light"
+              />
+            </div>
+            <div className="grid gap-2">
+              <h3 className="typo-body1-b-15">light / hover</h3>
+              <TabBar
+                defaultActiveValue="average"
+                items={TAB_BAR_PREVIEW_ITEMS}
+                theme="light"
+                visualState="hover"
+              />
+            </div>
           </div>
         </ComponentSection>
 
