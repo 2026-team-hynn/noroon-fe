@@ -14,6 +14,7 @@ import Input from "@/components/common/Input";
 import ModalTab from "@/components/common/ModalTab";
 import MenuBar from "@/components/common/MenuBar";
 import PopupModal from "@/components/common/PopupModal";
+import PriorityItem from "@/components/common/PriorityItem";
 import RegionCard from "@/components/common/RegionCard";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
@@ -28,6 +29,7 @@ import IcSearch from "@/src/assets/icon/ic_search.svg";
 
 import BottomSheetPlayground from "./BottomSheetPlayground";
 import InputPlayground from "./InputPlayground";
+import PriorityItemPlayground from "./PriorityItemPlayground";
 
 const BUTTON_STATES = [
   "default",
@@ -517,6 +519,24 @@ export default function DevPage() {
               />
             </div>
           </div>
+        </ComponentSection>
+
+        <ComponentSection
+          description="Figma priority_item 컴포넌트의 default, hover, press 상태 예시입니다."
+          title="PriorityItem states"
+        >
+          <div className="flex flex-wrap gap-4">
+            <PriorityItem label="소음" />
+            <PriorityItem label="소음" state="hover" />
+            <PriorityItem label="소음" state="press" />
+          </div>
+        </ComponentSection>
+
+        <ComponentSection
+          description="사용자 가중치 설정 화면처럼 PriorityItem 목록을 드래그해 순서를 바꿔보는 테스트 영역입니다."
+          title="PriorityItem playground"
+        >
+          <PriorityItemPlayground />
         </ComponentSection>
 
         <ComponentSection
