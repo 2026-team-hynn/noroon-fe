@@ -56,7 +56,18 @@ body {
   background-color: var(--color-white);
 }
 
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
 @layer utilities {
+  [class*="typo-"] {
+    font-family: inherit;
+  }
+
   .typo-display1-sb-36 {
     font-size: 36px;
     font-weight: 600;
