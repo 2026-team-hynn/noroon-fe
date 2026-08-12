@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 
 import IcEgg from "@/src/assets/icon/ic_egg.svg";
 import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
@@ -40,6 +48,14 @@ interface TopTooltipPosition {
   maxWidth: number;
   minWidth: number;
   top: number;
+}
+
+interface TooltipPositionStyle extends CSSProperties {
+  "--tooltip-arrow-left"?: string;
+  "--tooltip-left"?: string;
+  "--tooltip-max-width"?: string;
+  "--tooltip-min-width"?: string;
+  "--tooltip-top"?: string;
 }
 
 const PAGE_FRAME_MARGIN = 16;
@@ -82,13 +98,16 @@ export default function Tooltip({
   const isLight = variant === "light";
   const isLeft = variant === "dark-left";
 
-  const setOpen = (nextOpen: boolean) => {
-    if (!isControlled) {
-      setInternalOpen(nextOpen);
-    }
+  const setOpen = useCallback(
+    (nextOpen: boolean) => {
+      if (!isControlled) {
+        setInternalOpen(nextOpen);
+      }
 
-    onOpenChange?.(nextOpen);
-  };
+      onOpenChange?.(nextOpen);
+    },
+    [isControlled, onOpenChange],
+  );
 
   useEffect(() => {
     if (!isOpen) {
@@ -114,7 +133,7 @@ export default function Tooltip({
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  });
+  }, [isOpen, setOpen]);
 
   useEffect(() => {
     if (!isOpen || autoHideDuration === null) {
@@ -126,7 +145,7 @@ export default function Tooltip({
     }, autoHideDuration);
 
     return () => window.clearTimeout(timer);
-  });
+  }, [autoHideDuration, isOpen, setOpen]);
 
   useLayoutEffect(() => {
     if (!isOpen) {
@@ -202,9 +221,24 @@ export default function Tooltip({
 
   const backgroundClass = isLight ? "bg-gray-200" : "bg-gray-700";
   const textClass = isLight ? "text-black" : "text-white";
+  const tooltipPositionStyle: TooltipPositionStyle = isLeft
+    ? {
+        "--tooltip-left": `${leftPosition ?? 0}px`,
+      }
+    : {
+        "--tooltip-arrow-left": `${topPosition?.arrowTrackLeft ?? 0}px`,
+        "--tooltip-left": `${topPosition?.left ?? 0}px`,
+        "--tooltip-max-width": `${topPosition?.maxWidth ?? 0}px`,
+        "--tooltip-min-width": `${topPosition?.minWidth ?? 0}px`,
+        "--tooltip-top": `${topPosition?.top ?? 0}px`,
+      };
 
   return (
-    <div className={`relative inline-flex ${className}`} ref={rootRef}>
+    <div
+      className={`relative inline-flex ${className}`}
+      ref={rootRef}
+      style={tooltipPositionStyle}
+    >
       <InfoButton
         aria-describedby={isOpen ? tooltipId : undefined}
         aria-expanded={isOpen}
@@ -217,22 +251,11 @@ export default function Tooltip({
           <div
             className={`absolute z-20 ${
               isLeft
-                ? `pl-[14px] ${LEFT_TOOLTIP_POSITION_CLASS[arrowAlign]}`
-                : "pt-[14px]"
+                ? `left-[var(--tooltip-left)] pl-[14px] ${LEFT_TOOLTIP_POSITION_CLASS[arrowAlign]}`
+                : "top-[var(--tooltip-top)] left-[var(--tooltip-left)] w-max min-w-[var(--tooltip-min-width)] max-w-[var(--tooltip-max-width)] pt-[14px]"
             }`}
             id={tooltipId}
             role="tooltip"
-            style={
-              isLeft
-                ? { left: leftPosition ?? undefined }
-                : {
-                    left: topPosition?.left,
-                    maxWidth: topPosition?.maxWidth,
-                    minWidth: topPosition?.minWidth,
-                    top: topPosition?.top,
-                    width: "max-content",
-                  }
-            }
           >
             {isLeft ? (
               <span
@@ -247,8 +270,7 @@ export default function Tooltip({
             ) : (
               <span
                 aria-hidden="true"
-                className="absolute top-0 flex h-[15px] w-[87px] items-end justify-center"
-                style={{ left: topPosition?.arrowTrackLeft }}
+                className="absolute top-0 left-[var(--tooltip-arrow-left)] flex h-[15px] w-[87px] items-end justify-center"
               >
                 <IcTooltipTail
                   className={`h-[13px] w-[15px] ${
