@@ -153,6 +153,8 @@ export default function CompareBar({
                 className="size-3 shrink-0 text-[var(--compare-bar-chip-icon)]"
                 height={12}
                 stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
                 strokeWidth={ICON_STROKE_WIDTH}
                 width={12}
               />

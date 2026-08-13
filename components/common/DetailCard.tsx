@@ -68,6 +68,8 @@ export default function DetailCard({
             aria-hidden="true"
             className="size-4 stroke-white group-hover:stroke-gray-100 group-active:stroke-gray-200"
             focusable="false"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             strokeWidth={1.2}
           />
         </button>

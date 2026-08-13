@@ -8,6 +8,7 @@ import type {
 } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 
+import Button from "@/components/common/Button";
 import IcDownload from "@/src/assets/icon/ic_download.svg";
 import IcRight from "@/src/assets/icon/ic_right.svg";
 import { COLORS } from "@/src/lib/colors";
@@ -77,7 +78,7 @@ type BottomSheetRuntimeStyle = BottomSheetColorStyle & {
 };
 
 const DRAG_THRESHOLD = 30;
-const ICON_STROKE_WIDTH = 1.5;
+const ICON_STROKE_WIDTH = 1.2;
 const COLLAPSED_VISIBLE_HEIGHT = 32;
 const ONBOARDING_DEFAULT_HEIGHT = 411;
 const ONBOARDING_LONG_HEIGHT = 619;
@@ -595,36 +596,48 @@ function MapBottomSheetContent({
       </div>
 
       <div className="flex h-12 gap-2">
-        <button
-          className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-lg border-[1.5px] border-[var(--bottom-sheet-border)] bg-[var(--bottom-sheet-bg)] px-5 py-3.5 text-[var(--bottom-sheet-text)] transition-colors hover:bg-[var(--bottom-sheet-card-bg)] active:bg-[var(--bottom-sheet-metric-bg)] typo-body1-r-15"
+        <Button
+          className="w-[116px]"
+          leftIcon={null}
           onClick={onCompareAddClick ?? onMapClick}
-          type="button"
+          rightIcon={
+            <IcDownload
+              aria-hidden="true"
+              className="size-4"
+              height={16}
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={ICON_STROKE_WIDTH}
+              width={16}
+            />
+          }
+          size="l"
+          variant="outline"
         >
-          <span>{compareButtonLabel}</span>
-          <IcDownload
-            aria-hidden="true"
-            className="size-4"
-            height={16}
-            stroke="currentColor"
-            strokeWidth={ICON_STROKE_WIDTH}
-            width={16}
-          />
-        </button>
-        <button
-          className="flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-[var(--bottom-sheet-primary-button-bg)] px-5 py-3.5 text-[var(--bottom-sheet-text)] transition-colors hover:bg-[var(--bottom-sheet-primary-button-hover-bg)] active:bg-[var(--bottom-sheet-primary-button-press-bg)] typo-body1-m-15"
+          {compareButtonLabel}
+        </Button>
+        <Button
+          className="min-w-0 flex-1"
+          leftIcon={null}
           onClick={onDetailClick}
-          type="button"
+          rightIcon={
+            <IcRight
+              aria-hidden="true"
+              className="size-4"
+              height={16}
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={ICON_STROKE_WIDTH}
+              width={16}
+            />
+          }
+          size="l"
+          variant="pri"
         >
-          <span>상세 분석</span>
-          <IcRight
-            aria-hidden="true"
-            className="size-4"
-            height={16}
-            stroke="currentColor"
-            strokeWidth={1.2}
-            width={16}
-          />
-        </button>
+          상세 분석
+        </Button>
       </div>
     </article>
   );

@@ -29,7 +29,7 @@ interface PriorityItemColorTokens {
 type PriorityItemColorStyle = CSSProperties &
   Record<`--priority-item-${string}`, string>;
 
-const ICON_STROKE_WIDTH = 3;
+const ICON_STROKE_WIDTH = 2;
 
 /**
  * @function joinClassNames
@@ -145,6 +145,8 @@ export default function PriorityItem({
           className="size-6"
           height={24}
           stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
           strokeWidth={ICON_STROKE_WIDTH}
           width={24}
         />

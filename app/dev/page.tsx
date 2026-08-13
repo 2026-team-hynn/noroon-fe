@@ -834,7 +834,7 @@ export default function DevPage() {
   variant="outline"
   size="l"
   leftIcon={null}
-  rightIcon={<IcNext width={16} height={16} stroke="currentColor" strokeWidth={1.5} />}
+  rightIcon={<IcNext width={16} height={16} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.2} />}
 >
   상세 보기
 </Button>
@@ -1065,7 +1065,7 @@ interface ButtonIconProps {
  * @param {ButtonIconProps} props - 표시할 아이콘 이름입니다.
  * @returns {JSX.Element} - Button에 전달할 타입 A SVG 아이콘입니다.
  * @example <ButtonIcon icon="download" />
- * @note 타입 A SVG 규칙에 따라 width, height, stroke, strokeWidth를 명시합니다.
+ * @note 타입 A SVG 규칙에 따라 width, height, stroke, strokeWidth와 stroke round 속성을 명시합니다.
  * @author 목소연
  */
 function ButtonIcon({ icon }: ButtonIconProps) {
@@ -1074,7 +1074,9 @@ function ButtonIcon({ icon }: ButtonIconProps) {
     className: "size-4",
     height: 16,
     stroke: "currentColor",
-    strokeWidth: 1.5,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    strokeWidth: 1.2,
     width: 16,
   };
 

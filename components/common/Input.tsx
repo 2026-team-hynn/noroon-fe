@@ -44,7 +44,8 @@ const INPUT_STATE_CLASS: Record<InputState, string> = {
   fill: "bg-[var(--input-bg)]",
 };
 
-const ICON_STROKE_WIDTH = 2;
+const SEARCH_ICON_STROKE_WIDTH = 2;
+const CLEAR_ICON_STROKE_WIDTH = 1.2;
 
 /**
  * @function joinClassNames
@@ -198,7 +199,9 @@ export default function Input({
             className="size-5 text-[var(--input-icon)]"
             height={20}
             stroke="currentColor"
-            strokeWidth={ICON_STROKE_WIDTH}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={SEARCH_ICON_STROKE_WIDTH}
             width={20}
           />
         )}
@@ -207,6 +210,7 @@ export default function Input({
             aria-label={clearButtonLabel}
             className="flex size-5 items-center justify-center rounded-[10px] bg-[var(--input-clear-bg)] text-[var(--input-clear-icon)] transition-opacity hover:opacity-80 active:opacity-70"
             onClick={handleClear}
+            onPointerDown={(event) => event.preventDefault()}
             type="button"
           >
             <IcX
@@ -214,7 +218,9 @@ export default function Input({
               className="size-3"
               height={12}
               stroke="currentColor"
-              strokeWidth={ICON_STROKE_WIDTH}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={CLEAR_ICON_STROKE_WIDTH}
               width={12}
             />
           </button>

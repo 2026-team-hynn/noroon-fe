@@ -49,6 +49,8 @@ export default function CompareResultChip({
               aria-hidden="true"
               className="size-3 stroke-black"
               focusable="false"
+              strokeLinecap="round"
+              strokeLinejoin="round"
               strokeWidth={1.2}
             />
           </span>

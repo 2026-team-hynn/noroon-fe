@@ -37,7 +37,9 @@ interface SearchColorTokens {
 
 type SearchColorStyle = CSSProperties & Record<`--search-${string}`, string>;
 
-const ICON_STROKE_WIDTH = 2;
+const MENU_ICON_STROKE_WIDTH = 1.5;
+const SEARCH_ICON_STROKE_WIDTH = 1.5;
+const CLEAR_ICON_STROKE_WIDTH = 1.2;
 const SEARCH_STATE_CLASS: Record<SearchState, string> = {
   short: "justify-start",
   default: "justify-between",
@@ -173,7 +175,9 @@ export default function Search({
             className="h-3 w-4"
             height={12}
             stroke="currentColor"
-            strokeWidth={ICON_STROKE_WIDTH}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={MENU_ICON_STROKE_WIDTH}
             width={16}
           />
         </span>
@@ -202,7 +206,9 @@ export default function Search({
             className="h-3 w-4"
             height={12}
             stroke="currentColor"
-            strokeWidth={ICON_STROKE_WIDTH}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={MENU_ICON_STROKE_WIDTH}
             width={16}
           />
         </span>
@@ -250,7 +256,9 @@ export default function Search({
             className="size-5"
             height={20}
             stroke="currentColor"
-            strokeWidth={ICON_STROKE_WIDTH}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={SEARCH_ICON_STROKE_WIDTH}
             width={20}
           />
         </span>
@@ -261,6 +269,7 @@ export default function Search({
           aria-label={clearButtonLabel}
           className="flex size-11 shrink-0 items-center justify-center"
           onClick={handleClear}
+          onPointerDown={(event) => event.preventDefault()}
           type="button"
         >
           <span className="flex size-5 items-center justify-center rounded-[10px] bg-[var(--search-clear-bg)] text-[var(--search-clear-icon)] transition-opacity hover:opacity-80 active:opacity-70">
@@ -269,7 +278,9 @@ export default function Search({
               className="size-3"
               height={12}
               stroke="currentColor"
-              strokeWidth={ICON_STROKE_WIDTH}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={CLEAR_ICON_STROKE_WIDTH}
               width={12}
             />
           </span>
