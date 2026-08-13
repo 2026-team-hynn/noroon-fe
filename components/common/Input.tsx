@@ -210,6 +210,7 @@ export default function Input({
             aria-label={clearButtonLabel}
             className="flex size-5 items-center justify-center rounded-[10px] bg-[var(--input-clear-bg)] text-[var(--input-clear-icon)] transition-opacity hover:opacity-80 active:opacity-70"
             onClick={handleClear}
+            onPointerDown={(event) => event.preventDefault()}
             type="button"
           >
             <IcX

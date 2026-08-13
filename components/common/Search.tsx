@@ -269,6 +269,7 @@ export default function Search({
           aria-label={clearButtonLabel}
           className="flex size-11 shrink-0 items-center justify-center"
           onClick={handleClear}
+          onPointerDown={(event) => event.preventDefault()}
           type="button"
         >
           <span className="flex size-5 items-center justify-center rounded-[10px] bg-[var(--search-clear-bg)] text-[var(--search-clear-icon)] transition-opacity hover:opacity-80 active:opacity-70">
