@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @theme {
+  --breakpoint-desktop: 64rem;
+
   --font-pretendard: var(--font-pretendard-local), sans-serif;
 
   --color-pri-50: #fff9e6;
