@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+import useSessionBootstrap from "@/hooks/useSessionBootstrap";
 import IcLogoType from "@/src/assets/logo/ic_logo_type.svg";
 import { ROUTES } from "@/src/lib/routes";
 
@@ -11,22 +12,42 @@ const SPLASH_DURATION_MS = 1200;
 /**
  * @component SplashScreen
  *
- * @returns {JSX.Element} - 초기 진입 시 로고를 잠깐 보여준 뒤 온보딩으로 이동하는 화면입니다.
- * @note 추후 온보딩 완료 여부가 저장되면 이동 목적지를 홈으로 분기할 수 있습니다.
+ * @returns {JSX.Element} - 초기 진입 시 로고를 잠깐 보여준 뒤 세션 상태에 따라 이동하는 화면입니다.
+ * @note 세션이 없으면 세션 생성 후 온보딩으로, 세션이 있으면 홈으로 이동합니다.
  * @author 목소연
  */
 export default function SplashScreen() {
   const router = useRouter();
+  const { bootstrapSession, errorMessage } = useSessionBootstrap();
 
   useEffect(() => {
+    let isMounted = true;
+
     const timerId = window.setTimeout(() => {
-      router.replace(ROUTES.onboarding);
+      bootstrapSession()
+        .then(({ userStatus }) => {
+          if (!isMounted) {
+            return;
+          }
+
+          router.replace(
+            userStatus === "existing" ? ROUTES.home : ROUTES.onboarding,
+          );
+        })
+        .catch(() => {
+          if (!isMounted) {
+            return;
+          }
+
+          router.replace(ROUTES.onboarding);
+        });
     }, SPLASH_DURATION_MS);
 
     return () => {
+      isMounted = false;
       window.clearTimeout(timerId);
     };
-  }, [router]);
+  }, [bootstrapSession, router]);
 
   return (
     <main className="flex min-h-screen items-center justify-center text-gray-900">
@@ -37,6 +58,9 @@ export default function SplashScreen() {
           <br />
           당신만의 노른존을 찾아요
         </p>
+        {errorMessage && (
+          <p className="typo-caption1-r-11 mt-3 text-red-500">{errorMessage}</p>
+        )}
       </div>
     </main>
   );
