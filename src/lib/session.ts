@@ -86,6 +86,22 @@ export function setStoredSession(session: StoredSession): void {
 }
 
 /**
+ * @function clearStoredSession
+ *
+ * @returns {void}
+ * @example clearStoredSession()
+ * @note MenuBar의 캐시 삭제 액션에서 백엔드 세션 ID 저장값을 제거합니다.
+ * @author 목소연
+ */
+export function clearStoredSession(): void {
+  if (!canUseSessionStorage()) {
+    return;
+  }
+
+  window.sessionStorage.removeItem(STORAGE_SESSION_KEY);
+}
+
+/**
  * @function getSessionUserStatus
  *
  * @param {StoredSession | null} session - 현재 저장된 세션입니다.
