@@ -117,13 +117,13 @@ export default function RegionCard({
     return (
       <article
         {...props}
-        className={`flex w-[992px] max-w-full items-stretch gap-4 ${className}`}
+        className={`grid w-full max-w-[992px] grid-cols-[minmax(0,1fr)_404px] items-stretch gap-4 ${className}`}
       >
         <MapPreview
-          className="w-[572px] max-w-full self-stretch"
+          className="w-full min-w-0 self-stretch"
           onClick={onMapClick}
         />
-        <div className="flex w-[404px] max-w-full items-center justify-center rounded-xl bg-gray-700 p-5">
+        <div className="flex w-[404px] items-center justify-center rounded-xl bg-gray-700 p-5">
           <div className="flex w-full flex-col gap-5">
             <RegionCardContent {...contentProps} />
             <RegionCardActions

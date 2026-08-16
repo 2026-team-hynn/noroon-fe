@@ -11,6 +11,7 @@ interface DetailCardProps extends Omit<
   stationName: string;
   lines: StationLine[];
   label?: string;
+  showNextButton?: boolean;
   nextButtonLabel?: string;
   onNextClick?: ComponentPropsWithoutRef<"button">["onClick"];
 }
@@ -30,6 +31,7 @@ export default function DetailCard({
   lines,
   nextButtonLabel,
   onNextClick,
+  showNextButton = true,
   stationName,
   ...props
 }: DetailCardProps) {
@@ -58,21 +60,23 @@ export default function DetailCard({
           </span>
         </span>
 
-        <button
-          aria-label={nextButtonLabel ?? `${stationName} 상세 보기`}
-          className="group -m-3.5 flex size-11 shrink-0 items-center justify-center"
-          onClick={onNextClick}
-          type="button"
-        >
-          <IcNext
-            aria-hidden="true"
-            className="size-4 stroke-white group-hover:stroke-gray-100 group-active:stroke-gray-200"
-            focusable="false"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={1.2}
-          />
-        </button>
+        {showNextButton && (
+          <button
+            aria-label={nextButtonLabel ?? `${stationName} 상세 보기`}
+            className="group -m-3.5 flex size-11 shrink-0 items-center justify-center"
+            onClick={onNextClick}
+            type="button"
+          >
+            <IcNext
+              aria-hidden="true"
+              className="size-4 stroke-white group-hover:stroke-gray-100 group-active:stroke-gray-200"
+              focusable="false"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={1.2}
+            />
+          </button>
+        )}
       </span>
     </div>
   );
