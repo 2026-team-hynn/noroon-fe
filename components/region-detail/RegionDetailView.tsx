@@ -24,6 +24,8 @@ import TagButton from "@/components/common/TagButton";
 import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcNext from "@/src/assets/icon/ic_next.svg";
 
+import RentDistributionChart from "./RentDistributionChart";
+
 type DetailTab = "rent" | "score" | "similar";
 
 interface SimilarRegion {
@@ -498,12 +500,21 @@ function MobileRegionSummary({ onMapClick }: { onMapClick: () => void }) {
   );
 }
 
-function RentPanel({ onEstateClick }: { onEstateClick: () => void }) {
-  const [selectedHousing, setSelectedHousing] = useState("연립다세대");
-  const chipAnchorRef = useRef<HTMLDivElement>(null);
-  const housingTypes = ["연립다세대", "오피스텔", "아파트"] as const;
+const RENT_DISTRIBUTIONS = {
+  연립다세대: { neighborhoodAverage: 41, cityAverage: 67 },
+  오피스텔: { neighborhoodAverage: 56, cityAverage: 74 },
+  아파트: { neighborhoodAverage: 90, cityAverage: 105 },
+} as const;
 
-  const handleHousingChange = (label: string) => {
+function RentPanel({ onEstateClick }: { onEstateClick: () => void }) {
+  const [selectedHousing, setSelectedHousing] =
+    useState<keyof typeof RENT_DISTRIBUTIONS>("연립다세대");
+  const chipAnchorRef = useRef<HTMLDivElement>(null);
+  const housingTypes = Object.keys(
+    RENT_DISTRIBUTIONS,
+  ) as (keyof typeof RENT_DISTRIBUTIONS)[];
+
+  const handleHousingChange = (label: keyof typeof RENT_DISTRIBUTIONS) => {
     setSelectedHousing(label);
     scrollToAnchor(chipAnchorRef.current);
   };
@@ -541,26 +552,13 @@ function RentPanel({ onEstateClick }: { onEstateClick: () => void }) {
         <span className="text-pri-500">● 수유동 평균</span>
         <span className="text-gray-100">● 서울시 평균</span>
       </div>
-      <div className="relative h-[207px] overflow-hidden rounded-xl bg-gray-700 p-3">
-        <div className="absolute inset-x-3 bottom-8 h-px bg-gray-500" />
-        <div className="absolute inset-x-3 bottom-[86px] h-px bg-gray-500" />
-        <div className="absolute inset-x-3 bottom-[143px] h-px bg-gray-500" />
-        <div className="absolute bottom-8 left-[8%] h-[76px] w-[62%] rounded-[50%_50%_0_0] bg-[radial-gradient(ellipse_at_top,var(--color-pri-500),transparent_68%)]" />
-        <div className="absolute bottom-8 left-[68%] h-[104px] border-l-2 border-dashed border-white" />
-        <div className="absolute bottom-8 left-[41%] h-[78px] border-l-2 border-pri-600" />
-        <span className="absolute bottom-[122px] left-[36%] rounded-lg bg-pri-700 px-3 py-2 typo-body3-r-13">
-          41만 원
-        </span>
-        <span className="absolute bottom-[151px] left-[65%] rounded-lg bg-gray-100 px-3 py-2 text-black typo-body3-r-13">
-          67만 원
-        </span>
-        <span className="absolute bottom-2 left-3 typo-caption1-r-11 text-gray-300">
-          상위 100%
-        </span>
-        <span className="absolute bottom-2 right-3 typo-caption1-r-11 text-gray-300">
-          상위 0%
-        </span>
-      </div>
+      <RentDistributionChart
+        cityAverage={RENT_DISTRIBUTIONS[selectedHousing].cityAverage}
+        housingType={selectedHousing}
+        neighborhoodAverage={
+          RENT_DISTRIBUTIONS[selectedHousing].neighborhoodAverage
+        }
+      />
     </div>
   );
 }
