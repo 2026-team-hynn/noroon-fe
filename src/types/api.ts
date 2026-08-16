@@ -6,5 +6,5 @@ export interface ApiErrorBody {
 }
 
 export interface ApiFetchOptions extends Omit<RequestInit, "body"> {
-  body?: BodyInit | Record<string, unknown>;
+  body?: BodyInit | object;
 }
