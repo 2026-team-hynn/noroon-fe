@@ -9,7 +9,7 @@ export const ROUTES = {
   search: "/search",
   regionDetail: "/regions/sample-region",
   compare: "/compare/3",
-  rankings: "/rankings",
+  rankings: "/rankings/default",
   customSettings: "/custom/settings",
   customLoading: "/custom/loading",
   customResults: "/custom/results",

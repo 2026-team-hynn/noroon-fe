@@ -13,6 +13,9 @@ interface SidePanelProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
   children: ReactNode;
   open: boolean;
   onOpenChange?: (open: boolean) => void;
+  contentClassName?: string;
+  surfaceClassName?: string;
+  toggleClassName?: string;
 }
 
 /**
@@ -30,8 +33,11 @@ interface SidePanelProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
 export default function SidePanel({
   children,
   className = "",
+  contentClassName = "",
   onOpenChange,
   open,
+  surfaceClassName = "",
+  toggleClassName = "",
   ...props
 }: SidePanelProps) {
   const panelContentId = useId();
@@ -45,13 +51,15 @@ export default function SidePanel({
     >
       <div
         aria-hidden={!open}
-        className={`h-full overflow-hidden bg-white shadow-[2px_0_2px_rgb(0_0_0/10%)] transition-opacity ${
+        className={`h-full overflow-hidden bg-white shadow-[2px_0_2px_rgb(0_0_0/10%)] transition-opacity ${surfaceClassName} ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
         id={panelContentId}
         inert={!open}
       >
-        <div className="flex h-full w-[436px] flex-col gap-2.5 px-4 pt-5 pb-20">
+        <div
+          className={`flex h-full w-[436px] flex-col gap-2.5 px-4 pt-5 pb-20 ${contentClassName}`}
+        >
           {children}
         </div>
       </div>
@@ -59,7 +67,7 @@ export default function SidePanel({
       <SidePanelToggle
         aria-controls={panelContentId}
         aria-expanded={open}
-        className="absolute top-1/2 right-0 translate-x-full -translate-y-1/2"
+        className={`absolute top-1/2 right-0 translate-x-full -translate-y-1/2 ${toggleClassName}`}
         onToggle={() => onOpenChange?.(!open)}
         open={open}
       />

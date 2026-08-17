@@ -8,7 +8,7 @@ import IcX from "@/src/assets/icon/ic_x.svg";
 import { COLORS } from "@/src/lib/colors";
 
 type SearchState = "short" | "default" | "focus" | "fill";
-type SearchSurface = "white" | "gray";
+type SearchSurface = "white" | "gray" | "gray-100";
 
 interface SearchProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -27,6 +27,7 @@ interface SearchProps extends Omit<
 interface SearchColorTokens {
   whiteBackgroundColor: string;
   grayBackgroundColor: string;
+  gray100BackgroundColor: string;
   textColor: string;
   placeholderColor: string;
   iconColor: string;
@@ -50,6 +51,7 @@ const SEARCH_STATE_CLASS: Record<SearchState, string> = {
 const SEARCH_SURFACE_CLASS: Record<SearchSurface, string> = {
   white: "bg-[var(--search-bg-white)] hover:bg-[var(--search-bg-gray)]",
   gray: "bg-[var(--search-bg-gray)]",
+  "gray-100": "bg-[var(--search-bg-gray-100)]",
 };
 
 /**
@@ -79,6 +81,7 @@ function getSearchColorTokens(): SearchColorTokens {
   return {
     whiteBackgroundColor: COLORS.common.white,
     grayBackgroundColor: COLORS.gray[50],
+    gray100BackgroundColor: COLORS.gray[100],
     textColor: COLORS.common.black,
     placeholderColor: COLORS.gray[500],
     iconColor: COLORS.gray[400],
@@ -101,6 +104,7 @@ function createSearchColorStyle(tokens: SearchColorTokens): SearchColorStyle {
   return {
     "--search-bg-white": tokens.whiteBackgroundColor,
     "--search-bg-gray": tokens.grayBackgroundColor,
+    "--search-bg-gray-100": tokens.gray100BackgroundColor,
     "--search-text": tokens.textColor,
     "--search-placeholder": tokens.placeholderColor,
     "--search-icon": tokens.iconColor,
