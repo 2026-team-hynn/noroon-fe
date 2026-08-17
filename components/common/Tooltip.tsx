@@ -65,6 +65,7 @@ const ICON_TO_ARROW_TIP_GAP = 4;
 const ARROW_SVG_TOP_INSET = 2;
 const ROTATED_ARROW_TIP_INSET = 1;
 const NEIGHBORHOOD_TAG_GAP = 8;
+const TOOLTIP_VIEWPORT_GAP = 8;
 
 /**
  * @component Tooltip
@@ -178,14 +179,26 @@ export default function Tooltip({
       const neighborhoodTag = textFrame?.nextElementSibling;
       const textFrameRect = textFrame?.getBoundingClientRect();
       const neighborhoodTagRect = neighborhoodTag?.getBoundingClientRect();
+      const comparisonTags = Array.from(
+        textFrame?.closest("dl")?.querySelectorAll("dd") ?? [],
+      );
+      const leftmostTagPosition = comparisonTags.reduce(
+        (leftmost, tag) => Math.min(leftmost, tag.getBoundingClientRect().left),
+        Number.POSITIVE_INFINITY,
+      );
       const textFrameLeft = textFrameRect?.left ?? PAGE_FRAME_MARGIN;
       const left = textFrameLeft - rootRect.left;
       const iconCenterX = iconRect.left + iconRect.width / 2;
+      const tagBoundary = Number.isFinite(leftmostTagPosition)
+        ? leftmostTagPosition - NEIGHBORHOOD_TAG_GAP
+        : neighborhoodTagRect
+          ? neighborhoodTagRect.left - NEIGHBORHOOD_TAG_GAP
+          : Number.POSITIVE_INFINITY;
+      const viewportBoundary = window.innerWidth - TOOLTIP_VIEWPORT_GAP;
+      const rightBoundary = Math.min(tagBoundary, viewportBoundary);
       const maxWidth = Math.max(
         ARROW_TRACK_WIDTH,
-        (neighborhoodTagRect?.left ?? window.innerWidth - PAGE_FRAME_MARGIN) -
-          NEIGHBORHOOD_TAG_GAP -
-          textFrameLeft,
+        rightBoundary - textFrameLeft,
       );
       const rawArrowTrackLeft = Math.max(
         iconCenterX - textFrameLeft - ARROW_TRACK_HALF_WIDTH,
@@ -283,9 +296,7 @@ export default function Tooltip({
 
             <div
               className={`flex items-center rounded-lg p-3 ${backgroundClass} ${textClass} ${
-                isLeft
-                  ? "w-max max-w-[calc(100vw-32px)]"
-                  : "w-max min-w-full max-w-full"
+                isLeft ? "w-max max-w-[calc(100vw-32px)]" : "w-full min-w-0"
               } ${isLeft ? "gap-1" : ""}`}
             >
               {isLeft && (
@@ -295,7 +306,7 @@ export default function Tooltip({
                   focusable="false"
                 />
               )}
-              <span className="typo-body3-r-13 whitespace-pre-line">
+              <span className="min-w-0 typo-body3-r-13 whitespace-pre-line [word-break:keep-all] [overflow-wrap:normal]">
                 {content}
               </span>
             </div>
