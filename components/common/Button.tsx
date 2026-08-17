@@ -410,7 +410,9 @@ export default function Button({
       ) : (
         <>
           {isIconOnly
-            ? defaultIcon
+            ? leftIcon !== undefined
+              ? leftIcon
+              : defaultIcon
             : leftIcon !== undefined
               ? leftIcon
               : defaultIcon}
