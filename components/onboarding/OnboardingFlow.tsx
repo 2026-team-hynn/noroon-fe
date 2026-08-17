@@ -2,10 +2,19 @@
 
 import type { CSSProperties } from "react";
 import { useEffect, useMemo, useState } from "react";
+import Image, { type StaticImageData } from "next/image";
 import { useRouter } from "next/navigation";
 
 import AppHeader from "@/components/common/AppHeader";
 import Button from "@/components/common/Button";
+import desktopMockup1 from "@/src/assets/mockup/img_mockup_desktop_1.png";
+import desktopMockup2 from "@/src/assets/mockup/img_mockup_desktop_2.png";
+import desktopMockup3 from "@/src/assets/mockup/img_mockup_desktop_3.png";
+import desktopMockup4 from "@/src/assets/mockup/img_mockup_desktop_4.png";
+import mobileMockup1 from "@/src/assets/mockup/img_mockup_mobile_1.png";
+import mobileMockup2 from "@/src/assets/mockup/img_mockup_mobile_2.png";
+import mobileMockup3 from "@/src/assets/mockup/img_mockup_mobile_3.png";
+import mobileMockup4 from "@/src/assets/mockup/img_mockup_mobile_4.png";
 import { COLORS } from "@/src/lib/colors";
 import { MEDIA_QUERIES } from "@/src/lib/responsive";
 import { ROUTES } from "@/src/lib/routes";
@@ -13,6 +22,8 @@ import { ROUTES } from "@/src/lib/routes";
 interface TutorialItem {
   title: string;
   description: string;
+  mobileMockup: StaticImageData;
+  desktopMockup: StaticImageData;
 }
 
 type OnboardingColorStyle = CSSProperties &
@@ -20,23 +31,32 @@ type OnboardingColorStyle = CSSProperties &
 
 const TUTORIAL_ITEMS: TutorialItem[] = [
   {
-    title: "데이터로 동네를 비교해 보세요",
+    title: "지도로 둘러보는 노른자 동네",
     description:
-      "소음, 안전, 생활편의, 교통, 인구특성까지\n객관적인 점수로 확인할 수 있어요",
+      "지역별 노른 점수와 주요 정보를 지도에서 확인하고\n관심 있는 동네를 쉽게 찾아볼 수 있어요",
+    mobileMockup: mobileMockup1,
+    desktopMockup: desktopMockup1,
   },
   {
-    title: "내 조건에 맞는 동네를 찾아보세요",
-    description: "월세, 출퇴근 시간, 생활 인프라를\n한 번에 비교할 수 있어요.",
+    title: "3개 동네까지 한눈에 비교",
+    description:
+      "노른 점수와 세부 데이터를 바탕으로\n동네 간의 차이를 한눈에 비교할 수 있어요",
+    mobileMockup: mobileMockup2,
+    desktopMockup: desktopMockup2,
   },
   {
-    title: "나에게 맞는 동네를 추천해 드려요",
+    title: "나만의 노른자 동네 조건 설정",
     description:
-      "집 보러 가기 전,\n나만의 조건을 반영해 최적의 동네를 찾아드려요.",
+      "보증금, 월세, 출퇴근 시간 등\n원하는 조건을 자유롭게 설정할 수 있어요",
+    mobileMockup: mobileMockup3,
+    desktopMockup: desktopMockup3,
   },
   {
-    title: "동네 랭킹으로 빠르게 비교해 보세요",
+    title: "숫자로 확인하는 지역 정보",
     description:
-      "서울시와 지역구별 데이터를 기반으로\n동네 순위를 확인할 수 있어요.",
+      "평균 월세와 소음, 안전, 생활 편의 점수까지\n객관적인 데이터로 확인할 수 있어요",
+    mobileMockup: mobileMockup4,
+    desktopMockup: desktopMockup4,
   },
 ];
 
@@ -165,12 +185,14 @@ function MobileOnboarding({
   onNext,
   onSkip,
 }: MobileOnboardingProps) {
+  const activeItem = TUTORIAL_ITEMS[activeIndex];
+
   return (
     <section className="flex h-dvh flex-col overflow-hidden desktop:hidden">
       <AppHeader onCtaClick={onSkip} variant="skip" />
 
       <div className="flex min-h-0 flex-1 flex-col px-4 pb-6 pt-4">
-        <div className="flex min-h-0 flex-1 flex-col items-center gap-12 overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col items-center gap-[23.37px] overflow-hidden">
           <div className="w-full shrink-0 overflow-hidden">
             <div
               className={`flex transition-transform duration-500 ease-out ${MOBILE_SLIDE_TRANSLATE_CLASS[activeIndex]}`}
@@ -186,13 +208,13 @@ function MobileOnboarding({
             </div>
           </div>
 
-          <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-hidden">
-            <MockImageViewport />
+          <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-4 overflow-hidden">
+            <MockImageViewport item={activeItem} />
+            <CarouselDots activeIndex={activeIndex} />
           </div>
         </div>
 
-        <div className="mt-auto flex flex-col items-center gap-4">
-          <CarouselDots activeIndex={activeIndex} />
+        <div className="mt-4">
           <Button
             className="w-full"
             leftIcon={null}
@@ -268,7 +290,15 @@ function DesktopTutorialSection({
         isReversed ? "flex-row-reverse" : ""
       }`}
     >
-      <div className="h-[300px] w-[572px] shrink-0 rounded-[14px] bg-[var(--onboarding-mock-bg)]" />
+      <div className="relative h-[377px] w-[572px] shrink-0 overflow-hidden">
+        <Image
+          alt={`${item.title} 데스크탑 목업`}
+          className="object-contain"
+          fill
+          sizes="572px"
+          src={item.desktopMockup}
+        />
+      </div>
       <TutorialText className="min-w-0 flex-1" item={item} textAlign="left" />
     </article>
   );
@@ -311,15 +341,21 @@ function TutorialText({ className = "", item, textAlign }: TutorialTextProps) {
 /**
  * @component MockImageViewport
  *
- * @returns {JSX.Element} - 모바일 튜토리얼 목업 이미지 placeholder입니다.
- * @example <MockImageViewport />
- * @note 좌우 여백 60px 기준의 가로폭을 유지하고, 남은 세로 영역 밖으로 넘치는 이미지는 숨깁니다.
+ * @param {{ item: TutorialItem }} props - 현재 튜토리얼 항목입니다.
+ * @returns {JSX.Element} - 모바일 튜토리얼 목업 이미지입니다.
+ * @example <MockImageViewport item={TUTORIAL_ITEMS[0]} />
+ * @note 남은 세로 영역을 기준으로 이미지 높이를 맞추고, 가로 초과 영역은 숨깁니다.
  * @author 목소연
  */
-function MockImageViewport() {
+function MockImageViewport({ item }: { item: TutorialItem }) {
   return (
-    <div className="flex min-h-0 w-full flex-1 justify-center overflow-hidden px-[44px]">
-      <div className="aspect-[240/340] w-full max-w-[calc(100vw-120px)] shrink-0 rounded-t-[24px] border-x-8 border-t-8 border-[var(--onboarding-mock-border)] bg-[var(--onboarding-bg)]" />
+    <div className="relative flex min-h-0 w-full flex-1 justify-center overflow-hidden">
+      <Image
+        alt={`${item.title} 모바일 목업`}
+        className="h-full w-auto max-w-none object-contain"
+        priority
+        src={item.mobileMockup}
+      />
     </div>
   );
 }
