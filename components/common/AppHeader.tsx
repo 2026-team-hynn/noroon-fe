@@ -204,13 +204,13 @@ function renderBackButton(onClick?: () => void) {
     >
       <IcBack
         aria-hidden="true"
-        className="h-5 w-2.5"
+        className="size-5"
         height={20}
         stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
         strokeWidth={ICON_STROKE_WIDTH}
-        width={10}
+        width={20}
       />
     </button>
   );
