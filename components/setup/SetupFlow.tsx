@@ -18,6 +18,7 @@ import Input from "@/components/common/Input";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
 import IcBottom from "@/src/assets/icon/ic_bottom.svg";
+import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
 import { saveOnboardingSetup, searchStations } from "@/src/lib/onboarding";
 import { COLORS } from "@/src/lib/colors";
 import { ROUTES } from "@/src/lib/routes";
@@ -142,6 +143,7 @@ const COMMUTE_PRESETS: NumericStepPreset[] = [
 
 const DESKTOP_STATION_VISIBLE_COUNT = 5;
 const MORE_ICON_STROKE_WIDTH = 1.2;
+const DIRECT_INPUT_TOOLTIP_DURATION = 3000;
 
 const STEP_INDEX_BY_KEY = SETUP_STEPS.reduce<Record<SetupStepKey, number>>(
   (accumulator, step, index) => ({
@@ -246,6 +248,8 @@ export default function SetupFlow() {
   const [isComplete, setIsComplete] = useState(false);
   const [isEditingAfterComplete, setIsEditingAfterComplete] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDirectInputTooltipVisible, setIsDirectInputTooltipVisible] =
+    useState(true);
   const setupColorStyle = useMemo(() => createSetupColorStyle(), []);
   const bottomSheetSetupStyle: BottomSheetSetupStyle = {
     "--bottom-sheet-bg": "var(--setup-sheet-bg)",
@@ -270,6 +274,14 @@ export default function SetupFlow() {
       shouldIgnore = true;
     };
   }, [stationKeyword]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setIsDirectInputTooltipVisible(false);
+    }, DIRECT_INPUT_TOOLTIP_DURATION);
+
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const goToStep = (stepKey: SetupStepKey) => {
     if (isComplete) {
@@ -361,6 +373,10 @@ export default function SetupFlow() {
                 setStationKeyword(station.station_name.replace(/역$/, ""));
               }}
               onValuesChange={setValues}
+              shouldShowDirectInputTooltip={
+                activeStepKey === "depositBudget" &&
+                isDirectInputTooltipVisible
+              }
               stationKeyword={stationKeyword}
               stationResults={stationResults}
               step={activeStep}
@@ -929,13 +945,13 @@ function SetupProgressBar({ maxReachedIndex }: SetupProgressBarProps) {
   const progressWidth = `${((maxReachedIndex + 1) / SETUP_STEPS.length) * 100}%`;
 
   return (
-      <div className="px-4">
-        <div className="h-2 w-full overflow-hidden rounded bg-[var(--setup-progress-track)]">
-          <div
-            className="h-full rounded bg-[var(--setup-progress-fill)] transition-[width] duration-300"
-            style={{ width: progressWidth }}
-          />
-        </div>
+    <div className="px-4">
+      <div className="h-2 w-full overflow-hidden rounded bg-[var(--setup-progress-track)]">
+        <div
+          className="h-full rounded bg-[var(--setup-progress-fill)] transition-[width] duration-300"
+          style={{ width: progressWidth }}
+        />
+      </div>
     </div>
   );
 }
@@ -1054,6 +1070,7 @@ interface SetupStepPanelProps {
   stationKeyword: string;
   stationResults: StationSearchResult[];
   submitLabel?: string;
+  shouldShowDirectInputTooltip?: boolean;
   onNext: () => void;
   onNoMatter: () => void;
   onStationKeywordChange: (keyword: string) => void;
@@ -1080,6 +1097,7 @@ function SetupStepPanel({
   stationKeyword,
   stationResults,
   step,
+  shouldShowDirectInputTooltip = false,
   submitLabel = "다음",
   values,
 }: SetupStepPanelProps) {
@@ -1111,6 +1129,7 @@ function SetupStepPanel({
             )
           }
           presets={numericStep.presets}
+          shouldShowDirectInputTooltip={shouldShowDirectInputTooltip}
           suffix={numericStep.suffix}
           value={numericStep.value}
         />
@@ -1154,6 +1173,7 @@ function SetupStepPanel({
 
 interface NumericSetupInputProps {
   presets: NumericStepPreset[];
+  shouldShowDirectInputTooltip?: boolean;
   suffix: string;
   value: number;
   onPresetClick: (amount: number) => void;
@@ -1173,11 +1193,12 @@ function NumericSetupInput({
   onPresetClick,
   onValueChange,
   presets,
+  shouldShowDirectInputTooltip = false,
   suffix,
   value,
 }: NumericSetupInputProps) {
   return (
-    <div className="grid gap-3 pb-2">
+    <div className="grid w-full gap-3 pb-2">
       <div className="flex flex-wrap gap-2">
         {presets.map((preset) => (
           <TagButton
@@ -1189,18 +1210,48 @@ function NumericSetupInput({
           />
         ))}
       </div>
-      <Input
-        idleIcon="none"
-        inputMode="numeric"
-        onChange={(event) =>
-          onValueChange(parseNumberInput(event.target.value))
-        }
-        onClear={() => onValueChange(0)}
-        placeholder="0"
-        state={value > 0 ? "fill" : "focus"}
-        suffix={suffix}
-        value={value > 0 ? value.toLocaleString("ko-KR") : ""}
+      <div className="relative w-full">
+        <Input
+          idleIcon="none"
+          inputMode="numeric"
+          onChange={(event) =>
+            onValueChange(parseNumberInput(event.target.value))
+          }
+          onClear={() => onValueChange(0)}
+          placeholder="0"
+          state={value > 0 ? "fill" : "focus"}
+          suffix={suffix}
+          value={value > 0 ? value.toLocaleString("ko-KR") : ""}
+        />
+        {shouldShowDirectInputTooltip && <SetupDirectInputTooltip />}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * @component SetupDirectInputTooltip
+ *
+ * @returns {JSX.Element} - 첫 번째 셋업 step에서 직접 입력 가능함을 안내하는 말풍선입니다.
+ * @example <SetupDirectInputTooltip />
+ * @note 3초 자동 숨김은 부모 상태에서 제어하고, 이 컴포넌트는 동동 모션과 Tooltip 시각 규칙만 담당합니다.
+ * @author 목소연
+ */
+function SetupDirectInputTooltip() {
+  return (
+    <div
+      aria-live="polite"
+      className="pointer-events-none absolute top-full left-1/2 z-50 flex -translate-x-1/2 animate-[setup-direct-input-tooltip_1.4s_ease-in-out_infinite] flex-col items-center"
+      role="tooltip"
+    >
+      <IcTooltipTail
+        aria-hidden="true"
+        className="h-[13px] w-[15px] text-[var(--setup-tooltip-bg)]"
+        focusable="false"
       />
+      <div className="rounded-lg bg-[var(--setup-tooltip-bg)] p-3 text-white typo-body3-r-13 whitespace-nowrap">
+        직접 입력할 수도 있어요.
+      </div>
     </div>
   );
 }
