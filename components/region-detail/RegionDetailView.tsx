@@ -195,19 +195,37 @@ export default function RegionDetailView() {
   const [openModal, setOpenModal] = useState<"map" | "estate" | null>(null);
   const [footerHeight, setFooterHeight] = useState(0);
   const footerRef = useRef<HTMLElement>(null);
-  const previousFooterHeightRef = useRef(0);
   const tabBarRef = useRef<HTMLDivElement>(null);
-  const hasMountedTabRef = useRef(false);
+  const previousActiveTabRef = useRef<DetailTab>("rent");
   const [compareItems, setCompareItems] = useState<CompareBarItem[]>([
     { id: "apgujeong", label: "압구정" },
   ]);
+  const [retainedCompareItems, setRetainedCompareItems] = useState<
+    CompareBarItem[]
+  >(compareItems);
+  const isCompareBarOpen = compareItems.length > 0;
+  const displayedCompareItems = isCompareBarOpen
+    ? compareItems
+    : retainedCompareItems;
 
   const addCurrentRegion = () => {
-    setCompareItems((items) =>
-      items.some(({ id }) => id === "suyu") || items.length >= 3
-        ? items
-        : [...items, { id: "suyu", label: "수유동" }],
-    );
+    const nextItems =
+      compareItems.some(({ id }) => id === "suyu") ||
+      compareItems.length >= 3
+        ? compareItems
+        : [...compareItems, { id: "suyu", label: "수유동" }];
+
+    setCompareItems(nextItems);
+    setRetainedCompareItems(nextItems);
+  };
+
+  const removeCompareItem = (id: string) => {
+    const nextItems = compareItems.filter((item) => item.id !== id);
+
+    setCompareItems(nextItems);
+    if (nextItems.length > 0) {
+      setRetainedCompareItems(nextItems);
+    }
   };
 
   const handleTabChange = (value: string) => {
@@ -245,32 +263,10 @@ export default function RegionDetailView() {
   }, []);
 
   useLayoutEffect(() => {
-    const previousFooterHeight = previousFooterHeightRef.current;
-    previousFooterHeightRef.current = footerHeight;
-
-    if (
-      previousFooterHeight === 0 ||
-      footerHeight === previousFooterHeight ||
-      window.innerWidth >= 1024
-    ) {
+    if (previousActiveTabRef.current === activeTab) {
       return;
     }
-
-    const animationFrame = window.requestAnimationFrame(() => {
-      window.scrollTo({
-        behavior: "smooth",
-        top: document.documentElement.scrollHeight,
-      });
-    });
-
-    return () => window.cancelAnimationFrame(animationFrame);
-  }, [footerHeight]);
-
-  useLayoutEffect(() => {
-    if (!hasMountedTabRef.current) {
-      hasMountedTabRef.current = true;
-      return;
-    }
+    previousActiveTabRef.current = activeTab;
 
     const tabAnchor = tabBarRef.current;
     if (!tabAnchor) return;
@@ -394,25 +390,32 @@ export default function RegionDetailView() {
           className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 [overflow-anchor:none] desktop:left-[84px] desktop:bg-gray-800/95 desktop:pb-5 desktop:pt-3 desktop:backdrop-blur"
           ref={footerRef}
         >
-          <div className="mx-auto grid w-full max-w-[572px] gap-2">
-            <CompareBar
-              className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)] desktop:hidden"
-              items={compareItems}
-              onRemoveItem={(id) =>
-                setCompareItems((items) =>
-                  items.filter((item) => item.id !== id),
-                )
-              }
-            />
-            <CompareBar
-              className="hidden max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)] desktop:flex"
-              items={compareItems.slice(0, 1)}
-              onRemoveItem={(id) =>
-                setCompareItems((items) =>
-                  items.filter((item) => item.id !== id),
-                )
-              }
-            />
+          <div className="mx-auto grid w-full max-w-[572px]">
+            <div
+              aria-hidden={!isCompareBarOpen}
+              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                isCompareBarOpen
+                  ? "grid-rows-[1fr] opacity-100"
+                  : "pointer-events-none grid-rows-[0fr] opacity-0"
+              }`}
+            >
+              <div
+                className={`min-h-0 overflow-hidden pb-2 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  isCompareBarOpen ? "translate-y-0" : "translate-y-4"
+                }`}
+              >
+                <CompareBar
+                  className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)] desktop:hidden"
+                  items={displayedCompareItems}
+                  onRemoveItem={removeCompareItem}
+                />
+                <CompareBar
+                  className="hidden max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)] desktop:flex"
+                  items={displayedCompareItems.slice(0, 1)}
+                  onRemoveItem={removeCompareItem}
+                />
+              </div>
+            </div>
             <div className="grid gap-2 desktop:grid-cols-[120px_1fr]">
               <Button
                 className="hidden w-full desktop:inline-flex"

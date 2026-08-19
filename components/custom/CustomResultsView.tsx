@@ -44,7 +44,7 @@ const MAP_IMAGE_CLASS =
 export default function CustomResultsView() {
   const router = useRouter();
   const goHome = () => router.push(ROUTES.home);
-  const goDetail = () => router.push(ROUTES.regionDetail);
+  const goDetail = () => router.push(ROUTES.regionDetail, { scroll: true });
   const goMap = () => router.push(`${ROUTES.home}?region=noroon`);
 
   return (
