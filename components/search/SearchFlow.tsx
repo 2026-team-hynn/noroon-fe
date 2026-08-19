@@ -325,7 +325,7 @@ function RecentSearchSection({
     <section className="mb-8">
       <h1 className="mb-3 typo-head3-r-18">최근 검색</h1>
       {recentKeywords.length > 0 ? (
-        <div className="-mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="scrollbar-hidden -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1">
           {recentKeywords.map(({ keyword, searched_at: searchedAt }) => (
             <button
               className="h-8 shrink-0 rounded-[16px] border border-[var(--search-page-chip-border)] bg-[var(--search-page-chip-bg)] px-3 text-[var(--search-page-text)] transition-colors hover:bg-gray-50 active:bg-gray-100 typo-body1-r-15"

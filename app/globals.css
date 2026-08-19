@@ -206,4 +206,13 @@ select {
     line-height: 140%;
     letter-spacing: -0.03em;
   }
+
+  .scrollbar-hidden {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hidden::-webkit-scrollbar {
+    display: none;
+  }
 }
