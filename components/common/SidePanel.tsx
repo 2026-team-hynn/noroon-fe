@@ -25,7 +25,7 @@ interface SidePanelProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
  *   <PageContent />
  * </SidePanel>
  * @note 페이지마다 내부 콘텐츠가 달라지므로 공통 레이아웃만 담당합니다.
- * @author 송은지
+ * @author 목소연
  */
 export default function SidePanel({
   children,
@@ -39,19 +39,19 @@ export default function SidePanel({
   return (
     <aside
       {...props}
-      className={`relative h-full shrink-0 transition-[width] ${
+      className={`relative h-full shrink-0 transition-[width] duration-300 ease-out ${
         open ? "w-[436px]" : "w-0"
       } ${className}`}
     >
       <div
         aria-hidden={!open}
-        className={`h-full overflow-hidden bg-white shadow-[2px_0_2px_rgb(0_0_0/10%)] transition-opacity ${
+        className={`h-full overflow-hidden bg-white shadow-[2px_0_2px_rgb(0_0_0/10%)] transition-opacity duration-200 ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
         id={panelContentId}
         inert={!open}
       >
-        <div className="flex h-full w-[436px] flex-col gap-2.5 px-4 pt-5 pb-20">
+        <div className="flex h-full w-[436px] flex-col">
           {children}
         </div>
       </div>
