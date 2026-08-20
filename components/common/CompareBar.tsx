@@ -3,6 +3,7 @@
 import type { CSSProperties, HTMLAttributes } from "react";
 
 import Button from "@/components/common/Button";
+import IcRight from "@/src/assets/icon/ic_right.svg";
 import IcX from "@/src/assets/icon/ic_x.svg";
 import { COLORS } from "@/src/lib/colors";
 
@@ -121,6 +122,7 @@ export default function CompareBar({
   const compareBarColorStyle = createCompareBarColorStyle(
     getCompareBarColorTokens(),
   );
+  const shouldShowIconCompareButton = visibleItems.length >= maxItems;
   const shouldDisableCompare =
     isCompareDisabled ?? visibleItems.length < minCompareItems;
 
@@ -128,25 +130,27 @@ export default function CompareBar({
     return null;
   }
 
+  const placeholderCount = Math.max(0, maxItems - visibleItems.length);
+
   return (
     <div
       {...props}
       className={joinClassNames(
-        "flex w-full max-w-[360px] items-center justify-between gap-2 rounded-t-2xl bg-[var(--compare-bar-bg)] px-4 py-3 shadow-[0_-4px_16px_rgb(0_0_0/12%)]",
+        "flex h-[52px] w-full max-w-[328px] items-center justify-between rounded-lg bg-[var(--compare-bar-bg)] px-2 py-1 shadow-[2px_4px_4px_rgb(0_0_0/10%)]",
         className,
       )}
       style={{ ...compareBarColorStyle, ...style }}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+      <div className="flex min-w-0 shrink-0 items-center gap-2">
         {visibleItems.map(({ id, label }) => (
           <button
             aria-label={`${label} 비교함에서 삭제`}
-            className="group flex h-11 min-w-[73px] max-w-[96px] shrink-0 flex-col items-center justify-center"
+            className="group flex h-11 min-w-0 shrink-0 flex-col items-center justify-center"
             key={id}
             onClick={() => onRemoveItem?.(id)}
             type="button"
           >
-            <span className="flex h-9 w-full items-center justify-center gap-1 rounded px-3 py-[7px] bg-[var(--compare-bar-chip-bg)] text-[var(--compare-bar-chip-text)] transition-colors group-hover:bg-[var(--compare-bar-chip-hover-bg)] group-active:bg-[var(--compare-bar-chip-press-bg)]">
+            <span className="flex h-9 max-w-[73px] items-center justify-center gap-1 rounded bg-[var(--compare-bar-chip-bg)] px-3 py-[7px] text-[var(--compare-bar-chip-text)] transition-colors group-hover:bg-[var(--compare-bar-chip-hover-bg)] group-active:bg-[var(--compare-bar-chip-press-bg)]">
               <span className="min-w-0 truncate typo-body3-r-13">{label}</span>
               <IcX
                 aria-hidden="true"
@@ -161,18 +165,58 @@ export default function CompareBar({
             </span>
           </button>
         ))}
+        {Array.from({ length: placeholderCount }, (_, index) => (
+          <div
+            aria-hidden="true"
+            className="size-9 shrink-0 rounded border border-dashed border-gray-400"
+            key={`compare-placeholder-${index}`}
+          />
+        ))}
       </div>
 
-      <Button
-        isDisabled={shouldDisableCompare}
-        leftIcon={null}
-        onClick={onCompareClick}
-        rightIcon={null}
-        size="s"
-        variant="pri"
-      >
-        {compareLabel}
-      </Button>
+      {shouldShowIconCompareButton ? (
+        <button
+          aria-label={compareLabel}
+          className="flex size-9 shrink-0 items-center justify-center rounded-[48px] bg-pri-400 text-black transition-colors hover:bg-pri-500 active:bg-pri-600"
+          disabled={shouldDisableCompare}
+          onClick={onCompareClick}
+          type="button"
+        >
+          <IcRight
+            aria-hidden="true"
+            className="size-5"
+            height={20}
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={ICON_STROKE_WIDTH}
+            width={20}
+          />
+        </button>
+      ) : (
+        <Button
+          className="w-[95px] px-3"
+          isDisabled={shouldDisableCompare}
+          leftIcon={null}
+          onClick={onCompareClick}
+          rightIcon={
+            <IcRight
+              aria-hidden="true"
+              className="size-4"
+              height={16}
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={ICON_STROKE_WIDTH}
+              width={16}
+            />
+          }
+          size="s"
+          variant="pri"
+        >
+          {compareLabel}
+        </Button>
+      )}
     </div>
   );
 }

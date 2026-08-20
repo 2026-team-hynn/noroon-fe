@@ -468,7 +468,7 @@ export default function BottomSheet({
       className={joinClassNames(
         "group/bottom-sheet flex w-full flex-col overflow-hidden bg-[var(--bottom-sheet-bg)] text-[var(--bottom-sheet-text)] transition-[height,transform] duration-300 ease-out",
         variant === "map"
-          ? "max-w-[360px] rounded-t-[20px] shadow-[-2px_0_20px_var(--bottom-sheet-shadow)]"
+          ? "max-w-none rounded-t-[20px] shadow-[-2px_0_20px_var(--bottom-sheet-shadow)]"
           : "max-w-[430px] rounded-t-[16px] shadow-[0_-4px_16px_var(--bottom-sheet-shadow)]",
         SHEET_PRESENTATION_CLASS[presentation],
         SHEET_HEIGHT_CLASS[variant][resolvedCurrentState],

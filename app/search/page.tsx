@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import PageShell from "@/components/common/PageShell";
+import SearchFlow from "@/components/search/SearchFlow";
 
 export const metadata: Metadata = {
   title: "검색 | NOROON",
@@ -14,11 +14,5 @@ export const metadata: Metadata = {
  * @author 목소연
  */
 export default function SearchPage() {
-  return (
-    <PageShell
-      description="지역명 검색, 최근 검색 목록, 오늘 뜨는 동네 목록을 제공하는 화면입니다."
-      eyebrow="SEARCH"
-      title="검색"
-    />
-  );
+  return <SearchFlow />;
 }

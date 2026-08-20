@@ -145,7 +145,7 @@ export default function AppHeader({
       {variant === "home" && (
         <>
           <Search
-            className="min-w-0 flex-1 shadow-[2px_4px_4px_var(--app-header-shadow)]"
+            className="min-w-0 max-w-none flex-1 shadow-[2px_4px_4px_var(--app-header-shadow)]"
             onSearchClick={onHomeSearchClick}
             placeholder={searchPlaceholder}
             searchButtonLabel="지역 검색 열기"
@@ -172,7 +172,7 @@ export default function AppHeader({
         <>
           {renderBackButton(onBackClick)}
           <Search
-            className="min-w-0 flex-1"
+            className="min-w-0 max-w-none flex-1"
             onChange={onSearchChange}
             onClear={onSearchClear}
             placeholder={searchPlaceholder}
