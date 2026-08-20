@@ -215,4 +215,8 @@ select {
   .scrollbar-hidden::-webkit-scrollbar {
     display: none;
   }
+
+  .naver-map-canvas img {
+    max-width: none;
+  }
 }
