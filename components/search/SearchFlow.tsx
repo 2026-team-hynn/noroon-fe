@@ -5,7 +5,13 @@ import { useRouter } from "next/navigation";
 
 import AppHeader from "@/components/common/AppHeader";
 import Button from "@/components/common/Button";
+import CompareBar, { type CompareBarItem } from "@/components/common/CompareBar";
+import FloatingActionButton from "@/components/common/FloatingActionButton";
+import MenuBar from "@/components/common/MenuBar";
+import Search from "@/components/common/Search";
+import SidePanel from "@/components/common/SidePanel";
 import TabBar, { type TabBarItem } from "@/components/common/TabBar";
+import NaverMapCanvas from "@/components/home/NaverMapCanvas";
 import {
   getRecentRegionKeywords,
   getTrendingRegions,
@@ -14,8 +20,10 @@ import {
   searchRegions,
 } from "@/src/lib/search";
 import { COLORS } from "@/src/lib/colors";
+import { getHomeMapRegions } from "@/src/lib/regions";
 import { ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
+import type { MapRegionFeature } from "@/src/types/region";
 import type {
   RecentRegionKeyword,
   RegionSearchItem,
@@ -33,6 +41,11 @@ interface SearchPageColorStyle extends CSSProperties {
   "--search-page-rank-secondary": string;
 }
 
+interface MapCenter {
+  lat: number;
+  lng: number;
+}
+
 const SEARCH_SORT_TABS: TabBarItem[] = [
   {
     label: "현위치순",
@@ -47,6 +60,11 @@ const SEARCH_SORT_TABS: TabBarItem[] = [
     value: "target_station_distance",
   },
 ];
+
+const DEFAULT_MAP_CENTER: MapCenter = {
+  lat: 37.5459,
+  lng: 127.1368,
+};
 
 /**
  * @function joinClassNames
@@ -103,7 +121,13 @@ export default function SearchFlow() {
   const [trendingRegions, setTrendingRegions] = useState<TrendingRegionItem[]>(
     [],
   );
+  const [mapCenter, setMapCenter] = useState<MapCenter>(DEFAULT_MAP_CENTER);
+  const [currentLocation, setCurrentLocation] = useState<MapCenter | null>(null);
   const [regions, setRegions] = useState<RegionSearchItem[]>([]);
+  const [mapRegions, setMapRegions] = useState<MapRegionFeature[]>([]);
+  const [selectedMapRegion, setSelectedMapRegion] =
+    useState<MapRegionFeature | null>(null);
+  const [compareItems, setCompareItems] = useState<CompareBarItem[]>([]);
   const [hasSetupRequiredState, setHasSetupRequiredState] = useState(false);
   const trimmedKeyword = keyword.trim();
   const hasKeyword = trimmedKeyword.length > 0;
@@ -131,6 +155,27 @@ export default function SearchFlow() {
     };
 
     void loadInitialSearchData();
+
+    return () => {
+      shouldIgnore = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let shouldIgnore = false;
+    const storedSession = getStoredSession();
+
+    const loadMapRegions = async () => {
+      const response = await getHomeMapRegions({
+        session_id: storedSession?.sessionId,
+      });
+
+      if (!shouldIgnore) {
+        setMapRegions(response);
+      }
+    };
+
+    void loadMapRegions();
 
     return () => {
       shouldIgnore = true;
@@ -223,6 +268,45 @@ export default function SearchFlow() {
     setHasSetupRequiredState(false);
   };
 
+  const handleMapRegionSelect = (region: MapRegionFeature) => {
+    setSelectedMapRegion(region);
+  };
+
+  const handleMoveToCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      setMapCenter(DEFAULT_MAP_CENTER);
+      setCurrentLocation(null);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const nextCenter = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+
+        setMapCenter(nextCenter);
+        setCurrentLocation(nextCenter);
+      },
+      () => {
+        setMapCenter(DEFAULT_MAP_CENTER);
+        setCurrentLocation(null);
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 5000,
+      },
+    );
+  };
+
+  const handleRemoveCompareItem = (id: string) => {
+    setCompareItems((currentItems) =>
+      currentItems.filter((item) => item.id !== id),
+    );
+  };
+
   return (
     <main
       className="min-h-dvh bg-[var(--search-page-bg)] text-[var(--search-page-text)]"
@@ -263,16 +347,224 @@ export default function SearchFlow() {
         )}
       </section>
 
-      <section className="hidden min-h-dvh items-center justify-center bg-[var(--search-page-bg)] desktop:flex">
-        <p className="text-[var(--search-page-muted)] typo-body1-r-15">
-          데스크탑 검색 UI는 추후 구현 예정입니다.
-        </p>
-      </section>
+      <DesktopSearchMapView
+        activeSort={activeSort}
+        compareItems={compareItems}
+        currentLocation={currentLocation}
+        hasSetupRequiredState={hasSetupRequiredState}
+        keyword={keyword}
+        mapCenter={mapCenter}
+        mapRegions={mapRegions}
+        onClear={handleClear}
+        onCompareClick={() => router.push(ROUTES.compare)}
+        onKeywordChange={handleKeywordChange}
+        onRecentKeywordClick={handleRecentKeywordClick}
+        onRegionClick={(region) => void handleRegionClick(region)}
+        onRemoveCompareItem={handleRemoveCompareItem}
+        onSetupClick={() => router.push(ROUTES.setup)}
+        onSortChange={(sort) => setActiveSort(sort)}
+        onSubmit={() => void handleSearchSubmit()}
+        onMapRegionSelect={handleMapRegionSelect}
+        onMoveToCurrentLocation={handleMoveToCurrentLocation}
+        recentKeywords={recentKeywords}
+        regions={regions}
+        selectedMapRegion={selectedMapRegion}
+        trendingRegions={trendingRegions}
+      />
     </main>
   );
 }
 
+interface DesktopSearchMapViewProps {
+  activeSort: RegionSearchSort;
+  compareItems: CompareBarItem[];
+  currentLocation: MapCenter | null;
+  hasSetupRequiredState: boolean;
+  keyword: string;
+  mapCenter: MapCenter;
+  mapRegions: MapRegionFeature[];
+  recentKeywords: RecentRegionKeyword[];
+  regions: RegionSearchItem[];
+  selectedMapRegion: MapRegionFeature | null;
+  trendingRegions: TrendingRegionItem[];
+  onClear: () => void;
+  onCompareClick: () => void;
+  onKeywordChange: (value: string) => void;
+  onMapRegionSelect: (region: MapRegionFeature) => void;
+  onMoveToCurrentLocation: () => void;
+  onRecentKeywordClick: (keyword: string) => void;
+  onRegionClick: (region: RegionSearchItem) => void;
+  onRemoveCompareItem: (id: string) => void;
+  onSetupClick: () => void;
+  onSortChange: (sort: RegionSearchSort) => void;
+  onSubmit: () => void;
+}
+
+/**
+ * @component DesktopSearchMapView
+ *
+ * @param {DesktopSearchMapViewProps} props - 데스크탑 검색/지도 상태와 액션입니다.
+ * @returns {JSX.Element} - 홈 지도 기반 데스크탑 검색 사이드 패널 화면입니다.
+ * @example <DesktopSearchMapView keyword={keyword} mapRegions={regions} />
+ * @note 데스크탑 검색은 좌측 MenuBar와 열린 SidePanel을 지도 위에 고정합니다.
+ * @author 목소연
+ */
+function DesktopSearchMapView({
+  activeSort,
+  compareItems,
+  currentLocation,
+  hasSetupRequiredState,
+  keyword,
+  mapCenter,
+  mapRegions,
+  onClear,
+  onCompareClick,
+  onKeywordChange,
+  onMapRegionSelect,
+  onMoveToCurrentLocation,
+  onRecentKeywordClick,
+  onRegionClick,
+  onRemoveCompareItem,
+  onSetupClick,
+  onSortChange,
+  onSubmit,
+  recentKeywords,
+  regions,
+  selectedMapRegion,
+  trendingRegions,
+}: DesktopSearchMapViewProps) {
+  return (
+    <section className="hidden h-dvh w-full bg-[var(--search-page-bg)] desktop:flex">
+      <MenuBar />
+      <div className="relative min-w-0 flex-1 overflow-hidden">
+        <NaverMapCanvas
+          center={mapCenter}
+          currentLocation={currentLocation}
+          onRegionSelect={onMapRegionSelect}
+          regions={mapRegions}
+          selectedRegionCode={selectedMapRegion?.region_code}
+        />
+        <FloatingActionButton
+          className="absolute right-5 bottom-11 z-30"
+          onClick={onMoveToCurrentLocation}
+          variant="location"
+        />
+        <div className="absolute bottom-10 left-1/2 z-30 w-[328px] -translate-x-1/2">
+          <CompareBar
+            className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_4px_rgb(0_0_0/10%)]"
+            items={compareItems}
+            onCompareClick={onCompareClick}
+            onRemoveItem={onRemoveCompareItem}
+          />
+        </div>
+
+        <SidePanel className="absolute inset-y-0 left-0 z-40" open>
+          <DesktopSearchPanelContent
+            activeSort={activeSort}
+            hasSetupRequiredState={hasSetupRequiredState}
+            keyword={keyword}
+            onClear={onClear}
+            onKeywordChange={onKeywordChange}
+            onRecentKeywordClick={onRecentKeywordClick}
+            onRegionClick={onRegionClick}
+            onSetupClick={onSetupClick}
+            onSortChange={onSortChange}
+            onSubmit={onSubmit}
+            recentKeywords={recentKeywords}
+            regions={regions}
+            trendingRegions={trendingRegions}
+          />
+        </SidePanel>
+      </div>
+    </section>
+  );
+}
+
+interface DesktopSearchPanelContentProps {
+  activeSort: RegionSearchSort;
+  hasSetupRequiredState: boolean;
+  keyword: string;
+  recentKeywords: RecentRegionKeyword[];
+  regions: RegionSearchItem[];
+  trendingRegions: TrendingRegionItem[];
+  onClear: () => void;
+  onKeywordChange: (value: string) => void;
+  onRecentKeywordClick: (keyword: string) => void;
+  onRegionClick: (region: RegionSearchItem) => void;
+  onSetupClick: () => void;
+  onSortChange: (sort: RegionSearchSort) => void;
+  onSubmit: () => void;
+}
+
+/**
+ * @component DesktopSearchPanelContent
+ *
+ * @param {DesktopSearchPanelContentProps} props - 데스크탑 검색 패널 상태와 액션입니다.
+ * @returns {JSX.Element} - Figma 데스크탑 검색 사이드패널 본문입니다.
+ * @example <DesktopSearchPanelContent keyword={keyword} regions={regions} />
+ * @note 상단 검색 영역은 80px, 본문은 16px 좌우 여백과 8px 상단 여백을 유지합니다.
+ * @author 목소연
+ */
+function DesktopSearchPanelContent({
+  activeSort,
+  hasSetupRequiredState,
+  keyword,
+  onClear,
+  onKeywordChange,
+  onRecentKeywordClick,
+  onRegionClick,
+  onSetupClick,
+  onSortChange,
+  onSubmit,
+  recentKeywords,
+  regions,
+  trendingRegions,
+}: DesktopSearchPanelContentProps) {
+  return (
+    <>
+      <form
+        className="flex h-20 w-full shrink-0 items-start bg-white px-4 py-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
+      >
+        <Search
+          className="max-w-none"
+          onChange={(event) => onKeywordChange(event.target.value)}
+          onClear={onClear}
+          placeholder="지역 명, 지하철 역"
+          state="focus"
+          value={keyword}
+        />
+      </form>
+
+      <div className="flex min-h-0 flex-1 flex-col px-4 pt-2 pb-5">
+        {keyword.trim() ? (
+          <SearchResultView
+            activeSort={activeSort}
+            hasSetupRequiredState={hasSetupRequiredState}
+            layout="desktop"
+            onRegionClick={onRegionClick}
+            onSetupClick={onSetupClick}
+            onSortChange={onSortChange}
+            regions={regions}
+          />
+        ) : (
+          <SearchLandingView
+            layout="desktop"
+            onRecentKeywordClick={onRecentKeywordClick}
+            recentKeywords={recentKeywords}
+            trendingRegions={trendingRegions}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
 interface SearchLandingViewProps {
+  layout?: "mobile" | "desktop";
   recentKeywords: RecentRegionKeyword[];
   trendingRegions: TrendingRegionItem[];
   onRecentKeywordClick: (keyword: string) => void;
@@ -288,10 +580,24 @@ interface SearchLandingViewProps {
  * @author 목소연
  */
 function SearchLandingView({
+  layout = "mobile",
   onRecentKeywordClick,
   recentKeywords,
   trendingRegions,
 }: SearchLandingViewProps) {
+  if (layout === "desktop") {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-hidden">
+        <RecentSearchSection
+          layout="desktop"
+          onKeywordClick={onRecentKeywordClick}
+          recentKeywords={recentKeywords}
+        />
+        <TrendingRegionSection layout="desktop" regions={trendingRegions} />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-8">
       <RecentSearchSection
@@ -304,6 +610,7 @@ function SearchLandingView({
 }
 
 interface RecentSearchSectionProps {
+  layout?: "mobile" | "desktop";
   recentKeywords: RecentRegionKeyword[];
   onKeywordClick: (keyword: string) => void;
 }
@@ -318,23 +625,37 @@ interface RecentSearchSectionProps {
  * @author 목소연
  */
 function RecentSearchSection({
+  layout = "mobile",
   onKeywordClick,
   recentKeywords,
 }: RecentSearchSectionProps) {
+  const displayedRecentKeywords =
+    layout === "desktop" ? recentKeywords.slice(0, 10) : recentKeywords;
+
   return (
-    <section className="mb-8">
-      <h1 className="mb-3 typo-head3-r-18">최근 검색</h1>
-      {recentKeywords.length > 0 ? (
-        <div className="scrollbar-hidden -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1">
-          {recentKeywords.map(({ keyword, searched_at: searchedAt }) => (
-            <button
-              className="h-8 shrink-0 rounded-[16px] border border-[var(--search-page-chip-border)] bg-[var(--search-page-chip-bg)] px-3 text-[var(--search-page-text)] transition-colors hover:bg-gray-50 active:bg-gray-100 typo-body1-r-15"
+    <section className={layout === "desktop" ? "" : "mb-8"}>
+      <h1 className="mb-2 typo-head3-m-18">최근 검색</h1>
+      {displayedRecentKeywords.length > 0 ? (
+        <div
+          className={joinClassNames(
+            layout === "desktop"
+              ? "flex max-h-[88px] flex-wrap gap-x-2 overflow-hidden"
+              : "scrollbar-hidden -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1",
+          )}
+        >
+          {displayedRecentKeywords.map(({ keyword, searched_at: searchedAt }) => (
+            <div
+              className="flex h-11 shrink-0 items-center"
               key={`${keyword}-${searchedAt}`}
-              onClick={() => onKeywordClick(keyword)}
-              type="button"
             >
-              {keyword}
-            </button>
+              <button
+                className="h-9 shrink-0 rounded-[18px] border-[1.5px] border-[var(--search-page-chip-border)] bg-[var(--search-page-chip-bg)] px-3 text-[var(--search-page-text)] transition-colors hover:bg-gray-50 active:bg-gray-100 typo-body1-r-15"
+                onClick={() => onKeywordClick(keyword)}
+                type="button"
+              >
+                {keyword}
+              </button>
+            </div>
           ))}
         </div>
       ) : (
@@ -347,6 +668,7 @@ function RecentSearchSection({
 }
 
 interface TrendingRegionSectionProps {
+  layout?: "mobile" | "desktop";
   regions: TrendingRegionItem[];
 }
 
@@ -359,29 +681,50 @@ interface TrendingRegionSectionProps {
  * @note rank 1~3은 primary, 이후 순위는 secondary 토큰으로 강조합니다.
  * @author 목소연
  */
-function TrendingRegionSection({ regions }: TrendingRegionSectionProps) {
+function TrendingRegionSection({
+  layout = "mobile",
+  regions,
+}: TrendingRegionSectionProps) {
   return (
     <section>
-      <h1 className="mb-3 typo-head3-r-18">요즘 뜨는 동네</h1>
-      <div className="grid grid-cols-2 gap-x-5 gap-y-3">
+      <h1 className="mb-2 typo-head3-m-18">요즘 뜨는 동네</h1>
+      <div
+        className={joinClassNames(
+          layout === "desktop"
+            ? "grid gap-y-0"
+            : "grid grid-cols-2 gap-x-5 gap-y-3",
+        )}
+      >
         {regions.map((region) => (
           <div
-            className="flex min-w-0 items-center gap-2 typo-body1-r-15"
+            className={joinClassNames(
+              "min-w-0 typo-body1-r-15",
+              layout === "desktop"
+                ? "flex h-11 items-center justify-between gap-3"
+                : "flex items-center gap-2",
+            )}
             key={region.region_code}
           >
-            <span
-              className={joinClassNames(
-                "w-3 shrink-0 text-right typo-body1-m-15",
-                region.rank <= 3
-                  ? "text-[var(--search-page-rank-primary)]"
-                  : "text-[var(--search-page-rank-secondary)]",
-              )}
-            >
-              {region.rank}
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                className={joinClassNames(
+                  "w-3 shrink-0 text-right typo-body1-m-15",
+                  region.rank <= 3
+                    ? "text-[var(--search-page-rank-primary)]"
+                    : "text-[var(--search-page-rank-secondary)]",
+                )}
+              >
+                {region.rank}
+              </span>
+              <span className="min-w-0 truncate">
+                {region.sigungu_name} {region.region_name}
+              </span>
             </span>
-            <span className="min-w-0 truncate">
-              {region.sigungu_name} {region.region_name}
-            </span>
+            {layout === "desktop" && (
+              <span className="shrink-0 text-[var(--search-page-muted)]">
+                {region.distance_km?.toFixed(1) ?? "-"} km
+              </span>
+            )}
           </div>
         ))}
       </div>
@@ -392,6 +735,7 @@ function TrendingRegionSection({ regions }: TrendingRegionSectionProps) {
 interface SearchResultViewProps {
   activeSort: RegionSearchSort;
   hasSetupRequiredState: boolean;
+  layout?: "mobile" | "desktop";
   regions: RegionSearchItem[];
   onRegionClick: (region: RegionSearchItem) => void;
   onSetupClick: () => void;
@@ -410,6 +754,7 @@ interface SearchResultViewProps {
 function SearchResultView({
   activeSort,
   hasSetupRequiredState,
+  layout = "mobile",
   onRegionClick,
   onSetupClick,
   onSortChange,
@@ -419,16 +764,20 @@ function SearchResultView({
     <div className="flex min-h-0 flex-1 flex-col">
       <TabBar
         activeValue={activeSort}
-        className="shrink-0 px-4"
+        className={joinClassNames("shrink-0", layout === "mobile" && "px-4")}
         itemClassName="min-w-0 flex-1"
         items={SEARCH_SORT_TABS}
         onValueChange={(value) => onSortChange(value as RegionSearchSort)}
         theme="light"
       />
       {hasSetupRequiredState ? (
-        <SetupRequiredEmptyState onSetupClick={onSetupClick} />
+        <SetupRequiredEmptyState
+          layout={layout}
+          onSetupClick={onSetupClick}
+        />
       ) : (
         <RegionSearchResults
+          layout={layout}
           onRegionClick={onRegionClick}
           regions={regions}
         />
@@ -438,6 +787,7 @@ function SearchResultView({
 }
 
 interface RegionSearchResultsProps {
+  layout?: "mobile" | "desktop";
   regions: RegionSearchItem[];
   onRegionClick: (region: RegionSearchItem) => void;
 }
@@ -452,14 +802,20 @@ interface RegionSearchResultsProps {
  * @author 목소연
  */
 function RegionSearchResults({
+  layout = "mobile",
   onRegionClick,
   regions,
 }: RegionSearchResultsProps) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-8">
+    <div
+      className={joinClassNames(
+        "min-h-0 flex-1 overflow-y-auto",
+        layout === "desktop" ? "pt-2" : "px-4 pt-3 pb-8",
+      )}
+    >
       {regions.map((region) => (
         <button
-          className="flex h-10 w-full items-center text-left text-[var(--search-page-text)] transition-colors hover:bg-gray-50 active:bg-gray-100 typo-body1-r-15"
+          className="flex h-11 w-full items-center justify-between gap-3 text-left text-[var(--search-page-text)] transition-colors hover:bg-gray-50 active:bg-gray-100 typo-body1-r-15"
           key={region.region_code}
           onClick={() => onRegionClick(region)}
           type="button"
@@ -467,6 +823,11 @@ function RegionSearchResults({
           <span className="truncate">
             {formatRegionSearchResult(region)}
           </span>
+          {layout === "desktop" && (
+            <span className="shrink-0 text-[var(--search-page-muted)]">
+              {region.distance_km?.toFixed(1) ?? "-"} km
+            </span>
+          )}
         </button>
       ))}
     </div>
@@ -474,6 +835,7 @@ function RegionSearchResults({
 }
 
 interface SetupRequiredEmptyStateProps {
+  layout?: "mobile" | "desktop";
   onSetupClick: () => void;
 }
 
@@ -486,10 +848,18 @@ interface SetupRequiredEmptyStateProps {
  * @note API 연동 전 demo에서는 세션이 없을 때 기준 역순 탭에서 노출됩니다.
  * @author 목소연
  */
-function SetupRequiredEmptyState({ onSetupClick }: SetupRequiredEmptyStateProps) {
+function SetupRequiredEmptyState({
+  layout = "mobile",
+  onSetupClick,
+}: SetupRequiredEmptyStateProps) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-4 pb-20 text-center">
-      <p className="whitespace-pre-line text-[var(--search-page-muted)] typo-body1-r-15">
+    <div
+      className={joinClassNames(
+        "flex min-h-0 flex-1 flex-col items-center justify-center gap-5 text-center",
+        layout === "desktop" ? "pb-[100px] pt-10" : "px-4 pb-20",
+      )}
+    >
+      <p className="whitespace-pre-line text-[var(--search-page-muted)] typo-body1-m-15">
         입력한 정보가 없어요.{"\n"}노른자 동네 설정을 완료해주세요.
       </p>
       <Button
