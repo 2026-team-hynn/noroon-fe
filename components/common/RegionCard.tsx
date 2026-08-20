@@ -57,6 +57,7 @@ type RegionCardProps =
 interface RegionCardContentProps extends RegionCardData {
   theme: "dark" | "light";
   eggScore?: number;
+  highlightCategoryScores?: boolean;
 }
 
 const CATEGORY_ITEMS: Array<{
@@ -114,6 +115,7 @@ export default function RegionCard({
     destinationLabel,
     districtName,
     eggScore,
+    highlightCategoryScores: variant === "map" && layout === "desktop",
     rank,
     regionName,
     theme,
@@ -181,6 +183,7 @@ function RegionCardContent({
   destinationLabel,
   districtName,
   eggScore,
+  highlightCategoryScores = false,
   rank,
   regionName,
   theme,
@@ -233,7 +236,11 @@ function RegionCardContent({
               <span className="typo-body1-r-15 text-gray-400">{label}</span>
               <span
                 className={`typo-body1-m-15 ${
-                  isLight ? "text-black" : "text-white"
+                  isLight
+                    ? "text-black"
+                    : highlightCategoryScores
+                      ? "text-pri-700"
+                      : "text-white"
                 }`}
               >
                 {categoryScores[key]}

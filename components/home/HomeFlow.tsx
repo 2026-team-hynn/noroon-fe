@@ -13,7 +13,9 @@ import { useRouter } from "next/navigation";
 import AppHeader from "@/components/common/AppHeader";
 import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
-import CompareBar, { type CompareBarItem } from "@/components/common/CompareBar";
+import CompareBar, {
+  type CompareBarItem,
+} from "@/components/common/CompareBar";
 import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
 import MenuBar from "@/components/common/MenuBar";
@@ -28,10 +30,7 @@ import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
 import IcTooltipTailShort from "@/src/assets/icon/ic_tooltip_tail_short.svg";
 import IcX from "@/src/assets/icon/ic_x.svg";
 import { COLORS } from "@/src/lib/colors";
-import {
-  createRegionSheetData,
-  getHomeMapRegions,
-} from "@/src/lib/regions";
+import { createRegionSheetData, getHomeMapRegions } from "@/src/lib/regions";
 import { ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import type { MapRegionFeature } from "@/src/types/region";
@@ -118,10 +117,13 @@ export default function HomeFlow() {
   const router = useRouter();
   const homeColorStyle = useMemo(() => createHomeColorStyle(), []);
   const [center, setCenter] = useState<MapCenter>(DEFAULT_CENTER);
-  const [currentLocation, setCurrentLocation] = useState<MapCenter | null>(null);
+  const [currentLocation, setCurrentLocation] = useState<MapCenter | null>(
+    null,
+  );
   const [regions, setRegions] = useState<MapRegionFeature[]>([]);
-  const [selectedRegion, setSelectedRegion] =
-    useState<MapRegionFeature | null>(null);
+  const [selectedRegion, setSelectedRegion] = useState<MapRegionFeature | null>(
+    null,
+  );
   const [compareItems, setCompareItems] = useState<CompareBarItem[]>([]);
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
   const [isCompareLimitToastVisible, setIsCompareLimitToastVisible] =
@@ -751,43 +753,43 @@ function HomeSidePanelRegionSummary({
 
         <div className="h-px w-full bg-gray-200" />
 
-      <section className="flex flex-col gap-4">
-        <h3 className="text-black typo-body1-r-15">평균 월세</h3>
-        <div className="flex items-center gap-2">
-          <button
-            className="flex h-8 items-center justify-center rounded-[44px] bg-gray-600 px-3 py-2 text-white typo-body1-r-15"
-            type="button"
-          >
-            연립다세대
-          </button>
-          <button
-            className="flex h-8 items-center justify-center rounded-[44px] bg-gray-100 px-3 py-2 text-black typo-body1-r-15"
-            type="button"
-          >
-            오피스텔
-          </button>
-          <button
-            className="flex h-8 items-center justify-center rounded-[44px] bg-gray-100 px-3 py-2 text-black typo-body1-r-15"
-            type="button"
-          >
-            아파트
-          </button>
-        </div>
-        <div className="flex items-center gap-4 text-black typo-caption1-r-11">
-          <span className="flex items-center gap-1">
-            <span className="size-3 rounded-full bg-pri-500" />
-            {region.region_name} 평균
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="size-3 rounded-full bg-gray-600" />
-            서울시 평균
-          </span>
-        </div>
-        <AverageRentPreviewChart
-          regionAverage={region.average_monthly_rent}
-          seoulAverage={SEOUL_AVERAGE_MONTHLY_RENT}
-        />
-      </section>
+        <section className="flex flex-col gap-4">
+          <h3 className="text-black typo-body1-r-15">평균 월세</h3>
+          <div className="flex items-center gap-2">
+            <button
+              className="flex h-8 items-center justify-center rounded-[44px] bg-gray-600 px-3 py-2 text-white typo-body1-r-15"
+              type="button"
+            >
+              연립다세대
+            </button>
+            <button
+              className="flex h-8 items-center justify-center rounded-[44px] bg-gray-100 px-3 py-2 text-black typo-body1-r-15"
+              type="button"
+            >
+              오피스텔
+            </button>
+            <button
+              className="flex h-8 items-center justify-center rounded-[44px] bg-gray-100 px-3 py-2 text-black typo-body1-r-15"
+              type="button"
+            >
+              아파트
+            </button>
+          </div>
+          <div className="flex items-center gap-4 text-black typo-caption1-r-11">
+            <span className="flex items-center gap-1">
+              <span className="size-3 rounded-full bg-pri-500" />
+              {region.region_name} 평균
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="size-3 rounded-full bg-gray-600" />
+              서울시 평균
+            </span>
+          </div>
+          <AverageRentPreviewChart
+            regionAverage={region.average_monthly_rent}
+            seoulAverage={SEOUL_AVERAGE_MONTHLY_RENT}
+          />
+        </section>
       </div>
 
       <div className="flex shrink-0 gap-2 bg-white px-4 pt-3 pb-10">

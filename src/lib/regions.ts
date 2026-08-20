@@ -236,9 +236,7 @@ export async function getRegions(
     };
   }
 
-  return apiFetch<RegionListResponse>(
-    `/regions?${createQueryString(request)}`,
-  );
+  return apiFetch<RegionListResponse>(`/regions?${createQueryString(request)}`);
 }
 
 /**
@@ -386,7 +384,10 @@ function filterMockBoundaries(request: MapBoundariesRequest): MapBoundary[] {
       return false;
     }
 
-    if (request.sigungu_code && boundary.sigungu_code !== request.sigungu_code) {
+    if (
+      request.sigungu_code &&
+      boundary.sigungu_code !== request.sigungu_code
+    ) {
       return false;
     }
 

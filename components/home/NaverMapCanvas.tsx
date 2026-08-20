@@ -146,10 +146,7 @@ export default function NaverMapCanvas({
       }
 
       const initialCenter = initialCenterRef.current;
-      const mapCenter = new maps.LatLng(
-        initialCenter.lat,
-        initialCenter.lng,
-      );
+      const mapCenter = new maps.LatLng(initialCenter.lat, initialCenter.lng);
       const map = new maps.Map(mapElementRef.current, {
         center: mapCenter,
         zoom: DEFAULT_ZOOM,
@@ -204,12 +201,12 @@ export default function NaverMapCanvas({
         paths: createNaverPolygonPaths(region.geometry, maps),
         strokeColor: COLORS.pri[900],
         strokeOpacity: isSelected ? 1 : DEFAULT_STROKE_OPACITY,
-        strokeWeight: isSelected ? SELECTED_STROKE_WEIGHT : DEFAULT_STROKE_WEIGHT,
+        strokeWeight: isSelected
+          ? SELECTED_STROKE_WEIGHT
+          : DEFAULT_STROKE_WEIGHT,
       });
-      const listener = maps.Event.addListener(
-        polygon,
-        "click",
-        () => onRegionSelect(region),
+      const listener = maps.Event.addListener(polygon, "click", () =>
+        onRegionSelect(region),
       );
       const regionMarker = new maps.Marker({
         icon: {
@@ -222,10 +219,8 @@ export default function NaverMapCanvas({
           ? SELECTED_REGION_LABEL_MARKER_Z_INDEX
           : REGION_LABEL_MARKER_Z_INDEX,
       });
-      const markerListener = maps.Event.addListener(
-        regionMarker,
-        "click",
-        () => onRegionSelect(region),
+      const markerListener = maps.Event.addListener(regionMarker, "click", () =>
+        onRegionSelect(region),
       );
 
       polygonsRef.current.push(polygon);

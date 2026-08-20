@@ -440,7 +440,10 @@ function createMockRegionSearchResponse(
  * @note 디자인 확인용 mock 검색의 자동완성 필터로 사용합니다.
  * @author 목소연
  */
-function matchesRegionKeyword(region: RegionSearchItem, keyword: string): boolean {
+function matchesRegionKeyword(
+  region: RegionSearchItem,
+  keyword: string,
+): boolean {
   const normalizedKeyword = keyword.replace(/\s/g, "");
 
   if (keyword.includes("호선")) {

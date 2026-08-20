@@ -1,8 +1,5 @@
 export type RegionSearchSort =
-  | "relevance"
-  | "distance"
-  | "rent"
-  | "target_station_distance";
+  "relevance" | "distance" | "rent" | "target_station_distance";
 
 export type TrendingRegionPeriod = "daily" | "weekly" | "monthly";
 

@@ -218,9 +218,9 @@ export default function SetupEditFlow() {
   );
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [stationKeyword, setStationKeyword] = useState("");
-  const [sheetState, setSheetState] = useState<"collapsed" | "default" | "long">(
-    "default",
-  );
+  const [sheetState, setSheetState] = useState<
+    "collapsed" | "default" | "long"
+  >("default");
   const [stationResults, setStationResults] = useState<StationSearchResult[]>(
     [],
   );
@@ -598,9 +598,7 @@ function DesktopSetupEditFlow({
                 step={SETUP_EDIT_STEPS[4]}
                 suffix="분"
                 value={
-                  values.hasNoCommuteLimit
-                    ? 0
-                    : (values.maxCommuteMinutes ?? 0)
+                  values.hasNoCommuteLimit ? 0 : (values.maxCommuteMinutes ?? 0)
                 }
               />
             </div>
@@ -921,25 +919,27 @@ function DesktopSetupEditSummaryPanel({
   return (
     <aside className="sticky top-10 flex w-[236px] shrink-0 flex-col gap-[60px] py-10">
       <div className="grid gap-0">
-        {SUMMARY_STEP_KEYS.slice().reverse().map((stepKey) => (
-          <DesktopSetupEditSummaryRow
-            key={stepKey}
-            label={getSetupEditStep(stepKey).label}
-            value={formatSummaryValue(stepKey, values)}
-          >
-            {stepKey === "targetStation" && values.targetStation && (
-              <span className="flex -space-x-0.5">
-                {values.targetStation.lines.slice(0, 2).map((line) => (
-                  <StationTag
-                    className="border-[1.5px] border-[var(--setup-edit-row-bg)]"
-                    key={`${values.targetStation?.station_id}-${line}`}
-                    line={line}
-                  />
-                ))}
-              </span>
-            )}
-          </DesktopSetupEditSummaryRow>
-        ))}
+        {SUMMARY_STEP_KEYS.slice()
+          .reverse()
+          .map((stepKey) => (
+            <DesktopSetupEditSummaryRow
+              key={stepKey}
+              label={getSetupEditStep(stepKey).label}
+              value={formatSummaryValue(stepKey, values)}
+            >
+              {stepKey === "targetStation" && values.targetStation && (
+                <span className="flex -space-x-0.5">
+                  {values.targetStation.lines.slice(0, 2).map((line) => (
+                    <StationTag
+                      className="border-[1.5px] border-[var(--setup-edit-row-bg)]"
+                      key={`${values.targetStation?.station_id}-${line}`}
+                      line={line}
+                    />
+                  ))}
+                </span>
+              )}
+            </DesktopSetupEditSummaryRow>
+          ))}
       </div>
       <Button
         className="w-full"

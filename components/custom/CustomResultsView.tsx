@@ -2,36 +2,29 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import Button from "@/components/common/Button";
 import MenuBar from "@/components/common/MenuBar";
 import RegionCard from "@/components/common/RegionCard";
+import { getRecommendation } from "@/src/apis/recommendation";
 import TurtleImage from "@/src/assets/character/img_char_seaturtle.png";
 import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcDownload from "@/src/assets/icon/ic_download.svg";
 import IcShare from "@/src/assets/icon/ic_share.svg";
 import { ROUTES } from "@/src/lib/routes";
+import type {
+  RecommendationPageStatus,
+  RecommendationSummary,
+} from "@/src/types/recommendation";
 
-interface RecommendedRegion {
-  id: string;
-  rank: number;
-  name: string;
-  district: string;
-}
-
-const RECOMMENDED_REGIONS: readonly RecommendedRegion[] = [
-  { id: "noroon-1", rank: 1, name: "노른동", district: "노른구" },
-  { id: "noroon-2", rank: 2, name: "노른동", district: "노른구" },
-  { id: "noroon-3", rank: 3, name: "노른동", district: "노른구" },
-] as const;
-
-const CATEGORY_SCORES = {
-  traffic: 43,
-  convenience: 58,
-  safety: 58,
-  noise: 82,
-} as const;
-
+/**
+ * 데스크탑 지도 이미지 표시 클래스
+ *
+ * 원본 이미지(custom-result-map.png)의 특정 영역만 노출시키기 위해
+ * 이미지를 확대(406.4%, 122.64%)하고 위치를 조정(-4.73%, -59.67%)합니다.
+ * @note 이 값들은 디자인에서 정의된 정확한 값이므로 변경하면 안 됩니다.
+ */
 const MAP_IMAGE_CLASS =
   "absolute h-[406.4%] max-w-none w-[122.64%] left-[-4.73%] top-[-59.67%]";
 
@@ -43,9 +36,80 @@ const MAP_IMAGE_CLASS =
  */
 export default function CustomResultsView() {
   const router = useRouter();
+  const [reloadKey, setReloadKey] = useState(0);
+  const [status, setStatus] = useState<RecommendationPageStatus>({
+    state: "loading",
+    data: null,
+    error: null,
+  });
+
+  useEffect(() => {
+    let active = true;
+
+    getRecommendation("default_recommendation")
+      .then((data) => {
+        if (!active) return;
+        setStatus({
+          state: data.regions.length === 0 ? "empty" : "success",
+          data,
+          error: null,
+        });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setStatus({
+          state: "error",
+          data: null,
+          error: error instanceof Error ? error : new Error("Unknown error"),
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
+
   const goHome = () => router.push(ROUTES.home);
-  const goDetail = () => router.push(ROUTES.regionDetail, { scroll: true });
-  const goMap = () => router.push(`${ROUTES.home}?region=noroon`);
+  const goDetail = (regionId: string) =>
+    router.push(`/regions/${encodeURIComponent(regionId)}`, { scroll: true });
+  const goMap = (regionId: string) =>
+    router.push(`${ROUTES.home}?region=${encodeURIComponent(regionId)}`);
+  const handleShare = async () => {
+    const shareData = {
+      title: "나만의 노른자 동네",
+      text: "내 생활 조건에 맞는 추천 동네 결과를 확인해보세요.",
+      url: window.location.href,
+    };
+
+    if (navigator.share) {
+      await navigator.share(shareData);
+      return;
+    }
+
+    await navigator.clipboard.writeText(shareData.url);
+  };
+
+  if (status.state === "loading") {
+    return <ResultStateView state="loading" />;
+  }
+
+  if (status.state === "error") {
+    return (
+      <ResultStateView
+        onRetry={() => {
+          setStatus({ state: "loading", data: null, error: null });
+          setReloadKey((key) => key + 1);
+        }}
+        state="error"
+      />
+    );
+  }
+
+  if (status.state === "empty") {
+    return <ResultStateView onHome={goHome} state="empty" />;
+  }
+
+  const { regions, summary } = status.data;
 
   return (
     <main className="h-dvh overflow-hidden bg-gray-800 text-white desktop:min-w-[1024px]">
@@ -69,24 +133,24 @@ export default function CustomResultsView() {
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-4">
           <div className="flex flex-col gap-[52px] pb-7">
-            <ResultHero mobile />
+            <ResultHero mobile summary={summary} />
             <section className="flex flex-col gap-7">
-              <ResultDivider />
+              <ResultDivider title={summary.title} />
               <div className="flex flex-col gap-6">
-                {RECOMMENDED_REGIONS.map((region) => (
+                {regions.map((region) => (
                   <RegionCard
-                    averageRent="56만 원"
-                    categoryScores={CATEGORY_SCORES}
+                    averageRent={region.averageRent}
+                    categoryScores={region.categoryScores}
                     className="!max-w-none"
-                    destinationLabel="수유역까지"
-                    districtName={region.district}
+                    destinationLabel={region.destinationLabel}
+                    districtName={region.districtName}
                     key={region.id}
-                    onDetailClick={goDetail}
-                    onMapClick={goMap}
+                    onDetailClick={() => goDetail(region.id)}
+                    onMapClick={() => goMap(region.id)}
                     rank={region.rank}
-                    regionName={region.name}
+                    regionName={region.regionName}
                     theme="dark"
-                    travelTime="1시간 40분"
+                    travelTime={region.travelTime}
                     variant="similar"
                   />
                 ))}
@@ -95,7 +159,7 @@ export default function CustomResultsView() {
           </div>
         </div>
         <div className="sticky bottom-0 z-30 shrink-0 bg-gray-800 px-4 pt-2 pb-6">
-          <ResultActions onHome={goHome} />
+          <ResultActions onHome={goHome} onShare={handleShare} />
         </div>
       </div>
 
@@ -108,28 +172,28 @@ export default function CustomResultsView() {
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-[100px] pb-10">
             <div className="flex w-full flex-col items-center gap-[100px]">
-              <ResultHero />
+              <ResultHero summary={summary} />
               <section className="flex w-full flex-col items-center gap-10">
-                <ResultDivider />
-                <div className="flex w-full flex-col gap-6">
-                  {RECOMMENDED_REGIONS.map((region) => (
+                <ResultDivider title={summary.title} />
+                <div className="flex w-full flex-col gap-6 desktop:gap-10">
+                  {regions.map((region) => (
                     <RegionCard
-                      averageRent="56만 원"
-                      categoryScores={CATEGORY_SCORES}
+                      averageRent={region.averageRent}
+                      categoryScores={region.categoryScores}
                       className="mx-auto"
-                      destinationLabel="수유역까지"
-                      districtName={region.district}
-                      eggScore={82}
+                      destinationLabel={region.destinationLabel}
+                      districtName={region.districtName}
+                      eggScore={region.eggScore}
                       key={region.id}
                       layout="desktop"
-                      mapImageAlt={`${region.name} 추천 영역 지도`}
+                      mapImageAlt={region.mapImageAlt}
                       mapImageClassName={MAP_IMAGE_CLASS}
-                      mapImageSrc="/images/custom-result-map.png"
-                      onDetailClick={goDetail}
-                      onMapClick={goMap}
+                      mapImageSrc={region.mapImageSrc}
+                      onDetailClick={() => goDetail(region.id)}
+                      onMapClick={() => goMap(region.id)}
                       rank={region.rank}
-                      regionName={region.name}
-                      travelTime="1시간 40분"
+                      regionName={region.regionName}
+                      travelTime={region.travelTime}
                       variant="map"
                     />
                   ))}
@@ -138,7 +202,7 @@ export default function CustomResultsView() {
             </div>
           </div>
           <div className="sticky bottom-0 z-30 shrink-0 bg-gray-800 px-4 py-5">
-            <ResultActions desktop onHome={goHome} />
+            <ResultActions desktop onHome={goHome} onShare={handleShare} />
           </div>
         </div>
       </div>
@@ -146,27 +210,80 @@ export default function CustomResultsView() {
   );
 }
 
-interface ResultHeroProps {
-  mobile?: boolean;
+interface ResultStateViewProps {
+  onHome?: () => void;
+  onRetry?: () => void;
+  state: "loading" | "error" | "empty";
 }
 
-function ResultHero({ mobile = false }: ResultHeroProps) {
+function ResultStateView({ onHome, onRetry, state }: ResultStateViewProps) {
+  const message =
+    state === "loading"
+      ? "딱 맞는 노른자 동네를 찾는 중이에요."
+      : state === "error"
+        ? "추천 결과를 불러올 수 없어요."
+        : "조건에 맞는 추천 동네가 없어요.";
+
+  return (
+    <main className="flex min-h-dvh bg-gray-800 text-white desktop:min-w-[1024px]">
+      <MenuBar
+        activeItem="recommend"
+        className="hidden h-dvh desktop:flex"
+        theme="dark"
+      />
+      <section
+        aria-live="polite"
+        className="flex flex-1 flex-col items-center justify-center gap-6 px-4 text-center"
+        role="status"
+      >
+        {state === "loading" && (
+          <Image
+            alt=""
+            aria-hidden="true"
+            className="size-12 [animation:custom-loading-spin_1.25s_ease-in-out_infinite]"
+            height={48}
+            src="/images/custom-loading-spinner.svg"
+            width={48}
+          />
+        )}
+        <p className="text-gray-300 typo-body1-m-15">{message}</p>
+        {state === "error" && onRetry && (
+          <Button onClick={onRetry} size="l" variant="pri">
+            다시 시도
+          </Button>
+        )}
+        {state === "empty" && onHome && (
+          <Button onClick={onHome} size="l" variant="pri">
+            동네 둘러보기
+          </Button>
+        )}
+      </section>
+    </main>
+  );
+}
+
+interface ResultHeroProps {
+  mobile?: boolean;
+  summary: RecommendationSummary;
+}
+
+function ResultHero({ mobile = false, summary }: ResultHeroProps) {
   return (
     <section className="flex flex-col items-center gap-6 text-center">
       <div>
         <p
           className={`${mobile ? "typo-body1-m-15" : "typo-head3-m-18"} text-pri-200`}
         >
-          파도가 잔잔한 해변을 찾는
+          {summary.persona.tagline}
         </p>
         <h1
           className={`${mobile ? "typo-display2-sb-32" : "typo-display1-sb-36"} text-pri-700`}
         >
-          바다거북
+          {summary.persona.name}
         </h1>
       </div>
       <Image
-        alt="바다거북 캐릭터"
+        alt={summary.persona.imageAlt}
         className="size-[168px]"
         height={168}
         priority
@@ -174,24 +291,38 @@ function ResultHero({ mobile = false }: ResultHeroProps) {
         width={168}
       />
       <p
-        className={`${mobile ? "typo-body3-m-13 text-white" : "typo-body1-m-15 text-gray-300"} text-center`}
+        className={`${mobile ? "max-w-[304px] typo-body3-m-13 text-white" : "typo-body1-m-15 text-gray-300"} text-center`}
       >
-        마음 놓고 머물 수 있는 평온함을 가장 중요하게 생각해요.
-        <br />
-        소란스럽지 않고 긴장을 내려놓을 수 있는 동네에서
-        {mobile ? <br /> : " "}
-        편안함을 느껴요.
+        {mobile
+          ? (
+              summary.persona.mobileDescriptionLines ?? [
+                summary.persona.description,
+              ]
+            ).map((line, index) => (
+              <span className="block" key={`${index}-${line}`}>
+                {line}
+              </span>
+            ))
+          : (
+              summary.persona.descriptionSentences ?? [
+                summary.persona.description,
+              ]
+            ).map((sentence, index) => (
+              <span className="block" key={`${index}-${sentence}`}>
+                {sentence}
+              </span>
+            ))}
       </p>
     </section>
   );
 }
 
-function ResultDivider() {
+function ResultDivider({ title }: { title: string }) {
   return (
     <div className="flex w-full items-center gap-3 px-0 desktop:max-w-[992px] desktop:px-3">
       <span className="h-px min-w-0 flex-1 bg-gray-500" />
       <h2 className="typo-body1-m-15 whitespace-nowrap text-pri-700">
-        나만의 노른자 동네
+        {title}
       </h2>
       <span className="h-px min-w-0 flex-1 bg-gray-500" />
     </div>
@@ -201,12 +332,17 @@ function ResultDivider() {
 interface ResultActionsProps {
   desktop?: boolean;
   onHome: () => void;
+  onShare: () => void;
 }
 
-function ResultActions({ desktop = false, onHome }: ResultActionsProps) {
+function ResultActions({
+  desktop = false,
+  onHome,
+  onShare,
+}: ResultActionsProps) {
   return (
     <div
-      className={`mx-auto flex w-full gap-2 ${desktop ? "max-w-[580px]" : ""}`}
+      className={`mx-auto flex w-full gap-2 ${desktop ? "max-w-[572px]" : ""}`}
     >
       <Button
         aria-label="결과 저장"
@@ -227,9 +363,10 @@ function ResultActions({ desktop = false, onHome }: ResultActionsProps) {
           <IcShare
             aria-hidden="true"
             className="size-5 stroke-current"
-            strokeWidth={1.2}
+            strokeWidth={1.5}
           />
         }
+        onClick={onShare}
         size="l"
         state="icon"
         variant="outline"

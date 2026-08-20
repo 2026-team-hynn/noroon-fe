@@ -200,9 +200,8 @@ export default function RegionDetailView() {
   const [compareItems, setCompareItems] = useState<CompareBarItem[]>([
     { id: "apgujeong", label: "압구정" },
   ]);
-  const [retainedCompareItems, setRetainedCompareItems] = useState<
-    CompareBarItem[]
-  >(compareItems);
+  const [retainedCompareItems, setRetainedCompareItems] =
+    useState<CompareBarItem[]>(compareItems);
   const isCompareBarOpen = compareItems.length > 0;
   const displayedCompareItems = isCompareBarOpen
     ? compareItems
@@ -210,8 +209,7 @@ export default function RegionDetailView() {
 
   const addCurrentRegion = () => {
     const nextItems =
-      compareItems.some(({ id }) => id === "suyu") ||
-      compareItems.length >= 3
+      compareItems.some(({ id }) => id === "suyu") || compareItems.length >= 3
         ? compareItems
         : [...compareItems, { id: "suyu", label: "수유동" }];
 
@@ -323,6 +321,7 @@ export default function RegionDetailView() {
           <div className="mt-5 grid gap-4 desktop:mt-[50px] desktop:grid-cols-[minmax(0,488px)_404px]">
             <div className="relative aspect-[328/246] overflow-hidden rounded-lg desktop:h-[252px] desktop:aspect-auto">
               {/* Figma 원본 지도 이미지. 영구 CDN/API 연결 시 교체합니다. */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- 임시 Figma CDN URL은 Next Image 최적화 대상이 아닙니다. */}
               <img
                 alt="수유동과 인근 지하철역 지도"
                 className="h-full w-full object-cover"
@@ -664,62 +663,65 @@ function ScorePanel() {
 }
 
 function PopulationPanel() {
-  const ages = [
-    ["10대 이하", "12%"],
-    ["20 · 30대", "8%"],
-    ["40 · 50대", "14%"],
-    ["60 · 70대", "42%"],
-    ["80대 이상", "7%"],
+  const ageGroups = [
+    { label: "10대 이하", value: "12%", highlight: false },
+    { label: "20 · 30대", value: "8%", highlight: false },
+    { label: "40 · 50대", value: "14%", highlight: false },
+    { label: "60 · 70대", value: "42%", highlight: true },
+    { label: "80대 이상", value: "7%", highlight: false },
   ] as const;
-  const metrics = [
-    ["10대 이하 비율", "상위 26%", "high"],
-    ["20 · 30대 비율", "하위 19%", "low"],
-    ["40 · 50대 비율", "하위 89%", "low"],
-    ["60 · 70대 비율", "상위 89%", "high"],
-    ["80대 이상 비율", "상위 89%", "high"],
+
+  const nationality = [
+    { label: "외국인", value: "18%", highlight: false },
+    { label: "내국인", value: "82%", highlight: true },
   ] as const;
+
   return (
-    <div className="grid gap-5">
-      <h2 className="typo-head1-m-24 text-pri-600">인구 특성</h2>
-      <div className="grid gap-3">
-        <div className="grid grid-cols-5 overflow-hidden rounded-xl bg-gray-600">
-          {ages.map(([label, value], index) => (
+    <div className="grid gap-7">
+      <h2 className="typo-head1-m-24">
+        <span className="text-pri-600">인구 특성</span>
+      </h2>
+
+      {/* 연령대 분포 */}
+      <div className="grid gap-2">
+        <div className="grid grid-cols-5 gap-[6px] overflow-hidden rounded-2xl">
+          {ageGroups.map(({ label, value, highlight }) => (
             <div
-              className={`grid h-10 place-content-center text-center typo-caption1-r-11 ${index === 3 ? "bg-gray-400" : ""}`}
+              className={`grid gap-1 rounded-lg py-4 px-3 text-center typo-caption1-r-11 ${
+                highlight
+                  ? "bg-gray-500 text-white"
+                  : "bg-gray-600 text-gray-200"
+              }`}
               key={label}
             >
-              {label}
-              <br />
-              {value}
+              <span className="typo-caption2-r-11">{label}</span>
+              <span className="typo-head3-m-18 text-white">{value}</span>
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-[18fr_82fr] overflow-hidden rounded-xl bg-gray-600">
-          <span className="grid h-10 place-content-center text-center typo-caption1-r-11">
-            외국인
-            <br />
-            18%
-          </span>
-          <span className="grid h-10 place-content-center bg-gray-500 text-center typo-caption1-r-11">
-            내국인
-            <br />
-            82%
-          </span>
+      </div>
+
+      {/* 국적 분포 */}
+      <div className="grid gap-2">
+        <div className="grid grid-cols-2 gap-[6px] overflow-hidden rounded-2xl">
+          {nationality.map(({ label, value, highlight }) => (
+            <div
+              className={`grid gap-1 rounded-lg py-4 px-4 text-center typo-caption1-r-11 ${
+                highlight
+                  ? "bg-gray-500 text-white"
+                  : "bg-gray-600 text-gray-200"
+              }`}
+              key={label}
+            >
+              <span className="typo-body1-r-15">{label}</span>
+              <span className="typo-head3-m-18 text-white">{value}</span>
+            </div>
+          ))}
         </div>
       </div>
-      <div className="grid gap-2">
-        {metrics.map(([label, value, tone]) => (
-          <div className="flex h-11 items-center justify-between" key={label}>
-            <span className="typo-body1-r-15">{label}</span>
-            <span
-              className={`rounded px-2 py-1.5 typo-body3-r-13 ${tone === "high" ? "bg-sky-800" : "bg-red-900"}`}
-            >
-              {value}
-            </span>
-          </div>
-        ))}
-      </div>
-      <p className="typo-body3-r-13">
+
+      {/* 요약 텍스트 */}
+      <p className="typo-body3-r-13 text-gray-300">
         ▶ 중장년 가족 세대 비율이 높고 고령 인구도 상위권이에요. 조용하고 정주
         성격이 강한 주거지로, 활발한 상권보다 생활 안정성에 유리해요.
       </p>
