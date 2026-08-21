@@ -9,6 +9,27 @@ import type {
   ComparisonRegion,
 } from "@/src/types/comparison";
 
+export const COMPARISON_METRICS: ComparisonMetric[] = [
+  {
+    key: "score",
+    label: "노른 점수",
+    suffix: "점",
+    preferredValue: "higher",
+  },
+  {
+    key: "commute_minutes",
+    label: "기준 역까지 소요 시간",
+    suffix: "분",
+    preferredValue: "lower",
+  },
+  {
+    key: "average_monthly_rent",
+    label: "평균 월세",
+    suffix: "만원",
+    preferredValue: "lower",
+  },
+];
+
 /**
  * 지역 비교 최대 개수
  */
@@ -32,5 +53,5 @@ export function getBestComparisonRegionId(
         ? value > bestValue
         : value < bestValue;
     return isBetter ? region : best;
-  }, undefined)?.id;
+  }, undefined)?.region_code;
 }

@@ -6,11 +6,11 @@
 
 import type {
   ComparisonCreateRequest,
+  ComparisonCreateResponse,
   ComparisonResponse,
 } from "@/src/types/comparison";
 import {
   MOCK_COMPARISON_CATEGORIES,
-  MOCK_COMPARISON_METRICS,
   MOCK_COMPARISON_REGIONS,
   MOCK_COMPARISON_SUMMARY,
 } from "./mockData";
@@ -32,39 +32,14 @@ export async function getComparison(
   // );
   // return response;
 
-  const requestedCount = Number(comparisonId.match(/_(\d)$/)?.[1] ?? 3);
-  const regions =
-    requestedCount === 2
-      ? [MOCK_COMPARISON_REGIONS[0], MOCK_COMPARISON_REGIONS[2]]
-      : MOCK_COMPARISON_REGIONS.slice(0, requestedCount);
-  const visibleRegionIds = new Set(regions.map((region) => region.id));
-  const categories = MOCK_COMPARISON_CATEGORIES.map((category) => ({
-    ...category,
-    winnerRegionId:
-      requestedCount === 2 && category.key === "traffic"
-        ? "itaewon"
-        : visibleRegionIds.has(category.winnerRegionId)
-          ? category.winnerRegionId
-          : (regions[0]?.id ?? ""),
-  }));
-  const metrics = MOCK_COMPARISON_METRICS.map((metric) => ({
-    ...metric,
-    bestRegionId:
-      metric.bestRegionId && visibleRegionIds.has(metric.bestRegionId)
-        ? metric.bestRegionId
-        : undefined,
-  }));
+  const regionCodes = parseMockComparisonRegionCodes(comparisonId);
+  const regions = getMockComparisonRegions(regionCodes);
 
   return {
     comparison_id: comparisonId,
     regions,
-    metrics,
-    categories,
-    summary: [
-      `${requestedCount === 2 ? "두" : "세"} 지역 모두 교통 접근성이 매우 뛰어나요.`,
-      ...MOCK_COMPARISON_SUMMARY.slice(1),
-    ],
-    created_at: new Date().toISOString(),
+    category_top_regions: createMockCategoryTopRegions(regions),
+    ai_summary: MOCK_COMPARISON_SUMMARY.join("\n"),
   };
 }
 
@@ -77,7 +52,7 @@ export async function getComparison(
  */
 export async function createComparison(
   request: ComparisonCreateRequest,
-): Promise<ComparisonResponse> {
+): Promise<ComparisonCreateResponse> {
   // TODO: API 연동
   // const response = await apiFetch<ComparisonResponse>(
   //   "/comparisons",
@@ -85,17 +60,84 @@ export async function createComparison(
   // );
   // return response;
 
-  // Mock 데이터: 요청한 region_ids에 맞춰 반환
-  const regions = MOCK_COMPARISON_REGIONS.filter((r) =>
-    request.region_ids.includes(r.id),
+  return {
+    comparison_id: `mock_${request.region_codes.join(",")}`,
+  };
+}
+
+function parseMockComparisonRegionCodes(comparisonId: string): string[] {
+  if (!comparisonId.startsWith("mock_")) {
+    return MOCK_COMPARISON_REGIONS.map((region) => region.region_code);
+  }
+
+  return comparisonId.replace("mock_", "").split(",").filter(Boolean);
+}
+
+function getMockComparisonRegions(regionCodes: string[]): typeof MOCK_COMPARISON_REGIONS {
+  if (regionCodes.length === 0) {
+    return [];
+  }
+
+  const matchedRegions = regionCodes.map(
+    (regionCode, index) =>
+      MOCK_COMPARISON_REGIONS.find(
+        (region) => region.region_code === regionCode,
+      ) ?? createFallbackComparisonRegion(regionCode, index),
   );
 
+  return matchedRegions.slice(0, 3);
+}
+
+function createFallbackComparisonRegion(
+  regionCode: string,
+  index: number,
+): (typeof MOCK_COMPARISON_REGIONS)[number] {
+  const fallbackRegion = MOCK_COMPARISON_REGIONS[index % MOCK_COMPARISON_REGIONS.length];
+  const scoreOffset = index * 2;
+
   return {
-    comparison_id: `comp_${Date.now()}`,
-    regions: regions.length > 0 ? regions : MOCK_COMPARISON_REGIONS.slice(0, 1),
-    metrics: [...MOCK_COMPARISON_METRICS],
-    categories: [...MOCK_COMPARISON_CATEGORIES],
-    summary: [...MOCK_COMPARISON_SUMMARY],
-    created_at: new Date().toISOString(),
+    ...fallbackRegion,
+    region_code: regionCode,
+    score: Math.max(72, 82 - scoreOffset),
+    average_monthly_rent: 56 + index * 3,
+    commute_minutes: [52, 91, 23][index] ?? fallbackRegion.commute_minutes,
+    scores: {
+      traffic: Math.max(40, 76 - index * 5),
+      convenience: Math.max(40, 84 - index * 4),
+      safety: Math.max(40, 78 + index * 3),
+      noise: Math.max(40, 72 + index * 4),
+      population: Math.max(40, 68 + index * 2),
+    },
   };
+}
+
+function createMockCategoryTopRegions(
+  regions: typeof MOCK_COMPARISON_REGIONS,
+): ComparisonResponse["category_top_regions"] {
+  if (regions.length === 0) {
+    return {};
+  }
+
+  return MOCK_COMPARISON_CATEGORIES.reduce<
+    ComparisonResponse["category_top_regions"]
+  >((topRegions, category) => {
+    const bestRegion = regions.reduce<(typeof regions)[number] | undefined>(
+      (best, region) => {
+        if (!best) {
+          return region;
+        }
+
+        const currentValue = region.scores[category.key] ?? 0;
+        const bestValue = best.scores[category.key] ?? 0;
+
+        return currentValue > bestValue ? region : best;
+      },
+      undefined,
+    );
+
+    return {
+      ...topRegions,
+      [category.key]: bestRegion?.region_name ?? category.winnerRegionName,
+    };
+  }, {});
 }

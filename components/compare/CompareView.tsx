@@ -1,17 +1,29 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import Button from "@/components/common/Button";
 import CompareResultChip from "@/components/common/CompareResultChip";
+import type { CompareBarItem } from "@/components/common/CompareBar";
 import MenuBar from "@/components/common/MenuBar";
 import Tooltip from "@/components/common/Tooltip";
-import { getComparison } from "@/src/apis/comparison";
+import { useCompareItems } from "@/providers/CompareItemsProvider";
+import IcBack from "@/src/assets/icon/ic_back.svg";
+import IcDownload from "@/src/assets/icon/ic_download.svg";
+import IcErrorX from "@/src/assets/icon/ic_error_x.svg";
+import IcShare from "@/src/assets/icon/ic_share.svg";
+import { createComparison, getComparison } from "@/src/apis/comparison";
+import { COLORS } from "@/src/lib/colors";
+import { getOnboardingSetup } from "@/src/lib/onboarding";
 import {
+  COMPARISON_METRICS,
   EMPTY_SLOT_COUNT,
   getBestComparisonRegionId,
 } from "@/src/lib/comparison";
+import { downloadElementAsImage } from "@/src/lib/downloadElementAsImage";
+import { ROUTES } from "@/src/lib/routes";
+import { getStoredSession } from "@/src/lib/session";
 import type {
   ComparisonCategory,
   ComparisonMetric,
@@ -19,52 +31,106 @@ import type {
   ComparisonRegion,
   CompareRegionCount,
 } from "@/src/types/comparison";
-import IcBack from "@/src/assets/icon/ic_back.svg";
-import IcErrorX from "@/src/assets/icon/ic_error_x.svg";
-import IcShare from "@/src/assets/icon/ic_share.svg";
-import { ROUTES } from "@/src/lib/routes";
 
 export type CompareViewProps = {
   regionCount?: CompareRegionCount;
 };
 
+const COMPARISON_CATEGORY_META: ComparisonCategory[] = [
+  {
+    key: "traffic",
+    label: "교통",
+    winnerRegionName: "",
+    description:
+      "출퇴근 시간 밀집도와 버스 정류장 개수를 기반으로 대중교통이 얼마나 편리한지를 나타내요.",
+  },
+  {
+    key: "convenience",
+    label: "생활 편의",
+    winnerRegionName: "",
+    description:
+      "편의시설과 생활 인프라의 접근성을 바탕으로 일상생활이 얼마나 편리한지를 나타내요.",
+  },
+  {
+    key: "safety",
+    label: "안전",
+    winnerRegionName: "",
+    description:
+      "치안 시설과 신고 데이터를 바탕으로 지역의 생활 안전 수준을 나타내요.",
+  },
+  {
+    key: "noise",
+    label: "소음",
+    winnerRegionName: "",
+    description:
+      "생활·교통 소음 관련 데이터를 바탕으로 주거 환경의 정숙도를 나타내요.",
+  },
+];
+
 /**
  * @component CompareView
- * @description 선택한 지역들의 핵심 지표와 AI 요약을 비교하는 화면입니다.
- * @param {CompareViewProps} props - 비교 페이지 설정
+ * @description 비교함에 담긴 지역들의 핵심 지표와 AI 요약을 비교하는 화면입니다.
+ * @param {CompareViewProps} props - 비교 페이지 설정입니다.
  * @returns {JSX.Element}
- * @author 송은지
+ * @author 목소연
  */
 export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   const router = useRouter();
+  const captureRef = useRef<HTMLDivElement | null>(null);
+  const compareItems = useCompareItems((state) => state.items);
   const [reloadKey, setReloadKey] = useState(0);
+  const [targetStationName, setTargetStationName] = useState("기준 역");
   const [status, setStatus] = useState<ComparisonPageStatus>({
     state: "loading",
     error: null,
     data: null,
   });
 
-  // Mock 데이터 로드
   useEffect(() => {
-    const loadData = async () => {
+    const loadComparison = async () => {
       try {
-        // TODO: 실제 comparison_id를 받아 API 호출
-        const data = await getComparison(`default_comparison_${regionCount}`);
-        const { regions } = data;
+        const storedSession = getStoredSession();
+        const regionCodes = compareItems.map((item) => item.id);
 
-        if (regions.length === 0) {
+        if (storedSession) {
+          getOnboardingSetup(storedSession.sessionId)
+            .then((setup) => {
+              setTargetStationName(
+                setup.target_station?.station_name.replace(/역$/, "") ??
+                  "기준 역",
+              );
+            })
+            .catch(() => undefined);
+        }
+
+        if (regionCodes.length < 2) {
+          const data = hydrateComparisonRegionLabels(
+            await getComparison(`mock_${regionCodes.join(",")}`),
+            compareItems,
+          );
+
           setStatus({
             state: "empty",
             error: null,
-            data: { ...data, regions },
+            data,
           });
-        } else {
-          setStatus({
-            state: "success",
-            error: null,
-            data: { ...data, regions },
-          });
+          return;
         }
+
+        const comparison = await createComparison({
+          session_id: storedSession?.sessionId,
+          region_codes: regionCodes,
+        });
+        const data = hydrateComparisonRegionLabels(
+          await getComparison(comparison.comparison_id),
+          compareItems,
+        );
+
+        setStatus({
+          state: "success",
+          error: null,
+          data,
+        });
       } catch (error) {
         setStatus({
           state: "error",
@@ -74,28 +140,54 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
       }
     };
 
-    loadData();
-  }, [regionCount, reloadKey]);
+    loadComparison();
+  }, [compareItems, reloadKey]);
 
   const regions = status.data?.regions ?? [];
-  const metrics = status.data?.metrics ?? [];
-  const categories = status.data?.categories ?? [];
+  const metrics = useMemo(
+    () =>
+      COMPARISON_METRICS.map((metric) =>
+        metric.key === "commute_minutes"
+          ? {
+              ...metric,
+              label: `${targetStationName}까지 소요 시간`,
+            }
+          : metric,
+      ),
+    [targetStationName],
+  );
 
-  const openRegionOnMap = (regionId: string) => {
-    router.push(`${ROUTES.home}?region=${encodeURIComponent(regionId)}`);
+  const openRegionOnMap = (regionCode: string) => {
+    router.push(`${ROUTES.home}?region=${encodeURIComponent(regionCode)}`);
   };
 
   const handleShare = async () => {
     if (navigator.share) {
       await navigator.share({
         title: "노른 지역 비교",
-        text: `${regions.map((region) => region.name).join(", ")} 비교 결과`,
+        text: `${regions.map((region) => region.region_name).join(", ")} 비교 결과`,
         url: window.location.href,
       });
       return;
     }
 
     await navigator.clipboard.writeText(window.location.href);
+  };
+
+  const handleDownloadImage = async () => {
+    if (!captureRef.current) {
+      return;
+    }
+
+    try {
+      await downloadElementAsImage({
+        backgroundColor: COLORS.gray[800],
+        element: captureRef.current,
+        fileName: `noroon-compare-${createCompareDownloadDateStamp()}.png`,
+      });
+    } catch (error) {
+      console.error("비교 결과 이미지 저장에 실패했습니다.", error);
+    }
   };
 
   if (status.state === "loading") {
@@ -113,6 +205,9 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
       />
     );
   }
+
+  const canCompare = status.state === "success" && regions.length > 1;
+  const slotCount = regionCount === 2 ? 2 : EMPTY_SLOT_COUNT;
 
   return (
     <div className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]">
@@ -141,30 +236,33 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
           </button>
         </header>
 
-        <div className="mx-auto flex w-full flex-1 flex-col px-4 pb-24 pt-4 desktop:w-[908px] desktop:max-w-none desktop:px-0 desktop:pb-[100px] desktop:pt-10">
-          <div className="grid flex-1 content-start gap-10 desktop:grid-cols-[404px_404px] desktop:gap-[100px]">
+        <div className="mx-auto flex w-full flex-1 flex-col px-4 pb-24 pt-4 desktop:h-dvh desktop:w-[908px] desktop:max-w-none desktop:justify-center desktop:px-0 desktop:pb-[128px] desktop:pt-10">
+          <div
+            className="grid flex-1 content-start gap-10 desktop:max-h-[533px] desktop:grid-cols-[404px_404px] desktop:gap-[100px]"
+            ref={captureRef}
+          >
             <section aria-label="지역별 주요 지표 비교" className="min-w-0">
               <CompareChips
                 onSelect={openRegionOnMap}
-                regionCount={regionCount}
                 regions={regions}
+                slotCount={slotCount}
               />
               <div className="mt-6 grid gap-4">
                 {metrics.map((metric) => (
                   <ComparisonRow
                     key={metric.key}
                     metric={metric}
-                    regionCount={regionCount}
                     regions={regions}
+                    slotCount={slotCount}
                   />
                 ))}
               </div>
             </section>
 
-            {regions.length > 1 ? (
+            {canCompare ? (
               <section className="grid content-start gap-10">
-                <CategorySummary categories={categories} regions={regions} />
-                <AiSummary summary={status.data.summary} />
+                <CategorySummary data={status.data} />
+                <AiSummary summary={status.data.ai_summary} />
               </section>
             ) : (
               <EmptyComparisonPanel />
@@ -172,7 +270,8 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
           </div>
 
           <CompareActions
-            canCompare={regions.length > 1}
+            canCompare={canCompare}
+            onDownload={handleDownloadImage}
             onBrowse={() => router.push(ROUTES.home)}
             onHome={() => router.push(ROUTES.home)}
             onShare={handleShare}
@@ -184,29 +283,28 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
 }
 
 interface CompareChipsProps {
-  onSelect: (regionId: string) => void;
-  regionCount: CompareRegionCount;
+  onSelect: (regionCode: string) => void;
   regions: ComparisonRegion[];
+  slotCount: number;
 }
 
-function CompareChips({ onSelect, regionCount, regions }: CompareChipsProps) {
-  const slotCount = regionCount === 2 ? 2 : EMPTY_SLOT_COUNT;
+function CompareChips({ onSelect, regions, slotCount }: CompareChipsProps) {
   const slots = Array.from({ length: slotCount }, (_, index) =>
     regions[index] ? { region: regions[index], empty: false } : { empty: true },
   );
 
   return (
     <div
-      className={`grid gap-2 ${regions.length === 3 ? "desktop:gap-4" : ""} ${regionCount === 2 ? "grid-cols-2" : "grid-cols-3"}`}
+      className={`grid gap-2 ${slotCount === 2 ? "grid-cols-2" : "grid-cols-3"}`}
     >
       {slots.map((slot, index) =>
         slot.region ? (
           <CompareResultChip
-            aria-label={`${slot.region.name} 지도에서 보기`}
+            aria-label={`${slot.region.region_name} 지도에서 보기`}
             className="w-full min-w-0"
-            key={slot.region.id}
-            label={slot.region.name}
-            onClick={() => onSelect(slot.region!.id)}
+            key={slot.region.region_code}
+            label={slot.region.region_name}
+            onClick={() => onSelect(slot.region!.region_code)}
           />
         ) : (
           <CompareResultChip
@@ -223,41 +321,34 @@ function CompareChips({ onSelect, regionCount, regions }: CompareChipsProps) {
 
 interface ComparisonRowProps {
   metric: ComparisonMetric;
-  regionCount: CompareRegionCount;
   regions: ComparisonRegion[];
+  slotCount: number;
 }
 
-function ComparisonRow({ metric, regionCount, regions }: ComparisonRowProps) {
-  const columnCount = regionCount === 2 ? 2 : EMPTY_SLOT_COUNT;
-  const highlightedRegionId =
-    metric.bestRegionId ?? getBestComparisonRegionId(regions, metric);
+function ComparisonRow({ metric, regions, slotCount }: ComparisonRowProps) {
+  const highlightedRegionCode = getBestComparisonRegionId(regions, metric);
 
   return (
     <div className="grid gap-1">
-      <h2 className="flex h-8 items-center justify-center rounded bg-gray-700 px-2 typo-body1-r-15">
+      <h2 className="flex h-8 items-center justify-center rounded bg-gray-700 px-2 text-center typo-body1-r-15">
         {metric.label}
       </h2>
       <div
-        className={`grid h-10 ${regionCount === 2 ? "grid-cols-2" : "grid-cols-3"}`}
+        className={`grid h-10 ${slotCount === 2 ? "grid-cols-2" : "grid-cols-3"}`}
       >
-        {Array.from({ length: columnCount }, (_, index) => {
+        {Array.from({ length: slotCount }, (_, index) => {
           const region = regions[index];
           const value = region?.[metric.key];
-          const isBest = region?.id === highlightedRegionId;
+          const isBest = region?.region_code === highlightedRegionCode;
           const valueClassName =
             value === undefined
-              ? "typo-body1-sb-15"
+              ? "typo-body1-sb-15 text-white"
               : `typo-body1-m-15 ${isBest ? "text-pri-500" : "text-white"}`;
 
           return (
             <span
               className={`flex items-center justify-center ${valueClassName}`}
-              key={region?.id ?? `empty-${index}`}
-              style={
-                value === undefined
-                  ? { color: "var(--color-white)" }
-                  : undefined
-              }
+              key={region?.region_code ?? `empty-${index}`}
             >
               {value === undefined ? "?" : `${value}${metric.suffix}`}
             </span>
@@ -269,28 +360,22 @@ function ComparisonRow({ metric, regionCount, regions }: ComparisonRowProps) {
 }
 
 interface CategorySummaryProps {
-  categories: ComparisonCategory[];
-  regions: ComparisonRegion[];
+  data: NonNullable<ComparisonPageStatus["data"]>;
 }
 
-function CategorySummary({ categories, regions }: CategorySummaryProps) {
-  const visibleRegionIds = new Set(regions.map((region) => region.id));
-  const displayCategories = categories.filter((category) =>
-    visibleRegionIds.has(category.winnerRegionId),
-  );
-
+function CategorySummary({ data }: CategorySummaryProps) {
   return (
     <section aria-labelledby="category-summary-title">
       <h2 className="mb-4 typo-head2-m-20" id="category-summary-title">
         카테고리별 Top 1
       </h2>
       <dl className="grid gap-1">
-        {displayCategories.map((category) => (
+        {COMPARISON_CATEGORY_META.map((category) => (
           <div
-            className="flex h-11 items-center justify-between"
-            key={category.label}
+            className="flex h-11 items-center justify-between gap-4"
+            key={category.key}
           >
-            <dt className="flex items-center">
+            <dt className="flex min-w-0 items-center">
               <span className="typo-body1-r-15">{category.label}</span>
               <Tooltip
                 autoHideDuration={null}
@@ -299,9 +384,8 @@ function CategorySummary({ categories, regions }: CategorySummaryProps) {
                 variant="light"
               />
             </dt>
-            <dd className="rounded bg-gray-700 px-2 py-1 typo-body1-r-15">
-              {regions.find((region) => region.id === category.winnerRegionId)
-                ?.name ?? "-"}
+            <dd className="shrink-0 rounded bg-gray-700 px-2 py-1 text-white typo-body1-r-15">
+              {data.category_top_regions[category.key] ?? "-"}
             </dd>
           </div>
         ))}
@@ -311,17 +395,19 @@ function CategorySummary({ categories, regions }: CategorySummaryProps) {
 }
 
 interface AiSummaryProps {
-  summary: string[];
+  summary: string;
 }
 
 function AiSummary({ summary }: AiSummaryProps) {
+  const paragraphs = summary.split("\n").filter(Boolean);
+
   return (
     <section aria-labelledby="ai-summary-title">
       <h2 className="mb-5 typo-head2-m-20" id="ai-summary-title">
         AI 비교 요약
       </h2>
       <div className="grid gap-2 text-gray-300 typo-body1-r-15">
-        {summary.map((paragraph) => (
+        {paragraphs.map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}
       </div>
@@ -383,6 +469,7 @@ function EmptyComparisonPanel() {
 
 interface CompareActionsProps {
   canCompare: boolean;
+  onDownload: () => void;
   onBrowse: () => void;
   onHome: () => void;
   onShare: () => void;
@@ -390,6 +477,7 @@ interface CompareActionsProps {
 
 function CompareActions({
   canCompare,
+  onDownload,
   onBrowse,
   onHome,
   onShare,
@@ -401,6 +489,17 @@ function CompareActions({
           <>
             <Button
               aria-label="비교 결과 다운로드"
+              leftIcon={
+                <IcDownload
+                  aria-hidden="true"
+                  className="size-5 stroke-current"
+                  focusable="false"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.2}
+                />
+              }
+              onClick={onDownload}
               size="l"
               state="icon"
               variant="outline"
@@ -411,7 +510,9 @@ function CompareActions({
                 <IcShare
                   aria-hidden="true"
                   className="size-5 stroke-current"
-                  stroke="currentColor"
+                  focusable="false"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                   strokeWidth={1.2}
                 />
               }
@@ -446,6 +547,89 @@ function CompareActions({
       </div>
     </div>
   );
+}
+
+/**
+ * @function createCompareDownloadDateStamp
+ *
+ * @returns {string} - 비교 결과 이미지 파일명에 사용할 날짜/시간 문자열입니다.
+ * @example createCompareDownloadDateStamp()
+ * @author 목소연
+ */
+function createCompareDownloadDateStamp(): string {
+  const now = new Date();
+  const datePart = new Intl.DateTimeFormat("ko-KR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  })
+    .format(now)
+    .replaceAll(". ", "")
+    .replace(".", "");
+  const timePart = new Intl.DateTimeFormat("ko-KR", {
+    hour: "2-digit",
+    hour12: false,
+    minute: "2-digit",
+    second: "2-digit",
+  })
+    .format(now)
+    .replaceAll(":", "");
+
+  return `${datePart}-${timePart}`;
+}
+
+/**
+ * @function hydrateComparisonRegionLabels
+ *
+ * @param {NonNullable<ComparisonPageStatus["data"]>} data - 비교 결과 응답입니다.
+ * @param {CompareBarItem[]} compareItems - 비교함에 담긴 지역 상태입니다.
+ * @returns {NonNullable<ComparisonPageStatus["data"]>} - 비교함 라벨이 반영된 비교 결과입니다.
+ * @example hydrateComparisonRegionLabels(data, compareItems)
+ * @note mock 응답에 없는 region_code도 실제 비교함에 담은 지역명으로 시연할 수 있게 보정합니다.
+ * @author 목소연
+ */
+function hydrateComparisonRegionLabels(
+  data: NonNullable<ComparisonPageStatus["data"]>,
+  compareItems: CompareBarItem[],
+): NonNullable<ComparisonPageStatus["data"]> {
+  const labelMap = new Map(compareItems.map((item) => [item.id, item.label]));
+  const hydratedRegions = data.regions.map((region) => ({
+    ...region,
+    region_name: labelMap.get(region.region_code) ?? region.region_name,
+  }));
+
+  return {
+    ...data,
+    regions: hydratedRegions,
+    category_top_regions: createCategoryTopRegions(hydratedRegions),
+  };
+}
+
+function createCategoryTopRegions(
+  regions: ComparisonRegion[],
+): NonNullable<ComparisonPageStatus["data"]>["category_top_regions"] {
+  return COMPARISON_CATEGORY_META.reduce<
+    NonNullable<ComparisonPageStatus["data"]>["category_top_regions"]
+  >((topRegions, category) => {
+    const bestRegion = regions.reduce<ComparisonRegion | undefined>(
+      (best, region) => {
+        if (!best) {
+          return region;
+        }
+
+        const currentScore = region.scores[category.key] ?? 0;
+        const bestScore = best.scores[category.key] ?? 0;
+
+        return currentScore > bestScore ? region : best;
+      },
+      undefined,
+    );
+
+    return {
+      ...topRegions,
+      [category.key]: bestRegion?.region_name ?? "-",
+    };
+  }, {});
 }
 
 export type { CompareRegionCount };

@@ -7,17 +7,40 @@
 /**
  * 비교 지표 카테고리
  */
-export type ComparisonMetricKey = "score" | "travelTime" | "averageRent";
+export type ComparisonMetricKey = "score" | "commute_minutes" | "average_monthly_rent";
+
+/**
+ * 비교 세부 점수 카테고리
+ */
+export type ComparisonScoreKey =
+  | "housing"
+  | "traffic"
+  | "convenience"
+  | "safety"
+  | "noise"
+  | "population";
+
+/**
+ * 비교 상위 지역 카테고리
+ */
+export type ComparisonTopCategoryKey =
+  | "traffic"
+  | "convenience"
+  | "safety"
+  | "noise"
+  | "population";
 
 /**
  * 비교하는 각 지역의 정보
  */
 export interface ComparisonRegion {
-  id: string;
-  name: string;
+  region_code: string;
+  region_name: string;
+  sigungu_name: string;
   score: number;
-  travelTime: number;
-  averageRent: number;
+  average_monthly_rent: number;
+  commute_minutes: number;
+  scores: Partial<Record<ComparisonScoreKey, number>>;
 }
 
 /**
@@ -35,9 +58,9 @@ export interface ComparisonMetric {
  * 카테고리별 Top 1 지역
  */
 export interface ComparisonCategory {
-  key: "traffic" | "convenience" | "safety" | "noise";
+  key: ComparisonTopCategoryKey;
   label: string;
-  winnerRegionId: string;
+  winnerRegionName: string;
   description: string;
 }
 
@@ -47,17 +70,23 @@ export interface ComparisonCategory {
 export interface ComparisonResponse {
   comparison_id: string;
   regions: ComparisonRegion[];
-  metrics: ComparisonMetric[];
-  categories: ComparisonCategory[];
-  summary: string[];
-  created_at: string;
+  category_top_regions: Partial<Record<ComparisonTopCategoryKey, string>>;
+  ai_summary: string;
+}
+
+/**
+ * 비교 생성 응답
+ */
+export interface ComparisonCreateResponse {
+  comparison_id: string;
 }
 
 /**
  * 비교 생성 요청
  */
 export interface ComparisonCreateRequest {
-  region_ids: string[];
+  session_id?: string;
+  region_codes: string[];
 }
 
 /**
