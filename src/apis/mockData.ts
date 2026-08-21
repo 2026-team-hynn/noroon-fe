@@ -6,7 +6,6 @@
 
 import type {
   ComparisonCategory,
-  ComparisonMetric,
   ComparisonRegion,
 } from "@/src/types/comparison";
 import type { RecommendationRegion } from "@/src/types/recommendation";
@@ -35,56 +34,53 @@ export const MOCK_RECOMMENDATION_SUMMARY: RecommendationSummary = {
 };
 
 /**
- * Mock 비교 지표
- */
-export const MOCK_COMPARISON_METRICS: ComparisonMetric[] = [
-  {
-    key: "score",
-    label: "노른 점수",
-    suffix: "점",
-    preferredValue: "higher",
-    bestRegionId: "suyu",
-  },
-  {
-    key: "travelTime",
-    label: "강남역까지 소요 시간",
-    suffix: "분",
-    preferredValue: "lower",
-    bestRegionId: "itaewon",
-  },
-  {
-    key: "averageRent",
-    label: "평균 월세",
-    suffix: "만원",
-    preferredValue: "lower",
-    bestRegionId: "myeongdong",
-  },
-];
-
-/**
  * Mock 비교 지역
  */
 export const MOCK_COMPARISON_REGIONS: ComparisonRegion[] = [
   {
-    id: "myeongdong",
-    name: "명동",
+    region_code: "1114016600",
+    region_name: "명동",
+    sigungu_name: "중구",
     score: 82,
-    travelTime: 52,
-    averageRent: 100,
+    average_monthly_rent: 98,
+    commute_minutes: 52,
+    scores: {
+      traffic: 70,
+      convenience: 96,
+      safety: 72,
+      noise: 65,
+      population: 68,
+    },
   },
   {
-    id: "suyu",
-    name: "수유동",
-    score: 82,
-    travelTime: 91,
-    averageRent: 100,
+    region_code: "1130510100",
+    region_name: "수유동",
+    sigungu_name: "강북구",
+    score: 80,
+    average_monthly_rent: 100,
+    commute_minutes: 91,
+    scores: {
+      traffic: 91,
+      convenience: 81,
+      safety: 74,
+      noise: 65,
+      population: 76,
+    },
   },
   {
-    id: "itaewon",
-    name: "이태원동",
-    score: 82,
-    travelTime: 23,
-    averageRent: 100,
+    region_code: "1117013000",
+    region_name: "이태원동",
+    sigungu_name: "용산구",
+    score: 78,
+    average_monthly_rent: 102,
+    commute_minutes: 23,
+    scores: {
+      traffic: 73,
+      convenience: 88,
+      safety: 95,
+      noise: 92,
+      population: 62,
+    },
   },
 ];
 
@@ -95,30 +91,37 @@ export const MOCK_COMPARISON_CATEGORIES: ComparisonCategory[] = [
   {
     key: "traffic",
     label: "교통",
-    winnerRegionId: "suyu",
+    winnerRegionName: "수유동",
     description:
       "출퇴근 시간 밀집도와 버스 정류장 개수를 기반으로 대중교통이 얼마나 편리한지를 나타내요.",
   },
   {
     key: "convenience",
     label: "생활 편의",
-    winnerRegionId: "myeongdong",
+    winnerRegionName: "명동",
     description:
       "편의시설과 생활 인프라의 접근성을 바탕으로 일상생활이 얼마나 편리한지를 나타내요.",
   },
   {
     key: "safety",
     label: "안전",
-    winnerRegionId: "itaewon",
+    winnerRegionName: "이태원동",
     description:
       "치안 시설과 신고 데이터를 바탕으로 지역의 생활 안전 수준을 나타내요.",
   },
   {
     key: "noise",
     label: "소음",
-    winnerRegionId: "itaewon",
+    winnerRegionName: "이태원동",
     description:
       "생활·교통 소음 관련 데이터를 바탕으로 주거 환경의 정숙도를 나타내요.",
+  },
+  {
+    key: "population",
+    label: "인구",
+    winnerRegionName: "수유동",
+    description:
+      "연령대와 가구 구성 데이터를 바탕으로 지역의 생활 인구 특성을 나타내요.",
   },
 ];
 
@@ -136,6 +139,7 @@ export const MOCK_COMPARISON_SUMMARY = [
 export const MOCK_RANKING_REGIONS: RecommendationRegion[] = [
   {
     id: "amsa",
+    regionCode: "1174010700",
     rank: 1,
     regionName: "암사동",
     districtName: "강동구",
@@ -149,32 +153,35 @@ export const MOCK_RANKING_REGIONS: RecommendationRegion[] = [
   },
   {
     id: "suyu",
+    regionCode: "1174010900",
     rank: 2,
-    regionName: "수유동",
-    districtName: "강북구",
+    regionName: "천호동",
+    districtName: "강동구",
     categoryScores: { traffic: 75, convenience: 65, safety: 72, noise: 68 },
     averageRent: "48만 원",
     destinationLabel: "수유역까지",
     travelTime: "0시간 0분",
     eggScore: 82,
     mapImageSrc: "/images/custom-result-map.png",
-    mapImageAlt: "수유동 추천 영역 지도",
+    mapImageAlt: "천호동 추천 영역 지도",
   },
   {
     id: "hwayang",
+    regionCode: "1174010100",
     rank: 3,
-    regionName: "화양동",
-    districtName: "광진구",
+    regionName: "명일동",
+    districtName: "강동구",
     categoryScores: { traffic: 68, convenience: 61, safety: 65, noise: 75 },
     averageRent: "52만 원",
     destinationLabel: "강남역까지",
     travelTime: "45분",
     eggScore: 82,
     mapImageSrc: "/images/custom-result-map.png",
-    mapImageAlt: "화양동 추천 영역 지도",
+    mapImageAlt: "명일동 추천 영역 지도",
   },
   {
     id: "sangdo",
+    regionCode: "1174010600",
     rank: 4,
     regionName: "상도동",
     districtName: "동작구",
@@ -186,6 +193,7 @@ export const MOCK_RANKING_REGIONS: RecommendationRegion[] = [
   },
   {
     id: "mangwon",
+    regionCode: "1174010500",
     rank: 5,
     regionName: "망원동",
     districtName: "마포구",
@@ -197,6 +205,7 @@ export const MOCK_RANKING_REGIONS: RecommendationRegion[] = [
   },
   {
     id: "seongsu",
+    regionCode: "1174010800",
     rank: 6,
     regionName: "성수동",
     districtName: "성동구",
@@ -208,6 +217,7 @@ export const MOCK_RANKING_REGIONS: RecommendationRegion[] = [
   },
   {
     id: "yeonnam",
+    regionCode: "1174010700",
     rank: 7,
     regionName: "연남동",
     districtName: "마포구",
@@ -219,6 +229,7 @@ export const MOCK_RANKING_REGIONS: RecommendationRegion[] = [
   },
   {
     id: "bangbae",
+    regionCode: "1174010900",
     rank: 8,
     regionName: "방배동",
     districtName: "서초구",
@@ -230,6 +241,7 @@ export const MOCK_RANKING_REGIONS: RecommendationRegion[] = [
   },
   {
     id: "jamsil",
+    regionCode: "1174010100",
     rank: 9,
     regionName: "잠실동",
     districtName: "송파구",
@@ -241,6 +253,7 @@ export const MOCK_RANKING_REGIONS: RecommendationRegion[] = [
   },
   {
     id: "guro",
+    regionCode: "1174010800",
     rank: 10,
     regionName: "구로동",
     districtName: "구로구",

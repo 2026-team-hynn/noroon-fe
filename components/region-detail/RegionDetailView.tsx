@@ -19,6 +19,7 @@ import InfoButton from "@/components/common/InfoButton";
 import MenuBar from "@/components/common/MenuBar";
 import PopupModal from "@/components/common/PopupModal";
 import RegionCard from "@/components/common/RegionCard";
+import { useCompareItems } from "@/providers/CompareItemsProvider";
 import StationTag, { type StationLine } from "@/components/common/StationTag";
 import StaticRegionMap from "@/components/common/StaticRegionMap";
 import TabBar from "@/components/common/TabBar";
@@ -203,9 +204,11 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   const footerRef = useRef<HTMLElement>(null);
   const tabBarRef = useRef<HTMLDivElement>(null);
   const previousActiveTabRef = useRef<DetailTab>("rent");
-  const [compareItems, setCompareItems] = useState<CompareBarItem[]>([]);
+  const compareItems = useCompareItems((state) => state.items);
+  const addStoredCompareItem = useCompareItems((state) => state.addItem);
+  const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
   const [retainedCompareItems, setRetainedCompareItems] =
-    useState<CompareBarItem[]>(compareItems);
+    useState<CompareBarItem[]>([]);
   const isCompareBarOpen = compareItems.length > 0;
   const displayedCompareItems = isCompareBarOpen
     ? compareItems
@@ -216,26 +219,17 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
       return;
     }
 
-    const nextItems =
-      compareItems.some(({ id }) => id === regionDetail.region_code) ||
-      compareItems.length >= 3
-        ? compareItems
-        : [
-            ...compareItems,
-            {
-              id: regionDetail.region_code,
-              label: regionDetail.region_name,
-            },
-          ];
-
-    setCompareItems(nextItems);
-    setRetainedCompareItems(nextItems);
+    addStoredCompareItem({
+      id: regionDetail.region_code,
+      label: regionDetail.region_name,
+    });
+    setRetainedCompareItems(useCompareItems.getState().items);
   };
 
   const removeCompareItem = (id: string) => {
-    const nextItems = compareItems.filter((item) => item.id !== id);
+    removeStoredCompareItem(id);
+    const nextItems = useCompareItems.getState().items;
 
-    setCompareItems(nextItems);
     if (nextItems.length > 0) {
       setRetainedCompareItems(nextItems);
     }
