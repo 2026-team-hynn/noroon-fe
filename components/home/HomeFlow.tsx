@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -20,26 +21,33 @@ import MenuBar from "@/components/common/MenuBar";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
 import StationTag, { type StationLine } from "@/components/common/StationTag";
+import TagButton from "@/components/common/TagButton";
+import MobileHomeSideMenu from "@/components/home/MobileHomeSideMenu";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
+import RentDistributionChart from "@/components/region-detail/RentDistributionChart";
 import IcEgg from "@/src/assets/icon/ic_egg.svg";
 import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
 import IcRight from "@/src/assets/icon/ic_right.svg";
 import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
 import IcTooltipTailShort from "@/src/assets/icon/ic_tooltip_tail_short.svg";
 import IcX from "@/src/assets/icon/ic_x.svg";
+import {
+  useMapViewport,
+  type MapCenter,
+} from "@/providers/MapViewportProvider";
 import { COLORS } from "@/src/lib/colors";
 import {
   createRegionSheetData,
   getHomeMapRegions,
+  getRegionAnalysis,
 } from "@/src/lib/regions";
+import { MEDIA_QUERIES } from "@/src/lib/responsive";
 import { ROUTES } from "@/src/lib/routes";
-import { getStoredSession } from "@/src/lib/session";
-import type { MapRegionFeature } from "@/src/types/region";
-
-interface MapCenter {
-  lat: number;
-  lng: number;
-}
+import { clearStoredSession, getStoredSession } from "@/src/lib/session";
+import type {
+  MapRegionFeature,
+  RegionRentByHousingType,
+} from "@/src/types/region";
 
 interface HomeColorStyle extends CSSProperties {
   "--home-bg": string;
@@ -48,18 +56,76 @@ interface HomeColorStyle extends CSSProperties {
   "--home-location-dot": string;
 }
 
-const DEFAULT_CENTER: MapCenter = {
-  lat: 37.5459,
-  lng: 127.1368,
-};
+interface HomeFlowProps {
+  requestedRegionCode?: string;
+  shouldFocusRequestedRegion?: boolean;
+}
 
 const DEMO_NEARBY_STATION = {
   name: "잠실역",
   lines: ["2", "8"] satisfies StationLine[],
 };
 
-const SEOUL_AVERAGE_MONTHLY_RENT = 67;
 const COMPARE_LIMIT_TOAST_DURATION_MS = 3000;
+const HOUSING_TYPES = ["연립다세대", "오피스텔", "아파트"] as const;
+const HOUSING_TYPE_LABEL: Record<string, HousingType> = {
+  villa: "연립다세대",
+  officetel: "오피스텔",
+  apartment: "아파트",
+};
+const SEOUL_AVERAGE_MONTHLY_RENT_BY_HOUSING: Record<HousingType, number> = {
+  연립다세대: 67,
+  오피스텔: 74,
+  아파트: 105,
+};
+const FALLBACK_RENT_RATIO_BY_HOUSING: Record<HousingType, number> = {
+  연립다세대: 1,
+  오피스텔: 1.2,
+  아파트: 1.65,
+};
+
+type HousingType = (typeof HOUSING_TYPES)[number];
+
+interface HomeRentDistribution {
+  housingType: HousingType;
+  neighborhoodAverage: number;
+  cityAverage: number;
+}
+
+interface HomeRentByHousingState {
+  regionCode: string;
+  items: RegionRentByHousingType[];
+}
+
+/**
+ * @function useIsDesktopViewport
+ *
+ * @returns {boolean | null} - desktop viewport 여부입니다. 초기 판별 전에는 null입니다.
+ * @example const isDesktopViewport = useIsDesktopViewport()
+ * @note /home에서 모바일/데스크탑 지도 인스턴스가 동시에 mount되지 않도록 사용합니다.
+ * @author 목소연
+ */
+function useIsDesktopViewport(): boolean | null {
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean | null>(
+    null,
+  );
+
+  useEffect(() => {
+    const desktopMediaQuery = window.matchMedia(MEDIA_QUERIES.desktop);
+    const updateViewport = () => {
+      setIsDesktopViewport(desktopMediaQuery.matches);
+    };
+
+    updateViewport();
+    desktopMediaQuery.addEventListener("change", updateViewport);
+
+    return () => {
+      desktopMediaQuery.removeEventListener("change", updateViewport);
+    };
+  }, []);
+
+  return isDesktopViewport;
+}
 
 /**
  * @function createHomeColorStyle
@@ -109,24 +175,56 @@ function formatCommuteTime(minutes: number | null): string {
 /**
  * @component HomeFlow
  *
+ * @param {HomeFlowProps} props - 외부 라우트에서 선택 요청한 지역 코드와 지도 focus 여부입니다.
  * @returns {JSX.Element} - 네이버 지도 기반 /home 메인 탐색 화면입니다.
- * @example <HomeFlow />
+ * @example <HomeFlow requestedRegionCode="1174010700" />
  * @note 현재 위치로 지도 초기화 후 법정동 경계 polygon을 렌더링하고 선택 지역을 바텀시트에 표시합니다.
  * @author 목소연
  */
-export default function HomeFlow() {
+export default function HomeFlow({
+  requestedRegionCode,
+  shouldFocusRequestedRegion = false,
+}: HomeFlowProps) {
   const router = useRouter();
   const homeColorStyle = useMemo(() => createHomeColorStyle(), []);
-  const [center, setCenter] = useState<MapCenter>(DEFAULT_CENTER);
-  const [currentLocation, setCurrentLocation] = useState<MapCenter | null>(null);
+  const isDesktopViewport = useIsDesktopViewport();
+  const focusedRequestedRegionCodeRef = useRef<string | null>(null);
+  const {
+    center,
+    centerUpdateKey,
+    currentLocation,
+    initializeCurrentLocation,
+    isInitialLocationReady,
+    moveToMapCenter,
+    moveToCurrentLocation,
+    updateViewport,
+    zoom,
+  } = useMapViewport();
   const [regions, setRegions] = useState<MapRegionFeature[]>([]);
-  const [selectedRegion, setSelectedRegion] =
+  const [selectedMapRegion, setSelectedMapRegion] =
     useState<MapRegionFeature | null>(null);
+  const [ignoredRequestedRegionCode, setIgnoredRequestedRegionCode] =
+    useState<string | null>(null);
   const [compareItems, setCompareItems] = useState<CompareBarItem[]>([]);
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
+  const [isMobileSideMenuOpen, setIsMobileSideMenuOpen] = useState(false);
   const [isCompareLimitToastVisible, setIsCompareLimitToastVisible] =
     useState(false);
   const [isTooltipVisible, setIsTooltipVisible] = useState(true);
+  const routedSelectedRegion = useMemo(() => {
+    if (
+      !requestedRegionCode ||
+      requestedRegionCode === ignoredRequestedRegionCode
+    ) {
+      return null;
+    }
+
+    return (
+      regions.find((region) => region.region_code === requestedRegionCode) ??
+      null
+    );
+  }, [ignoredRequestedRegionCode, regions, requestedRegionCode]);
+  const selectedRegion = selectedMapRegion ?? routedSelectedRegion;
   const selectedRegionCode = selectedRegion?.region_code;
 
   useEffect(() => {
@@ -150,32 +248,13 @@ export default function HomeFlow() {
       };
     }
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const nextCenter = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        };
-
-        setCenter(nextCenter);
-        setCurrentLocation(nextCenter);
-        void loadMapRegions();
-      },
-      () => {
-        setCurrentLocation(null);
-        void loadMapRegions();
-      },
-      {
-        enableHighAccuracy: true,
-        maximumAge: 60000,
-        timeout: 5000,
-      },
-    );
+    initializeCurrentLocation();
+    void loadMapRegions();
 
     return () => {
       shouldIgnore = true;
     };
-  }, []);
+  }, [initializeCurrentLocation]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -197,8 +276,28 @@ export default function HomeFlow() {
     return () => window.clearTimeout(timer);
   }, [isCompareLimitToastVisible]);
 
+  useEffect(() => {
+    if (!shouldFocusRequestedRegion || !routedSelectedRegion) {
+      return;
+    }
+
+    if (
+      focusedRequestedRegionCodeRef.current ===
+      routedSelectedRegion.region_code
+    ) {
+      return;
+    }
+
+    focusedRequestedRegionCodeRef.current = routedSelectedRegion.region_code;
+    moveToMapCenter({
+      lat: routedSelectedRegion.center_lat,
+      lng: routedSelectedRegion.center_lng,
+    });
+  }, [moveToMapCenter, routedSelectedRegion, shouldFocusRequestedRegion]);
+
   const handleRegionSelect = useCallback((region: MapRegionFeature) => {
-    setSelectedRegion(region);
+    setSelectedMapRegion(region);
+    setIgnoredRequestedRegionCode(null);
     setIsSidePanelOpen(true);
   }, []);
 
@@ -206,37 +305,9 @@ export default function HomeFlow() {
     setIsSidePanelOpen(open);
 
     if (!open) {
-      setSelectedRegion(null);
+      setSelectedMapRegion(null);
+      setIgnoredRequestedRegionCode(requestedRegionCode ?? null);
     }
-  };
-
-  const moveToCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      setCenter(DEFAULT_CENTER);
-      setCurrentLocation(null);
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const nextCenter = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        };
-
-        setCenter(nextCenter);
-        setCurrentLocation(nextCenter);
-      },
-      () => {
-        setCenter(DEFAULT_CENTER);
-        setCurrentLocation(null);
-      },
-      {
-        enableHighAccuracy: true,
-        maximumAge: 0,
-        timeout: 5000,
-      },
-    );
   };
 
   const addCompareItem = () => {
@@ -278,69 +349,111 @@ export default function HomeFlow() {
     router.push(`/regions/${selectedRegion.region_code}`);
   };
 
+  const handleMobileMenuRouteClick = (href: string) => {
+    setIsMobileSideMenuOpen(false);
+    router.push(href);
+  };
+
+  const handleMobileCacheClearClick = () => {
+    clearStoredSession();
+    setIsMobileSideMenuOpen(false);
+  };
+
   return (
     <main
       className="h-dvh overflow-hidden bg-[var(--home-bg)]"
       style={homeColorStyle}
     >
-      <section className="relative h-full w-full desktop:hidden">
-        <MapLayer
-          center={center}
-          currentLocation={currentLocation}
-          onRegionSelect={handleRegionSelect}
-          regions={regions}
-          selectedRegionCode={selectedRegionCode}
-        />
-        <MobileHomeOverlay
-          compareItems={compareItems}
-          isCompareLimitToastVisible={isCompareLimitToastVisible}
-          isTooltipVisible={isTooltipVisible}
-          onCompareAdd={addCompareItem}
-          onCompareClick={() => router.push(ROUTES.compare)}
-          onCurrentLocationClick={moveToCurrentLocation}
-          onDetailClick={goToSelectedRegionDetail}
-          onRemoveCompareItem={removeCompareItem}
-          onSearchClick={() => router.push(ROUTES.search)}
-          onSheetClose={() => setSelectedRegion(null)}
-          selectedRegion={selectedRegion}
-        />
-      </section>
+      {isDesktopViewport === null && <HomeMapLoading />}
 
-      <section className="hidden h-full w-full desktop:flex">
-        <MenuBar />
-        <div className="relative min-w-0 flex-1">
+      {isDesktopViewport === false && (
+        <section className="relative h-full w-full">
           <MapLayer
             center={center}
+            centerUpdateKey={centerUpdateKey}
             currentLocation={currentLocation}
+            isInitialLocationReady={isInitialLocationReady}
             onRegionSelect={handleRegionSelect}
+            onViewportChange={updateViewport}
             regions={regions}
             selectedRegionCode={selectedRegionCode}
+            zoom={zoom}
           />
-          <DesktopMapOverlay
+          <MobileHomeOverlay
             compareItems={compareItems}
             isCompareLimitToastVisible={isCompareLimitToastVisible}
-            isSidePanelOpen={isSidePanelOpen}
+            isSideMenuOpen={isMobileSideMenuOpen}
             isTooltipVisible={isTooltipVisible}
             onCompareAdd={addCompareItem}
-            onCompareClick={() => router.push(ROUTES.compare)}
+            onCompareClick={() => handleMobileMenuRouteClick(ROUTES.compare)}
             onCurrentLocationClick={moveToCurrentLocation}
+            onCustomClick={() =>
+              handleMobileMenuRouteClick(ROUTES.customSettings)
+            }
             onDetailClick={goToSelectedRegionDetail}
+            onMenuClick={() => setIsMobileSideMenuOpen(true)}
+            onRankingsClick={() => handleMobileMenuRouteClick(ROUTES.rankings)}
             onRemoveCompareItem={removeCompareItem}
-            onSearchOpen={() => router.push(ROUTES.search)}
-            onSidePanelOpenChange={handleSidePanelOpenChange}
+            onSetupEditClick={() =>
+              handleMobileMenuRouteClick(ROUTES.setupEdit)
+            }
+            onSearchClick={() => router.push(ROUTES.search)}
+            onSideMenuClose={() => setIsMobileSideMenuOpen(false)}
+            onCacheClearClick={handleMobileCacheClearClick}
+            onSheetClose={() => {
+              setSelectedMapRegion(null);
+              setIgnoredRequestedRegionCode(requestedRegionCode ?? null);
+            }}
             selectedRegion={selectedRegion}
           />
-        </div>
-      </section>
+        </section>
+      )}
+
+      {isDesktopViewport === true && (
+        <section className="flex h-full w-full">
+          <MenuBar />
+          <div className="relative min-w-0 flex-1">
+            <MapLayer
+              center={center}
+              centerUpdateKey={centerUpdateKey}
+              currentLocation={currentLocation}
+              isInitialLocationReady={isInitialLocationReady}
+              onRegionSelect={handleRegionSelect}
+              onViewportChange={updateViewport}
+              regions={regions}
+              selectedRegionCode={selectedRegionCode}
+              zoom={zoom}
+            />
+            <DesktopMapOverlay
+              compareItems={compareItems}
+              isCompareLimitToastVisible={isCompareLimitToastVisible}
+              isSidePanelOpen={isSidePanelOpen}
+              isTooltipVisible={isTooltipVisible}
+              onCompareAdd={addCompareItem}
+              onCompareClick={() => router.push(ROUTES.compare)}
+              onCurrentLocationClick={moveToCurrentLocation}
+              onDetailClick={goToSelectedRegionDetail}
+              onRemoveCompareItem={removeCompareItem}
+              onSearchOpen={() => router.push(ROUTES.search)}
+              onSidePanelOpenChange={handleSidePanelOpenChange}
+              selectedRegion={selectedRegion}
+            />
+          </div>
+        </section>
+      )}
     </main>
   );
 }
 
 interface MapLayerProps {
   center: MapCenter;
+  centerUpdateKey: number;
   currentLocation: MapCenter | null;
+  isInitialLocationReady: boolean;
+  zoom: number;
   regions: MapRegionFeature[];
   selectedRegionCode?: string;
+  onViewportChange: (viewport: { center: MapCenter; zoom: number }) => void;
   onRegionSelect: (region: MapRegionFeature) => void;
 }
 
@@ -355,20 +468,47 @@ interface MapLayerProps {
  */
 function MapLayer({
   center,
+  centerUpdateKey,
   currentLocation,
+  isInitialLocationReady,
   onRegionSelect,
+  onViewportChange,
   regions,
   selectedRegionCode,
+  zoom,
 }: MapLayerProps) {
+  if (!isInitialLocationReady) {
+    return <HomeMapLoading />;
+  }
+
   return (
     <div className="absolute inset-0 overflow-hidden">
       <NaverMapCanvas
         center={center}
+        centerUpdateKey={centerUpdateKey}
         currentLocation={currentLocation}
         onRegionSelect={onRegionSelect}
+        onViewportChange={onViewportChange}
         regions={regions}
         selectedRegionCode={selectedRegionCode}
+        zoom={zoom}
       />
+    </div>
+  );
+}
+
+/**
+ * @component HomeMapLoading
+ *
+ * @returns {JSX.Element} - 초기 위치 확인 전 표시하는 지도 placeholder입니다.
+ * @example <HomeMapLoading />
+ * @note 기본 좌표로 지도를 먼저 띄운 뒤 현재 위치로 이동하는 화면 점프를 막기 위한 대기 화면입니다.
+ * @author 목소연
+ */
+function HomeMapLoading() {
+  return (
+    <div className="absolute inset-0 bg-[linear-gradient(90deg,rgb(220_220_220/0.7)_1px,transparent_1px),linear-gradient(rgb(220_220_220/0.7)_1px,transparent_1px)] bg-[size:40px_40px]">
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_24%_16%,rgb(255_206_55/0.24),transparent_20%),radial-gradient(circle_at_82%_18%,rgb(127_174_119/0.18),transparent_18%),radial-gradient(circle_at_54%_72%,rgb(88_147_216/0.15),transparent_22%)]" />
     </div>
   );
 }
@@ -376,14 +516,21 @@ function MapLayer({
 interface MobileHomeOverlayProps {
   compareItems: CompareBarItem[];
   isCompareLimitToastVisible: boolean;
+  isSideMenuOpen: boolean;
   isTooltipVisible: boolean;
   selectedRegion: MapRegionFeature | null;
+  onCacheClearClick: () => void;
   onCompareAdd: () => void;
   onCompareClick: () => void;
   onCurrentLocationClick: () => void;
+  onCustomClick: () => void;
   onDetailClick: () => void;
+  onMenuClick: () => void;
+  onRankingsClick: () => void;
   onRemoveCompareItem: (id: string) => void;
   onSearchClick: () => void;
+  onSetupEditClick: () => void;
+  onSideMenuClose: () => void;
   onSheetClose: () => void;
 }
 
@@ -399,13 +546,20 @@ interface MobileHomeOverlayProps {
 function MobileHomeOverlay({
   compareItems,
   isCompareLimitToastVisible,
+  isSideMenuOpen,
   isTooltipVisible,
+  onCacheClearClick,
   onCompareAdd,
   onCompareClick,
   onCurrentLocationClick,
+  onCustomClick,
   onDetailClick,
+  onMenuClick,
+  onRankingsClick,
   onRemoveCompareItem,
   onSearchClick,
+  onSetupEditClick,
+  onSideMenuClose,
   onSheetClose,
   selectedRegion,
 }: MobileHomeOverlayProps) {
@@ -414,10 +568,21 @@ function MobileHomeOverlay({
       <div className="absolute inset-x-0 top-5 z-30">
         <AppHeader
           className="bg-transparent"
+          onHomeMenuClick={onMenuClick}
           onHomeSearchClick={onSearchClick}
           variant="home"
         />
       </div>
+
+      <MobileHomeSideMenu
+        isOpen={isSideMenuOpen}
+        onCacheClearClick={onCacheClearClick}
+        onClose={onSideMenuClose}
+        onCompareClick={onCompareClick}
+        onCustomClick={onCustomClick}
+        onRankingsClick={onRankingsClick}
+        onSetupEditClick={onSetupEditClick}
+      />
 
       {isTooltipVisible && (
         <div className="absolute right-4 top-[100px] z-20 w-fit max-w-[calc(100%-32px)] animate-[setup-direct-input-tooltip_1.4s_ease-in-out_infinite] rounded-lg bg-[var(--home-tooltip-bg)] px-5 py-4 text-white typo-body3-r-13">
@@ -704,6 +869,50 @@ function HomeSidePanelRegionSummary({
   onDetailClick,
   region,
 }: HomeSidePanelRegionSummaryProps) {
+  const [selectedHousingType, setSelectedHousingType] =
+    useState<HousingType>("연립다세대");
+  const [rentByHousingState, setRentByHousingState] =
+    useState<HomeRentByHousingState | null>(null);
+  const rentByHousingType =
+    rentByHousingState?.regionCode === region.region_code
+      ? rentByHousingState.items
+      : null;
+  const rentDistributions = getHomeRentDistributions(region, rentByHousingType);
+  const selectedRentDistribution = rentDistributions[selectedHousingType];
+
+  useEffect(() => {
+    let shouldIgnore = false;
+
+    const loadHousingAnalysis = async () => {
+      try {
+        const response = await getRegionAnalysis({
+          region_code: region.region_code,
+          category: "housing",
+        });
+
+        if (!shouldIgnore) {
+          setRentByHousingState({
+            regionCode: region.region_code,
+            items: response.rent_by_housing_type ?? [],
+          });
+        }
+      } catch {
+        if (!shouldIgnore) {
+          setRentByHousingState({
+            regionCode: region.region_code,
+            items: [],
+          });
+        }
+      }
+    };
+
+    void loadHousingAnalysis();
+
+    return () => {
+      shouldIgnore = true;
+    };
+  }, [region.region_code]);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-2 pb-5">
@@ -751,43 +960,38 @@ function HomeSidePanelRegionSummary({
 
         <div className="h-px w-full bg-gray-200" />
 
-      <section className="flex flex-col gap-4">
-        <h3 className="text-black typo-body1-r-15">평균 월세</h3>
-        <div className="flex items-center gap-2">
-          <button
-            className="flex h-8 items-center justify-center rounded-[44px] bg-gray-600 px-3 py-2 text-white typo-body1-r-15"
-            type="button"
-          >
-            연립다세대
-          </button>
-          <button
-            className="flex h-8 items-center justify-center rounded-[44px] bg-gray-100 px-3 py-2 text-black typo-body1-r-15"
-            type="button"
-          >
-            오피스텔
-          </button>
-          <button
-            className="flex h-8 items-center justify-center rounded-[44px] bg-gray-100 px-3 py-2 text-black typo-body1-r-15"
-            type="button"
-          >
-            아파트
-          </button>
-        </div>
-        <div className="flex items-center gap-4 text-black typo-caption1-r-11">
-          <span className="flex items-center gap-1">
-            <span className="size-3 rounded-full bg-pri-500" />
-            {region.region_name} 평균
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="size-3 rounded-full bg-gray-600" />
-            서울시 평균
-          </span>
-        </div>
-        <AverageRentPreviewChart
-          regionAverage={region.average_monthly_rent}
-          seoulAverage={SEOUL_AVERAGE_MONTHLY_RENT}
-        />
-      </section>
+        <section className="flex flex-col gap-4">
+          <h3 className="text-black typo-body1-r-15">평균 월세</h3>
+          <div className="flex items-center gap-2">
+            {HOUSING_TYPES.map((housingType) => (
+              <TagButton
+                aria-pressed={selectedHousingType === housingType}
+                className="h-8"
+                key={housingType}
+                label={housingType}
+                onClick={() => setSelectedHousingType(housingType)}
+                size="s"
+                state={selectedHousingType === housingType ? "on" : "off"}
+              />
+            ))}
+          </div>
+          <div className="flex items-center gap-4 text-black typo-caption1-r-11">
+            <span className="flex items-center gap-1">
+              <span className="size-3 rounded-full bg-pri-500" />
+              {region.region_name} 평균
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="size-3 rounded-full bg-gray-600" />
+              서울시 평균
+            </span>
+          </div>
+          <RentDistributionChart
+            cityAverage={selectedRentDistribution.cityAverage}
+            housingType={selectedRentDistribution.housingType}
+            neighborhoodAverage={selectedRentDistribution.neighborhoodAverage}
+            variant="white"
+          />
+        </section>
       </div>
 
       <div className="flex shrink-0 gap-2 bg-white px-4 pt-3 pb-10">
@@ -852,39 +1056,51 @@ function SidePanelInfoRow({ children, label }: SidePanelInfoRowProps) {
   );
 }
 
-interface AverageRentPreviewChartProps {
-  regionAverage: number;
-  seoulAverage: number;
-}
-
 /**
- * @component AverageRentPreviewChart
+ * @function getHomeRentDistributions
  *
- * @param {AverageRentPreviewChartProps} props - 지역 평균과 서울시 평균 월세입니다.
- * @returns {JSX.Element} - 평균 월세 비교를 위한 미리보기 차트입니다.
- * @example <AverageRentPreviewChart regionAverage={56} seoulAverage={67} />
- * @note 실제 분포 데이터가 연결되기 전까지는 디자인 확인용 preview chart를 표시합니다.
+ * @param {MapRegionFeature} region - 선택된 지도 지역 데이터입니다.
+ * @param {RegionRentByHousingType[] | null} rentByHousingType - housing analysis API의 주거 유형별 월세입니다.
+ * @returns {Record<HousingType, HomeRentDistribution>} - 주거 유형별 동네/서울 평균 월세 차트 데이터입니다.
+ * @example getHomeRentDistributions(region, rentByHousingType).오피스텔
+ * @note /regions/{region_code}/analysis?category=housing 응답을 우선 사용하고, 없으면 지도 월세 평균 기반 데모값을 사용합니다.
  * @author 목소연
  */
-function AverageRentPreviewChart({
-  regionAverage,
-  seoulAverage,
-}: AverageRentPreviewChartProps) {
-  return (
-    <div className="relative h-[184px] overflow-hidden rounded-xl bg-gray-100 p-3">
-      <div className="absolute inset-x-5 top-[52px] h-px bg-gray-200" />
-      <div className="absolute inset-x-5 top-[102px] h-px bg-gray-200" />
-      <div className="absolute inset-x-5 bottom-8 h-px bg-gray-200" />
+function getHomeRentDistributions(
+  region: MapRegionFeature,
+  rentByHousingType: RegionRentByHousingType[] | null,
+): Record<HousingType, HomeRentDistribution> {
+  const distributions = HOUSING_TYPES.reduce(
+    (currentDistributions, housingType) => {
+      const fallbackNeighborhoodAverage = Math.round(
+        region.average_monthly_rent * FALLBACK_RENT_RATIO_BY_HOUSING[housingType],
+      );
 
-      <div className="absolute bottom-8 left-[34px] h-[82px] w-[150px] rounded-t-full border-t-2 border-pri-500 bg-[linear-gradient(180deg,rgba(255,194,5,0.35)_0%,rgba(255,194,5,0)_78%)]" />
-      <div className="absolute bottom-8 right-[42px] h-[108px] w-[136px] rounded-t-full border-t-2 border-dashed border-gray-500 bg-[linear-gradient(180deg,rgba(112,112,112,0.12)_0%,rgba(112,112,112,0)_80%)]" />
-
-      <div className="absolute left-[72px] top-[54px] rounded-md bg-pri-500 px-2 py-1 text-gray-900 typo-caption1-r-11">
-        {regionAverage}만 원
-      </div>
-      <div className="absolute right-[54px] top-[26px] rounded-md bg-gray-700 px-2 py-1 text-white typo-caption1-r-11">
-        {seoulAverage}만 원
-      </div>
-    </div>
+      return {
+        ...currentDistributions,
+        [housingType]: {
+          cityAverage: SEOUL_AVERAGE_MONTHLY_RENT_BY_HOUSING[housingType],
+          housingType,
+          neighborhoodAverage: fallbackNeighborhoodAverage,
+        },
+      };
+    },
+    {} as Record<HousingType, HomeRentDistribution>,
   );
+
+  rentByHousingType?.forEach((rentItem) => {
+    const housingType = HOUSING_TYPE_LABEL[rentItem.housing_type];
+
+    if (!housingType) {
+      return;
+    }
+
+    distributions[housingType] = {
+      cityAverage: rentItem.seoul_average_monthly_rent,
+      housingType,
+      neighborhoodAverage: rentItem.average_monthly_rent,
+    };
+  });
+
+  return distributions;
 }

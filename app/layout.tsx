@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 
+import MapViewportProvider from "@/providers/MapViewportProvider";
+
 import "./globals.css";
 
 const pretendard = localFont({
@@ -104,7 +106,7 @@ export default function RootLayout({
       <body
         className={`${pretendard.variable} ${pretendard.className} text-gray-900`}
       >
-        {children}
+        <MapViewportProvider>{children}</MapViewportProvider>
       </body>
     </html>
   );

@@ -4,6 +4,8 @@ export interface NaverMapLatLng {
 }
 
 export interface NaverMap {
+  getCenter(): NaverMapLatLng;
+  getZoom(): number;
   panTo?(latLng: NaverMapLatLng): void;
   refresh(): void;
   setCenter(latLng: NaverMapLatLng): void;

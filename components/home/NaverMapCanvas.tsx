@@ -20,9 +20,12 @@ interface MapCenter {
 
 interface NaverMapCanvasProps {
   center: MapCenter;
+  centerUpdateKey?: number;
   currentLocation?: MapCenter | null;
   regions: MapRegionFeature[];
   selectedRegionCode?: string;
+  zoom?: number;
+  onViewportChange?: (viewport: { center: MapCenter; zoom: number }) => void;
   onRegionSelect: (region: MapRegionFeature) => void;
 }
 
@@ -83,20 +86,34 @@ function getNaverMaps(): NaverMapsNamespace | null {
  */
 export default function NaverMapCanvas({
   center,
+  centerUpdateKey = 0,
   currentLocation,
   onRegionSelect,
+  onViewportChange,
   regions,
   selectedRegionCode,
+  zoom = DEFAULT_ZOOM,
 }: NaverMapCanvasProps) {
   const mapElementRef = useRef<HTMLDivElement | null>(null);
   const initialCenterRef = useRef(center);
+  const zoomRef = useRef(zoom);
   const mapRef = useRef<NaverMap | null>(null);
   const polygonsRef = useRef<NaverMapPolygon[]>([]);
   const regionMarkersRef = useRef<NaverMapMarker[]>([]);
   const currentLocationMarkerRef = useRef<NaverMapMarker | null>(null);
   const listenersRef = useRef<NaverMapListener[]>([]);
+  const viewportListenersRef = useRef<NaverMapListener[]>([]);
+  const onViewportChangeRef = useRef(onViewportChange);
   const [isMapReady, setIsMapReady] = useState(false);
   const [mapErrorMessage, setMapErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    onViewportChangeRef.current = onViewportChange;
+  }, [onViewportChange]);
+
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
 
   const clearRegionOverlays = useCallback(() => {
     const maps = getNaverMaps();
@@ -152,15 +169,27 @@ export default function NaverMapCanvas({
       );
       const map = new maps.Map(mapElementRef.current, {
         center: mapCenter,
-        zoom: DEFAULT_ZOOM,
+        zoom: zoomRef.current,
         minZoom: 12,
         zoomControl: false,
         scaleControl: false,
         logoControl: false,
         mapDataControl: false,
       });
+      const idleListener = maps.Event.addListener(map, "idle", () => {
+        const currentCenter = map.getCenter();
+
+        onViewportChangeRef.current?.({
+          center: {
+            lat: currentCenter.lat(),
+            lng: currentCenter.lng(),
+          },
+          zoom: map.getZoom(),
+        });
+      });
 
       mapRef.current = map;
+      viewportListenersRef.current = [idleListener];
       window.requestAnimationFrame(() => {
         if (shouldIgnore) {
           return;
@@ -176,6 +205,15 @@ export default function NaverMapCanvas({
     return () => {
       shouldIgnore = true;
       clearRegionOverlays();
+      const maps = getNaverMaps();
+
+      if (maps) {
+        viewportListenersRef.current.forEach((listener) =>
+          maps.Event.removeListener(listener),
+        );
+      }
+
+      viewportListenersRef.current = [];
       currentLocationMarkerRef.current?.setMap(null);
       currentLocationMarkerRef.current = null;
     };
@@ -184,7 +222,7 @@ export default function NaverMapCanvas({
   useEffect(() => {
     const maps = getNaverMaps();
 
-    if (!maps || !mapRef.current) {
+    if (!isMapReady || !maps || !mapRef.current) {
       return;
     }
 
@@ -235,12 +273,18 @@ export default function NaverMapCanvas({
     });
 
     return clearRegionOverlays;
-  }, [clearRegionOverlays, onRegionSelect, regions, selectedRegionCode]);
+  }, [
+    clearRegionOverlays,
+    isMapReady,
+    onRegionSelect,
+    regions,
+    selectedRegionCode,
+  ]);
 
   useEffect(() => {
     const maps = getNaverMaps();
 
-    if (!maps || !mapRef.current) {
+    if (!isMapReady || !maps || !mapRef.current) {
       return;
     }
 
@@ -252,12 +296,24 @@ export default function NaverMapCanvas({
     }
 
     mapRef.current.setCenter(nextCenter);
-  }, [center.lat, center.lng]);
+  }, [center.lat, center.lng, centerUpdateKey, isMapReady]);
+
+  useEffect(() => {
+    if (!isMapReady || !mapRef.current) {
+      return;
+    }
+
+    if (mapRef.current.getZoom() === zoom) {
+      return;
+    }
+
+    mapRef.current.setZoom(zoom);
+  }, [isMapReady, zoom]);
 
   useEffect(() => {
     const maps = getNaverMaps();
 
-    if (!maps || !mapRef.current) {
+    if (!isMapReady || !maps || !mapRef.current) {
       return;
     }
 
@@ -277,7 +333,7 @@ export default function NaverMapCanvas({
       position: new maps.LatLng(currentLocation.lat, currentLocation.lng),
       zIndex: CURRENT_LOCATION_MARKER_Z_INDEX,
     });
-  }, [currentLocation]);
+  }, [currentLocation, isMapReady]);
 
   return (
     <>
