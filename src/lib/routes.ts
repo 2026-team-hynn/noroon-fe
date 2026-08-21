@@ -8,7 +8,7 @@ export const ROUTES = {
   home: "/home",
   search: "/search",
   regionDetail: "/regions/sample-region",
-  compare: "/compare/3",
+  compare: "/compare",
   rankings: "/rankings",
   customSettings: "/custom/settings",
   customLoading: "/custom/loading",

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import RankingsView from "@/components/rankings/RankingsView";
-import type { RankingPageState } from "@/src/types/recommendation";
+import RankingsView, {
+  type RankingPageState,
+} from "@/components/rankings/RankingsView";
 
 export const metadata: Metadata = {
   title: "서울 노른자 랭킹 | NOROON",
