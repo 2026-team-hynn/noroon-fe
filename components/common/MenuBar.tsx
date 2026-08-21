@@ -79,7 +79,7 @@ function getActiveMenuItem(pathname: string): MenuItem | null {
     return "compare";
   }
 
-  if (pathname === ROUTES.rankings) {
+  if (pathname.startsWith(ROUTES.rankings)) {
     return "ranking";
   }
 

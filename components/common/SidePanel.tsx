@@ -53,11 +53,13 @@ export default function SidePanel({
         aria-hidden={!open}
         className={`h-full overflow-hidden bg-white shadow-[2px_0_2px_rgb(0_0_0/10%)] transition-opacity duration-200 ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
+        } ${surfaceClassName}`}
         id={panelContentId}
         inert={!open}
       >
-        <div className="flex h-full w-[436px] flex-col">{children}</div>
+        <div className={`flex h-full w-[436px] flex-col ${contentClassName}`}>
+          {children}
+        </div>
       </div>
 
       <SidePanelToggle

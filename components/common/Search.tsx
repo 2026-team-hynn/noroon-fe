@@ -17,6 +17,7 @@ interface SearchProps extends Omit<
   state?: SearchState;
   surface?: SearchSurface;
   onClear?: () => void;
+  onMenuClick?: () => void;
   onSearchClick?: () => void;
   clearButtonLabel?: string;
   inputClassName?: string;
@@ -130,6 +131,7 @@ export default function Search({
   inputClassName,
   onChange,
   onClear,
+  onMenuClick,
   onSearchClick,
   placeholder = "지역 명, 지하철 역",
   readOnly,
@@ -159,8 +161,7 @@ export default function Search({
 
   if (state === "short" && onSearchClick) {
     return (
-      <button
-        aria-label={searchButtonLabel}
+      <div
         className={joinClassNames(
           "flex h-10 w-full max-w-[304px] items-center rounded-lg text-[var(--search-placeholder)] transition-colors",
           SEARCH_STATE_CLASS[state],
@@ -168,12 +169,15 @@ export default function Search({
           disabled && "cursor-not-allowed opacity-60",
           className,
         )}
-        disabled={disabled}
-        onClick={onSearchClick}
         style={{ ...searchColorStyle, ...style }}
-        type="button"
       >
-        <span className="flex h-10 w-11 shrink-0 items-center justify-center text-[var(--search-icon)]">
+        <button
+          aria-label="메뉴 열기"
+          className="flex h-10 w-11 shrink-0 items-center justify-center text-[var(--search-icon)]"
+          disabled={disabled}
+          onClick={onMenuClick ?? onSearchClick}
+          type="button"
+        >
           <IcMenu
             aria-hidden="true"
             className="h-3 w-4"
@@ -184,11 +188,19 @@ export default function Search({
             strokeWidth={MENU_ICON_STROKE_WIDTH}
             width={16}
           />
-        </span>
-        <span className="min-w-0 truncate text-left typo-body1-r-15">
-          {placeholder}
-        </span>
-      </button>
+        </button>
+        <button
+          aria-label={searchButtonLabel}
+          className="flex min-w-0 flex-1 items-center self-stretch text-left"
+          disabled={disabled}
+          onClick={onSearchClick}
+          type="button"
+        >
+          <span className="min-w-0 truncate text-left typo-body1-r-15">
+            {placeholder}
+          </span>
+        </button>
+      </div>
     );
   }
 

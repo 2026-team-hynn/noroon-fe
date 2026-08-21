@@ -17,6 +17,7 @@ interface AppHeaderProps {
   className?: string;
   onBackClick?: () => void;
   onCtaClick?: () => void;
+  onHomeMenuClick?: () => void;
   onHomeSearchClick?: () => void;
   onEggClick?: () => void;
   onSearchChange?: ChangeEventHandler<HTMLInputElement>;
@@ -113,6 +114,7 @@ export default function AppHeader({
   className,
   onBackClick,
   onCtaClick,
+  onHomeMenuClick,
   onHomeSearchClick,
   onEggClick,
   onSearchChange,
@@ -146,6 +148,7 @@ export default function AppHeader({
         <>
           <Search
             className="min-w-0 max-w-none flex-1 shadow-[2px_4px_4px_var(--app-header-shadow)]"
+            onMenuClick={onHomeMenuClick}
             onSearchClick={onHomeSearchClick}
             placeholder={searchPlaceholder}
             searchButtonLabel="지역 검색 열기"
