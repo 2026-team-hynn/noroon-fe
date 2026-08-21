@@ -18,6 +18,7 @@ import {
   useMapViewport,
   type MapCenter,
 } from "@/providers/MapViewportProvider";
+import { useCompareItems } from "@/providers/CompareItemsProvider";
 import {
   getRecentRegionKeywords,
   getTrendingRegions,
@@ -127,7 +128,8 @@ export default function SearchFlow() {
   );
   const [regions, setRegions] = useState<RegionSearchItem[]>([]);
   const [mapRegions, setMapRegions] = useState<MapRegionFeature[]>([]);
-  const [compareItems, setCompareItems] = useState<CompareBarItem[]>([]);
+  const compareItems = useCompareItems((state) => state.items);
+  const removeCompareItem = useCompareItems((state) => state.removeItem);
   const [hasSetupRequiredState, setHasSetupRequiredState] = useState(false);
   const trimmedKeyword = keyword.trim();
   const hasKeyword = trimmedKeyword.length > 0;
@@ -275,9 +277,7 @@ export default function SearchFlow() {
   };
 
   const handleRemoveCompareItem = (id: string) => {
-    setCompareItems((currentItems) =>
-      currentItems.filter((item) => item.id !== id),
-    );
+    removeCompareItem(id);
   };
 
   return (

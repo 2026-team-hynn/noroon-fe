@@ -37,6 +37,7 @@ import {
   useMapViewport,
   type MapCenter,
 } from "@/providers/MapViewportProvider";
+import { useCompareItems } from "@/providers/CompareItemsProvider";
 import { COLORS } from "@/src/lib/colors";
 import {
   createRegionSheetData,
@@ -208,7 +209,9 @@ export default function HomeFlow({
   const [ignoredRequestedRegionCode, setIgnoredRequestedRegionCode] = useState<
     string | null
   >(null);
-  const [compareItems, setCompareItems] = useState<CompareBarItem[]>([]);
+  const compareItems = useCompareItems((state) => state.items);
+  const addStoredCompareItem = useCompareItems((state) => state.addItem);
+  const removeCompareItem = useCompareItems((state) => state.removeItem);
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
   const [isMobileSideMenuOpen, setIsMobileSideMenuOpen] = useState(false);
   const [isCompareLimitToastVisible, setIsCompareLimitToastVisible] =
@@ -317,30 +320,14 @@ export default function HomeFlow({
       return;
     }
 
-    setCompareItems((currentItems) => {
-      if (currentItems.some((item) => item.id === selectedRegion.region_code)) {
-        return currentItems;
-      }
-
-      if (currentItems.length >= 3) {
-        setIsCompareLimitToastVisible(true);
-        return currentItems;
-      }
-
-      return [
-        ...currentItems,
-        {
-          id: selectedRegion.region_code,
-          label: selectedRegion.region_name,
-        },
-      ];
+    const hasAdded = addStoredCompareItem({
+      id: selectedRegion.region_code,
+      label: selectedRegion.region_name,
     });
-  };
 
-  const removeCompareItem = (id: string) => {
-    setCompareItems((currentItems) =>
-      currentItems.filter((item) => item.id !== id),
-    );
+    if (!hasAdded) {
+      setIsCompareLimitToastVisible(true);
+    }
   };
 
   const goToSelectedRegionDetail = () => {

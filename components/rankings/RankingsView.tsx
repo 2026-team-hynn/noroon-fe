@@ -22,6 +22,7 @@ import {
   useMapViewport,
   type MapCenter,
 } from "@/providers/MapViewportProvider";
+import { useCompareItems } from "@/providers/CompareItemsProvider";
 import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
 import { getHomeMapRegions } from "@/src/lib/regions";
@@ -161,7 +162,8 @@ export default function RankingsView({ state }: RankingsViewProps) {
   const [query, setQuery] = useState(state === "error" ? "명일역" : "");
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
   const [mapRegions, setMapRegions] = useState<MapRegionFeature[]>([]);
-  const [compareItems, setCompareItems] = useState<CompareBarItem[]>([]);
+  const compareItems = useCompareItems((state) => state.items);
+  const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
   const isError = state === "error";
 
   useEffect(() => {
@@ -202,9 +204,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
   };
 
   const removeCompareItem = (id: string) => {
-    setCompareItems((currentItems) =>
-      currentItems.filter((item) => item.id !== id),
-    );
+    removeStoredCompareItem(id);
   };
 
   const handleMapRegionSelect = useCallback(
@@ -239,7 +239,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
               <ErrorMessage className="flex-1" showIcon={false} />
             ) : (
               <div className="mt-5 flex flex-col gap-6 pb-16">
-                {regions.map((region) => (
+                {RANKING_REGIONS.map((region) => (
                   <RankingCard
                     key={region.region_code}
                     onDetailClick={() => handleDetailClick(region.region_code)}
@@ -252,7 +252,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
             )}
           </div>
 
-          {!isError && regions.length > 0 && (
+          {!isError && RANKING_REGIONS.length > 0 && (
             <FloatingActionButton
               className="fixed right-4 bottom-6 z-20"
               onClick={() =>
