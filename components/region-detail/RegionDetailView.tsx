@@ -19,43 +19,73 @@ import InfoButton from "@/components/common/InfoButton";
 import MenuBar from "@/components/common/MenuBar";
 import PopupModal from "@/components/common/PopupModal";
 import RegionCard from "@/components/common/RegionCard";
+import StationTag, { type StationLine } from "@/components/common/StationTag";
+import StaticRegionMap from "@/components/common/StaticRegionMap";
 import TabBar from "@/components/common/TabBar";
 import TagButton from "@/components/common/TagButton";
 import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcNext from "@/src/assets/icon/ic_next.svg";
+import { getOnboardingSetup } from "@/src/lib/onboarding";
+import {
+  getMapRegionBoundary,
+  getRegionAnalysis,
+  getRegionDetail,
+} from "@/src/lib/regions";
+import { ROUTES } from "@/src/lib/routes";
+import { getStoredSession } from "@/src/lib/session";
+import type { OnboardingDetailResponse } from "@/src/types/onboarding";
+import type {
+  MapBoundary,
+  RegionAnalysisCategory,
+  RegionAnalysisMetric,
+  RegionAnalysisResponse,
+  RegionDetailResponse,
+  RegionDemographics,
+  RegionRentByHousingType,
+  RegionSimilarItem,
+} from "@/src/types/region";
 
 import RentDistributionChart from "./RentDistributionChart";
 
 type DetailTab = "rent" | "score" | "similar";
 
-interface SimilarRegion {
-  id: string;
-  rank: number;
-  regionName: string;
-  districtName: string;
-  averageRent: string;
-  travelTime: string;
+interface RegionDetailViewProps {
+  regionId: string;
 }
 
 type ScoreCategory = "교통" | "생활편의" | "안전" | "소음" | "인구특성";
 
-interface ScoreMetric {
+type ScoreAnalysisCategory = Exclude<ScoreCategory, "인구특성">;
+
+type ScoreAnalysisMap = Partial<
+  Record<ScoreAnalysisCategory, RegionAnalysisResponse>
+>;
+
+interface PopulationAgeGroupView {
+  backgroundClassName: string;
   label: string;
-  value: string;
+  ratio: number;
+}
+
+interface PopulationMetricView {
+  label: string;
   tone: "high" | "low";
-  hasInfo?: boolean;
+  value: string;
 }
 
-interface ScoreCategoryData {
-  title: string;
-  score?: number;
-  bars: readonly [number, number, number];
-  metrics: readonly ScoreMetric[];
-  summary: string;
+interface ScoreComparisonView {
+  colorClassName: string;
+  label: string;
+  score: number;
+  textClassName: string;
 }
 
-const MAP_IMAGE_URL =
-  "https://www.figma.com/api/mcp/asset/0c200644-7834-4dee-95c7-92108f22e1b0.png";
+interface ScoreMetricView {
+  hasInfo: boolean;
+  label: string;
+  tone: "high" | "low";
+  value: string;
+}
 
 const TABS = [
   { label: "평균 월세", value: "rent" },
@@ -63,114 +93,34 @@ const TABS = [
   { label: "유사 지역", value: "similar" },
 ] as const;
 
-const SIMILAR_REGIONS: SimilarRegion[] = [
-  {
-    id: "1",
-    rank: 1,
-    regionName: "수유동",
-    districtName: "강북구",
-    averageRent: "56만 원",
-    travelTime: "1시간 40분",
-  },
-  {
-    id: "2",
-    rank: 2,
-    regionName: "수유동",
-    districtName: "강북구",
-    averageRent: "56만 원",
-    travelTime: "1시간 40분",
-  },
-  {
-    id: "3",
-    rank: 3,
-    regionName: "수유동",
-    districtName: "강북구",
-    averageRent: "56만 원",
-    travelTime: "1시간 40분",
-  },
-];
+const FALLBACK_DEMOGRAPHICS: RegionDemographics = {
+  age_groups: [
+    { label: "10대 이하", ratio: 12 },
+    { label: "20 · 30대", ratio: 8 },
+    { label: "40 · 50대", ratio: 14 },
+    { label: "60 · 70대", ratio: 42 },
+    { label: "80대 이상", ratio: 7 },
+  ],
+  foreign_resident_ratio: 18,
+  single_household_ratio: 48.5,
+};
 
-const CATEGORY_SCORES = {
-  traffic: 43,
-  convenience: 58,
-  safety: 58,
-  noise: 82,
-} as const;
+const POPULATION_AGE_BACKGROUND_CLASSES = [
+  "bg-gray-500",
+  "bg-gray-600",
+  "bg-gray-700",
+  "bg-gray-600",
+  "bg-gray-500",
+] as const;
 
-const SCORE_CATEGORIES: Record<
-  Exclude<ScoreCategory, "인구특성">,
-  ScoreCategoryData
+const SCORE_CATEGORY_API_MAP: Record<
+  ScoreAnalysisCategory,
+  RegionAnalysisCategory
 > = {
-  교통: {
-    title: "교통",
-    score: 54,
-    bars: [48, 60, 100],
-    metrics: [{ label: "이용 가능 호선 수", value: "하위 26%", tone: "low" }],
-    summary:
-      "도보 접근성과 노선 다양성은 서울 평균 수준이나 버스 연계 의존도가 높아요.",
-  },
-  생활편의: {
-    title: "생활 편의",
-    score: 92,
-    bars: [100, 72, 82],
-    metrics: [
-      { label: "병원 · 의원 수", value: "상위 26%", tone: "high" },
-      { label: "마트 · 슈퍼 수", value: "하위 19%", tone: "low" },
-      { label: "카페 · 음식점 수", value: "상위 26%", tone: "high" },
-      {
-        label: "생활 서비스 다양성 지수",
-        value: "하위 19%",
-        tone: "low",
-        hasInfo: true,
-      },
-    ],
-    summary:
-      "의료·식료품 인프라는 서울 평균 이상이고, 카페·여가 업종 밀도는 다소 낮아 주거 중심 상권 성격이 강해요.",
-  },
-  안전: {
-    title: "안전",
-    score: 92,
-    bars: [100, 52, 20],
-    metrics: [
-      {
-        label: "5대 범죄 신고",
-        value: "상위 26%",
-        tone: "high",
-        hasInfo: true,
-      },
-      { label: "CCTV 밀도", value: "하위 19%", tone: "low", hasInfo: true },
-      { label: "안전 비상벨", value: "하위 19%", tone: "low", hasInfo: true },
-    ],
-    summary:
-      "범죄 신고 건수가 유사 생활권 대비 높으나, CCTV 밀도·파출소 접근성은 서울 평균을 상회해요. 야간 환경 개선 여지 있어요.",
-  },
-  소음: {
-    title: "소음",
-    score: 92,
-    bars: [100, 88, 22],
-    metrics: [
-      {
-        label: "심야 소음 민원 건수",
-        value: "상위 26%",
-        tone: "high",
-        hasInfo: true,
-      },
-      {
-        label: "심야 민원 비율",
-        value: "하위 19%",
-        tone: "low",
-        hasInfo: true,
-      },
-      {
-        label: "공사 교통 소음 민원 비율",
-        value: "하위 19%",
-        tone: "low",
-        hasInfo: true,
-      },
-    ],
-    summary:
-      "심야 민원 비율이 서울 평균 대비 낮아 야간 생활 소음은 양호하나, 교통 소음 민원은 상위권으로 간선도로 인접 구간 체감 소음에 주의해야 해요.",
-  },
+  교통: "traffic",
+  생활편의: "convenience",
+  안전: "safety",
+  소음: "noise",
 };
 
 function scrollToAnchor(anchor: HTMLElement | null): void {
@@ -184,22 +134,75 @@ function scrollToAnchor(anchor: HTMLElement | null): void {
   });
 }
 
+const STATION_LINE_VALUES = new Set<StationLine>([
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "gj",
+  "sb1",
+  "sb2",
+  "gc",
+  "gh",
+  "us",
+  "sl",
+  "gtx",
+  "sh",
+  "gp",
+  "ic1",
+  "uj",
+  "ic2",
+  "ye",
+  "gg",
+]);
+
+/**
+ * @function getStationLines
+ *
+ * @param {string[]} lines - API에서 받은 지하철 노선 목록입니다.
+ * @returns {StationLine[]} - StationTag에서 지원하는 노선 목록입니다.
+ * @example getStationLines(["2", "8"])
+ * @note 미지원 노선은 StationTag 렌더링에서 제외합니다.
+ * @author 목소연
+ */
+function getStationLines(lines: string[]): StationLine[] {
+  return lines.filter((line): line is StationLine =>
+    STATION_LINE_VALUES.has(line as StationLine),
+  );
+}
+
 /**
  * @component RegionDetailView
+ *
+ * @param {RegionDetailViewProps} props - 상세 조회할 지역 코드입니다.
  * @returns {JSX.Element} 지역 상세 정보와 비교 기능을 제공하는 반응형 화면입니다.
- * @author 송은지
+ * @example <RegionDetailView regionId="1174010700" />
+ * @author 목소연
  */
-export default function RegionDetailView() {
+export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<DetailTab>("rent");
   const [openModal, setOpenModal] = useState<"map" | "estate" | null>(null);
   const [footerHeight, setFooterHeight] = useState(0);
+  const [regionDetail, setRegionDetail] =
+    useState<RegionDetailResponse | null>(null);
+  const [regionBoundary, setRegionBoundary] = useState<MapBoundary | null>(
+    null,
+  );
+  const [onboardingSetup, setOnboardingSetup] =
+    useState<OnboardingDetailResponse | null>(null);
+  const [scoreAnalyses, setScoreAnalyses] = useState<ScoreAnalysisMap>({});
+  const [populationAnalysis, setPopulationAnalysis] =
+    useState<RegionAnalysisResponse | null>(null);
   const footerRef = useRef<HTMLElement>(null);
   const tabBarRef = useRef<HTMLDivElement>(null);
   const previousActiveTabRef = useRef<DetailTab>("rent");
-  const [compareItems, setCompareItems] = useState<CompareBarItem[]>([
-    { id: "apgujeong", label: "압구정" },
-  ]);
+  const [compareItems, setCompareItems] = useState<CompareBarItem[]>([]);
   const [retainedCompareItems, setRetainedCompareItems] = useState<
     CompareBarItem[]
   >(compareItems);
@@ -209,11 +212,21 @@ export default function RegionDetailView() {
     : retainedCompareItems;
 
   const addCurrentRegion = () => {
+    if (!regionDetail) {
+      return;
+    }
+
     const nextItems =
-      compareItems.some(({ id }) => id === "suyu") ||
+      compareItems.some(({ id }) => id === regionDetail.region_code) ||
       compareItems.length >= 3
         ? compareItems
-        : [...compareItems, { id: "suyu", label: "수유동" }];
+        : [
+            ...compareItems,
+            {
+              id: regionDetail.region_code,
+              label: regionDetail.region_name,
+            },
+          ];
 
     setCompareItems(nextItems);
     setRetainedCompareItems(nextItems);
@@ -245,6 +258,57 @@ export default function RegionDetailView() {
 
     setActiveTab(value as DetailTab);
   };
+
+  useEffect(() => {
+    let shouldIgnore = false;
+
+    const loadRegionDetail = async () => {
+      const storedSession = getStoredSession();
+      const [
+        detailResponse,
+        trafficResponse,
+        convenienceResponse,
+        safetyResponse,
+        noiseResponse,
+        populationResponse,
+        onboardingSetupResponse,
+        boundaryResponse,
+      ] = await Promise.all([
+        getRegionDetail(regionId, storedSession?.sessionId),
+        getRegionAnalysis({ category: "traffic", region_code: regionId }),
+        getRegionAnalysis({ category: "convenience", region_code: regionId }),
+        getRegionAnalysis({ category: "safety", region_code: regionId }),
+        getRegionAnalysis({ category: "noise", region_code: regionId }),
+        getRegionAnalysis({ category: "population", region_code: regionId }),
+        storedSession
+          ? getOnboardingSetup(storedSession.sessionId).catch(() => null)
+          : Promise.resolve(null),
+        getMapRegionBoundary({
+          include_score: true,
+          region_code: regionId,
+        }).catch(() => null),
+      ]);
+
+      if (!shouldIgnore) {
+        setRegionDetail(detailResponse);
+        setRegionBoundary(boundaryResponse);
+        setOnboardingSetup(onboardingSetupResponse);
+        setScoreAnalyses({
+          교통: trafficResponse,
+          생활편의: convenienceResponse,
+          안전: safetyResponse,
+          소음: noiseResponse,
+        });
+        setPopulationAnalysis(populationResponse);
+      }
+    };
+
+    void loadRegionDetail();
+
+    return () => {
+      shouldIgnore = true;
+    };
+  }, [regionId]);
 
   useEffect(() => {
     const footer = footerRef.current;
@@ -283,6 +347,28 @@ export default function RegionDetailView() {
     return () => window.cancelAnimationFrame(animationFrame);
   }, [activeTab]);
 
+  if (!regionDetail) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center bg-gray-800 text-white">
+        <p className="typo-body1-r-15 text-gray-300">
+          지역 정보를 불러오고 있어요.
+        </p>
+      </main>
+    );
+  }
+
+  const nearbyStation = regionDetail.nearby_stations[0];
+  const nearbyStationLines = getStationLines(nearbyStation?.lines ?? []);
+  const commuteTargetName =
+    regionDetail.commute?.target_station_name ?? "기준 역";
+  const commuteText = formatCommuteTime(regionDetail.commute?.minutes ?? null);
+  const estateDepositText = formatBudgetAmount(
+    onboardingSetup?.deposit_budget,
+  );
+  const estatePeriodText = formatResidencePeriod(
+    onboardingSetup?.residence_period_months,
+  );
+
   return (
     <main className="flex min-h-dvh bg-gray-800 text-white">
       <MenuBar
@@ -311,40 +397,48 @@ export default function RegionDetailView() {
         <header className="sticky top-12 z-30 mx-auto flex w-full max-w-[940px] items-center justify-between bg-gray-800 px-2 pb-4 pt-0 desktop:top-0 desktop:py-4">
           <div className="flex items-baseline gap-2">
             <h1 className="typo-display3-m-28 desktop:typo-display1-sb-36">
-              수유동
+              {regionDetail.region_name}
             </h1>
             <span className="typo-head3-r-18 desktop:typo-head3-m-18">
-              강북구
+              {regionDetail.sigungu_name}
             </span>
           </div>
-          <EggScore score={82} size="large" topPercent={28} />
+          <EggScore
+            score={Math.round(regionDetail.score)}
+            size="large"
+            topPercent={regionDetail.rank_percentile.percent}
+          />
         </header>
         <section className="mx-auto flex w-full max-w-[940px] flex-1 flex-col px-4 pb-6 pt-2 [overflow-anchor:none] desktop:px-4 desktop:pt-0">
           <div className="mt-5 grid gap-4 desktop:mt-[50px] desktop:grid-cols-[minmax(0,488px)_404px]">
             <div className="relative aspect-[328/246] overflow-hidden rounded-lg desktop:h-[252px] desktop:aspect-auto">
-              {/* Figma 원본 지도 이미지. 영구 CDN/API 연결 시 교체합니다. */}
-              <img
-                alt="수유동과 인근 지하철역 지도"
-                className="h-full w-full object-cover"
-                src={MAP_IMAGE_URL}
+              <StaticRegionMap
+                boundary={regionBoundary}
+                region={regionDetail}
               />
             </div>
             <div className="hidden gap-5 desktop:grid">
               <DetailCard
                 label="근처 지하철 역"
-                lines={["2", "8"]}
+                lines={nearbyStationLines}
                 showNextButton={false}
-                stationName="잠실역"
+                stationName={nearbyStation?.station_name ?? "정보 없음"}
               />
               <DetailCard
-                label="강남역까지"
+                label={`${commuteTargetName}까지`}
                 lines={[]}
                 onNextClick={() => setOpenModal("map")}
                 showNextButton
-                stationName="1시간 5분"
+                stationName={commuteText}
               />
             </div>
-            <MobileRegionSummary onMapClick={() => setOpenModal("map")} />
+            <MobileRegionSummary
+              commuteTargetName={commuteTargetName}
+              commuteText={commuteText}
+              nearbyStationLines={nearbyStationLines}
+              nearbyStationName={nearbyStation?.station_name ?? "정보 없음"}
+              onMapClick={() => setOpenModal("map")}
+            />
           </div>
 
           <div className="-mx-4 mt-8 border-t-[12px] border-gray-700 px-4 pt-8 desktop:mx-0 desktop:mt-[50px] desktop:border-0 desktop:px-0 desktop:pt-0">
@@ -372,10 +466,21 @@ export default function RegionDetailView() {
               }
             >
               {activeTab === "rent" && (
-                <RentPanel onEstateClick={() => setOpenModal("estate")} />
+                <RentPanel
+                  onEstateClick={() => setOpenModal("estate")}
+                  regionDetail={regionDetail}
+                />
               )}
-              {activeTab === "score" && <ScorePanel />}
-              {activeTab === "similar" && <SimilarPanel />}
+              {activeTab === "score" && (
+                <ScorePanel
+                  populationAnalysis={populationAnalysis}
+                  regionDetail={regionDetail}
+                  scoreAnalyses={scoreAnalyses}
+                />
+              )}
+              {activeTab === "similar" && (
+                <SimilarPanel regionDetail={regionDetail} />
+              )}
             </div>
           </div>
         </section>
@@ -390,43 +495,15 @@ export default function RegionDetailView() {
           className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 [overflow-anchor:none] desktop:left-[84px] desktop:bg-gray-800/95 desktop:pb-5 desktop:pt-3 desktop:backdrop-blur"
           ref={footerRef}
         >
-          <div className="mx-auto grid w-full max-w-[572px]">
-            <div
-              aria-hidden={!isCompareBarOpen}
-              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                isCompareBarOpen
-                  ? "grid-rows-[1fr] opacity-100"
-                  : "pointer-events-none grid-rows-[0fr] opacity-0"
-              }`}
-            >
-              <div
-                className={`min-h-0 overflow-hidden pb-2 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                  isCompareBarOpen ? "translate-y-0" : "translate-y-4"
-                }`}
-              >
+          <div className="mx-auto w-full max-w-[572px]">
+            <div className="flex w-full flex-col gap-3 desktop:hidden">
+              {isCompareBarOpen && (
                 <CompareBar
-                  className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)] desktop:hidden"
+                  className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
                   items={displayedCompareItems}
                   onRemoveItem={removeCompareItem}
                 />
-                <CompareBar
-                  className="hidden max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)] desktop:flex"
-                  items={displayedCompareItems.slice(0, 1)}
-                  onRemoveItem={removeCompareItem}
-                />
-              </div>
-            </div>
-            <div className="grid gap-2 desktop:grid-cols-[120px_1fr]">
-              <Button
-                className="hidden w-full desktop:inline-flex"
-                leftIcon={null}
-                onClick={() => router.back()}
-                rightIcon={null}
-                size="l"
-                variant="outline"
-              >
-                이전
-              </Button>
+              )}
               <Button
                 className="w-full"
                 leftIcon={null}
@@ -438,16 +515,61 @@ export default function RegionDetailView() {
                 비교함에 담기
               </Button>
             </div>
+
+            <div className="hidden desktop:grid">
+              <div
+                aria-hidden={!isCompareBarOpen}
+                className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  isCompareBarOpen
+                    ? "grid-rows-[1fr] opacity-100"
+                    : "pointer-events-none grid-rows-[0fr] opacity-0"
+                }`}
+              >
+                <div
+                  className={`min-h-0 overflow-hidden pb-2 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    isCompareBarOpen ? "translate-y-0" : "translate-y-4"
+                  }`}
+                >
+                  <CompareBar
+                    className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
+                    items={displayedCompareItems.slice(0, 1)}
+                    onRemoveItem={removeCompareItem}
+                  />
+                </div>
+              </div>
+              <div className="grid gap-2 desktop:grid-cols-[120px_1fr]">
+                <Button
+                  className="w-full"
+                  leftIcon={null}
+                  onClick={() => router.back()}
+                  rightIcon={null}
+                  size="l"
+                  variant="outline"
+                >
+                  이전
+                </Button>
+                <Button
+                  className="w-full"
+                  leftIcon={null}
+                  onClick={addCurrentRegion}
+                  rightIcon={null}
+                  size="l"
+                  variant="pri"
+                >
+                  비교함에 담기
+                </Button>
+              </div>
+            </div>
           </div>
         </footer>
       </div>
       <PopupModal
-        departureStation="수유동"
-        destinationStation="강남역"
-        duration="1시간 5분"
+        departureStation={regionDetail.region_name}
+        destinationStation={commuteTargetName}
+        duration={commuteText}
         onClose={() => setOpenModal(null)}
         open={openModal === "map"}
-        regionName="수유동"
+        regionName={regionDetail.region_name}
         services={[
           { href: "https://map.naver.com", service: "naver" },
           { href: "https://map.kakao.com", service: "kakao" },
@@ -455,10 +577,10 @@ export default function RegionDetailView() {
         variant="map"
       />
       <PopupModal
-        deposit="1,000만원"
+        deposit={estateDepositText}
         onClose={() => setOpenModal(null)}
         open={openModal === "estate"}
-        period="6개월"
+        period={estatePeriodText}
         services={[
           { href: "https://new.land.naver.com", service: "npay" },
           { href: "https://www.zigbang.com", service: "zigbang" },
@@ -469,32 +591,47 @@ export default function RegionDetailView() {
   );
 }
 
-function MobileRegionSummary({ onMapClick }: { onMapClick: () => void }) {
+interface MobileRegionSummaryProps {
+  commuteTargetName: string;
+  commuteText: string;
+  nearbyStationLines: StationLine[];
+  nearbyStationName: string;
+  onMapClick: () => void;
+}
+
+function MobileRegionSummary({
+  commuteTargetName,
+  commuteText,
+  nearbyStationLines,
+  nearbyStationName,
+  onMapClick,
+}: MobileRegionSummaryProps) {
   return (
     <dl className="grid gap-2 desktop:hidden">
       <div className="flex h-11 items-center justify-between">
         <dt className="typo-body1-r-15">근처 지하철 역</dt>
         <dd className="flex h-8 items-center gap-2 rounded bg-gray-700 px-2 typo-body1-r-15">
           <span className="flex gap-0">
-            <span className="rounded-full bg-green-600 px-1.5 typo-caption1-r-11">
-              2
-            </span>
-            <span className="-ml-0.5 rounded-full bg-pink-600 px-1.5 typo-caption1-r-11">
-              8
-            </span>
+            {nearbyStationLines.map((line) => (
+              <StationTag
+                className="border-[1.5px] border-gray-700"
+                key={line}
+                line={line}
+              />
+            ))}
           </span>
-          잠실역
+          {nearbyStationName}
         </dd>
       </div>
       <div className="flex h-11 items-center justify-between">
-        <dt className="typo-body1-r-15">강남역까지</dt>
+        <dt className="typo-body1-r-15">{commuteTargetName}까지</dt>
         <dd>
           <button
             className="flex h-8 items-center gap-1 rounded bg-gray-700 px-2 typo-body1-r-15 hover:bg-gray-600 active:bg-gray-500"
             onClick={onMapClick}
             type="button"
           >
-            1시간 5분
+            {commuteText}
             <IcNext aria-hidden="true" className="size-4 stroke-white" />
           </button>
         </dd>
@@ -503,21 +640,27 @@ function MobileRegionSummary({ onMapClick }: { onMapClick: () => void }) {
   );
 }
 
-const RENT_DISTRIBUTIONS = {
-  연립다세대: { neighborhoodAverage: 41, cityAverage: 67 },
-  오피스텔: { neighborhoodAverage: 56, cityAverage: 74 },
-  아파트: { neighborhoodAverage: 90, cityAverage: 105 },
+const HOUSING_TYPE_LABELS = {
+  apartment: "아파트",
+  officetel: "오피스텔",
+  villa: "연립다세대",
 } as const;
 
-function RentPanel({ onEstateClick }: { onEstateClick: () => void }) {
-  const [selectedHousing, setSelectedHousing] =
-    useState<keyof typeof RENT_DISTRIBUTIONS>("연립다세대");
+function RentPanel({
+  onEstateClick,
+  regionDetail,
+}: {
+  onEstateClick: () => void;
+  regionDetail: RegionDetailResponse;
+}) {
+  const rentDistributions = createRentDistributions(regionDetail);
+  const [selectedHousing, setSelectedHousing] = useState("연립다세대");
   const chipAnchorRef = useRef<HTMLDivElement>(null);
-  const housingTypes = Object.keys(
-    RENT_DISTRIBUTIONS,
-  ) as (keyof typeof RENT_DISTRIBUTIONS)[];
+  const housingTypes = Object.keys(rentDistributions);
+  const selectedRent =
+    rentDistributions[selectedHousing] ?? rentDistributions[housingTypes[0]];
 
-  const handleHousingChange = (label: keyof typeof RENT_DISTRIBUTIONS) => {
+  const handleHousingChange = (label: string) => {
     setSelectedHousing(label);
     scrollToAnchor(chipAnchorRef.current);
   };
@@ -552,23 +695,30 @@ function RentPanel({ onEstateClick }: { onEstateClick: () => void }) {
         </button>
       </div>
       <div className="mb-4 flex gap-4 typo-caption1-r-11 desktop:typo-body3-r-13">
-        <span className="text-pri-500">● 수유동 평균</span>
+        <span className="text-pri-500">● {regionDetail.region_name} 평균</span>
         <span className="text-gray-100">● 서울시 평균</span>
       </div>
       <RentDistributionChart
-        cityAverage={RENT_DISTRIBUTIONS[selectedHousing].cityAverage}
+        cityAverage={selectedRent.cityAverage}
         housingType={selectedHousing}
-        neighborhoodAverage={
-          RENT_DISTRIBUTIONS[selectedHousing].neighborhoodAverage
-        }
+        neighborhoodAverage={selectedRent.neighborhoodAverage}
       />
     </div>
   );
 }
 
-function ScorePanel() {
+function ScorePanel({
+  populationAnalysis,
+  regionDetail,
+  scoreAnalyses,
+}: {
+  populationAnalysis: RegionAnalysisResponse | null;
+  regionDetail: RegionDetailResponse;
+  scoreAnalyses: ScoreAnalysisMap;
+}) {
   const [selectedCategory, setSelectedCategory] =
-    useState<ScoreCategory>("안전");
+    useState<ScoreCategory>("교통");
+  const [isScoreBarAnimated, setIsScoreBarAnimated] = useState(false);
   const chipAnchorRef = useRef<HTMLDivElement>(null);
   const categories: readonly ScoreCategory[] = [
     "교통",
@@ -577,10 +727,30 @@ function ScorePanel() {
     "소음",
     "인구특성",
   ];
-  const selectedData =
-    selectedCategory === "인구특성" ? null : SCORE_CATEGORIES[selectedCategory];
+  const selectedAnalysis =
+    selectedCategory === "인구특성"
+      ? null
+      : (scoreAnalyses[selectedCategory] ??
+        createFallbackScoreAnalysis(regionDetail, selectedCategory));
+  const selectedScore = selectedAnalysis
+    ? Math.round(selectedAnalysis.score)
+    : null;
+  const comparisonItems = selectedAnalysis
+    ? createScoreComparisonItems(regionDetail, selectedAnalysis)
+    : [];
+  const metrics = createScoreMetrics(selectedAnalysis?.metrics);
+  const summary = selectedAnalysis?.summary?.description;
+
+  useEffect(() => {
+    const animationFrameId = requestAnimationFrame(() => {
+      setIsScoreBarAnimated(true);
+    });
+
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [selectedCategory]);
 
   const handleCategoryChange = (category: ScoreCategory) => {
+    setIsScoreBarAnimated(false);
     setSelectedCategory(category);
     scrollToAnchor(chipAnchorRef.current);
   };
@@ -604,49 +774,51 @@ function ScorePanel() {
           />
         ))}
       </div>
-      {selectedData ? (
-        <>
-          <h2 className="mb-7 typo-head1-m-24">
-            <span className="text-pri-600">{selectedData.title}</span>{" "}
-            {selectedData.score}점
+      {selectedAnalysis ? (
+        <div className="flex flex-col gap-[30px]">
+          <h2 className="flex items-center gap-2 typo-head1-m-24">
+            <span className="text-pri-700">{selectedCategory}</span>
+            <span className="text-white">{selectedScore}점</span>
           </h2>
-          <div className="mb-7 grid gap-10 desktop:grid-cols-[488px_1fr]">
-            <div className="grid gap-3 rounded-xl bg-gray-700 p-5">
-              {[
-                { label: "수유동", score: 70, color: "bg-pri-500" },
-                { label: "강북구", score: 82, color: "bg-gray-100" },
-                { label: "서울시", score: 79, color: "bg-gray-100" },
-              ].map((item, index) => (
+
+          <div className="grid items-center gap-[30px] desktop:grid-cols-[minmax(0,1fr)_320px] desktop:gap-[100px]">
+            <div className="flex flex-col gap-3 rounded-xl bg-gray-700 p-5">
+              {comparisonItems.map((item) => (
                 <div
-                  className="grid grid-cols-[42px_1fr] items-center gap-4"
+                  className="grid grid-cols-[41px_1fr] items-center gap-4"
                   key={item.label}
                 >
-                  <span className="text-center typo-body3-r-13">
+                  <span
+                    className={`text-center typo-body1-r-15 ${item.textClassName}`}
+                  >
                     {item.label}
                     <br />
-                    {item.score}
+                    {Math.round(item.score)}
                   </span>
                   <span
-                    className={`h-4 rounded-full ${item.color}`}
-                    style={{ width: `${selectedData.bars[index]}%` }}
+                    className={`h-4 rounded-lg transition-[width] duration-700 ease-out motion-reduce:transition-none ${item.colorClassName} [width:var(--score-bar-width)]`}
+                    style={createScoreBarStyle(
+                      isScoreBarAnimated ? item.score : 0,
+                    )}
                   />
                 </div>
               ))}
             </div>
-            <div className="grid content-center gap-2">
-              {selectedData.metrics.map((metric) => (
+
+            <div className="grid content-center gap-[9px]">
+              {metrics.map((metric) => (
                 <div
-                  className="flex h-11 items-center justify-between"
+                  className="flex h-11 items-center justify-between gap-4"
                   key={metric.label}
                 >
-                  <span className="flex items-center typo-body1-r-15">
-                    {metric.label}
+                  <span className="flex min-w-0 items-center typo-body1-r-15 text-white">
+                    <span className="truncate">{metric.label}</span>
                     {metric.hasInfo && (
                       <InfoButton aria-label={`${metric.label} 설명`} />
                     )}
                   </span>
                   <span
-                    className={`rounded px-2 py-1.5 typo-body3-r-13 ${metric.tone === "high" ? "bg-sky-800" : "bg-red-900"}`}
+                    className={`flex h-8 shrink-0 items-center rounded px-2 py-1 typo-body1-r-15 text-white ${metric.tone === "high" ? "bg-[#033D6A]" : "bg-red-900"}`}
                   >
                     {metric.value}
                   </span>
@@ -654,61 +826,73 @@ function ScorePanel() {
               ))}
             </div>
           </div>
-          <p className="typo-body3-r-13">▶ {selectedData.summary}</p>
-        </>
+
+          {summary && <p className="typo-body1-r-15 text-white">▶ {summary}</p>}
+        </div>
       ) : (
-        <PopulationPanel />
+        <PopulationPanel analysis={populationAnalysis} />
       )}
     </div>
   );
 }
 
-function PopulationPanel() {
-  const ages = [
-    ["10대 이하", "12%"],
-    ["20 · 30대", "8%"],
-    ["40 · 50대", "14%"],
-    ["60 · 70대", "42%"],
-    ["80대 이상", "7%"],
-  ] as const;
-  const metrics = [
-    ["10대 이하 비율", "상위 26%", "high"],
-    ["20 · 30대 비율", "하위 19%", "low"],
-    ["40 · 50대 비율", "하위 89%", "low"],
-    ["60 · 70대 비율", "상위 89%", "high"],
-    ["80대 이상 비율", "상위 89%", "high"],
-  ] as const;
+function PopulationPanel({
+  analysis,
+}: {
+  analysis: RegionAnalysisResponse | null;
+}) {
+  const demographics = analysis?.demographics ?? FALLBACK_DEMOGRAPHICS;
+  const ageGroups = createAgeGroups(demographics);
+  const nativeRatio = Math.max(0, 100 - demographics.foreign_resident_ratio);
+  const metrics = createPopulationMetrics(analysis?.metrics, ageGroups);
+  const summary =
+    analysis?.summary?.description ??
+    "중장년 가족 세대 비율이 높고 고령 인구도 상위권이에요. 조용하고 정주 성격이 강한 주거지로, 활발한 상권보다 생활 안정성에 유리해요.";
+
   return (
     <div className="grid gap-5">
       <h2 className="typo-head1-m-24 text-pri-600">인구 특성</h2>
       <div className="grid gap-3">
         <div className="grid grid-cols-5 overflow-hidden rounded-xl bg-gray-600">
-          {ages.map(([label, value], index) => (
+          {ageGroups.map(({ backgroundClassName, label, ratio }) => (
             <div
-              className={`grid h-10 place-content-center text-center typo-caption1-r-11 ${index === 3 ? "bg-gray-400" : ""}`}
+              className={`flex h-[60px] flex-col items-center justify-center px-2 py-0.5 text-center text-white ${backgroundClassName}`}
               key={label}
             >
-              {label}
-              <br />
-              {value}
+              <span className="typo-caption1-m-11 whitespace-nowrap">
+                {label}
+              </span>
+              <span className="typo-body1-m-15 whitespace-nowrap">
+                {formatRatio(ratio)}
+              </span>
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-[18fr_82fr] overflow-hidden rounded-xl bg-gray-600">
-          <span className="grid h-10 place-content-center text-center typo-caption1-r-11">
-            외국인
-            <br />
-            18%
+        <div
+          className="grid overflow-hidden rounded-xl bg-gray-600 [grid-template-columns:minmax(max-content,var(--foreign-ratio))_minmax(0,var(--native-ratio))]"
+          style={
+            {
+              "--foreign-ratio": `${demographics.foreign_resident_ratio}fr`,
+              "--native-ratio": `${nativeRatio}fr`,
+            } as CSSProperties
+          }
+        >
+          <span className="flex h-[60px] flex-col items-center justify-center bg-gray-500 px-[10px] py-0.5 text-center text-white">
+            <span className="typo-caption1-m-11 whitespace-nowrap">외국인</span>
+            <span className="typo-body1-m-15 whitespace-nowrap">
+              {formatRatio(demographics.foreign_resident_ratio)}
+            </span>
           </span>
-          <span className="grid h-10 place-content-center bg-gray-500 text-center typo-caption1-r-11">
-            내국인
-            <br />
-            82%
+          <span className="flex h-[60px] flex-col items-center justify-center bg-gray-600 px-2 py-0.5 text-center text-white">
+            <span className="typo-caption1-m-11 whitespace-nowrap">내국인</span>
+            <span className="typo-body1-m-15 whitespace-nowrap">
+              {formatRatio(nativeRatio)}
+            </span>
           </span>
         </div>
       </div>
       <div className="grid gap-2">
-        {metrics.map(([label, value, tone]) => (
+        {metrics.map(({ label, tone, value }) => (
           <div className="flex h-11 items-center justify-between" key={label}>
             <span className="typo-body1-r-15">{label}</span>
             <span
@@ -719,20 +903,112 @@ function PopulationPanel() {
           </div>
         ))}
       </div>
-      <p className="typo-body3-r-13">
-        ▶ 중장년 가족 세대 비율이 높고 고령 인구도 상위권이에요. 조용하고 정주
-        성격이 강한 주거지로, 활발한 상권보다 생활 안정성에 유리해요.
-      </p>
+      <p className="typo-body3-r-13">▶ {summary}</p>
     </div>
   );
 }
 
-function SimilarPanel() {
+/**
+ * @function createAgeGroups
+ *
+ * @param {RegionDemographics} demographics - 인구 구성 응답입니다.
+ * @returns {PopulationAgeGroupView[]} - 5등분 연령 그래프에 표시할 값입니다.
+ * @example createAgeGroups(demographics)
+ * @note 응답 연령 값이 부족하면 fallback 값으로 5개 영역을 유지합니다.
+ * @author 목소연
+ */
+function createAgeGroups(
+  demographics: RegionDemographics,
+): PopulationAgeGroupView[] {
+  const fallbackAgeGroups = FALLBACK_DEMOGRAPHICS.age_groups;
+  const sourceAgeGroups =
+    demographics.age_groups.length > 0
+      ? demographics.age_groups
+      : fallbackAgeGroups;
+
+  return fallbackAgeGroups.map((fallbackAgeGroup, index) => {
+    const sourceAgeGroup = sourceAgeGroups[index] ?? fallbackAgeGroup;
+
+    return {
+      backgroundClassName: POPULATION_AGE_BACKGROUND_CLASSES[index],
+      label: sourceAgeGroup.label,
+      ratio: sourceAgeGroup.ratio,
+    };
+  });
+}
+
+/**
+ * @function createPopulationMetrics
+ *
+ * @param {RegionAnalysisMetric[] | undefined} metrics - 인구 특성 분석 지표 응답입니다.
+ * @param {PopulationAgeGroupView[]} ageGroups - 화면에 표시 중인 연령 그룹입니다.
+ * @returns {PopulationMetricView[]} - 퍼센타일 배지와 함께 표시할 인구 지표 목록입니다.
+ * @example createPopulationMetrics(metrics, ageGroups)
+ * @note metric 응답이 없으면 연령 그룹 기준 fallback 지표를 사용합니다.
+ * @author 목소연
+ */
+function createPopulationMetrics(
+  metrics: RegionAnalysisMetric[] | undefined,
+  ageGroups: PopulationAgeGroupView[],
+): PopulationMetricView[] {
+  if (metrics && metrics.length > 0) {
+    return metrics.map((metric) => ({
+      label: metric.name,
+      tone: metric.percentile.direction === "top" ? "high" : "low",
+      value: formatPercentile(
+        metric.percentile.direction,
+        metric.percentile.percent,
+      ),
+    }));
+  }
+
+  return ageGroups.map(({ label }, index) => ({
+    label: `${label} 비율`,
+    tone: index === 1 || index === 2 ? "low" : "high",
+    value: index === 0 ? "상위 26%" : index === 1 ? "하위 19%" : "상위 89%",
+  }));
+}
+
+/**
+ * @function formatPercentile
+ *
+ * @param {"top" | "bottom"} direction - 퍼센타일 방향입니다.
+ * @param {number} percent - 퍼센타일 값입니다.
+ * @returns {string} - 화면 표시용 퍼센타일 문구입니다.
+ * @example formatPercentile("top", 26)
+ * @author 목소연
+ */
+function formatPercentile(direction: "top" | "bottom", percent: number): string {
+  return `${direction === "top" ? "상위" : "하위"} ${Math.round(percent)}%`;
+}
+
+/**
+ * @function formatRatio
+ *
+ * @param {number} ratio - 비율 값입니다.
+ * @returns {string} - 화면 표시용 퍼센트 문구입니다.
+ * @example formatRatio(18)
+ * @author 목소연
+ */
+function formatRatio(ratio: number): string {
+  return `${Math.round(ratio)}%`;
+}
+
+function SimilarPanel({
+  regionDetail,
+}: {
+  regionDetail: RegionDetailResponse;
+}) {
+  const router = useRouter();
   const [selectedCriterion, setSelectedCriterion] = useState("노른 점수");
   const [activeRegionIndex, setActiveRegionIndex] = useState(0);
   const carouselRef = useRef<HTMLDivElement>(null);
   const chipAnchorRef = useRef<HTMLDivElement>(null);
   const criteria = ["노른 점수", "주거비", "교통"] as const;
+  const similarRegions = getSimilarRegionsByCriterion(
+    regionDetail,
+    selectedCriterion,
+  );
 
   const handleCriterionChange = (criterion: string) => {
     setSelectedCriterion(criterion);
@@ -766,14 +1042,22 @@ function SimilarPanel() {
     });
   };
 
+  const moveToRegionMap = (regionCode: string) => {
+    router.push(`${ROUTES.home}?region=${regionCode}&focus=region`);
+  };
+
+  const moveToRegionDetail = (regionCode: string) => {
+    router.push(`/regions/${regionCode}`);
+  };
+
   return (
-    <div className="relative grid gap-0">
+    <div className="relative flex flex-col gap-6">
       <div
         aria-hidden="true"
         className="absolute top-0 h-0 scroll-mt-[161px] desktop:scroll-mt-[129px]"
         ref={chipAnchorRef}
       />
-      <div className="flex gap-2 overflow-x-auto bg-gray-800 py-6 desktop:sticky desktop:top-[129px] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800">
+      <div className="flex gap-2 overflow-x-auto bg-gray-800 pt-6 [scrollbar-width:none] desktop:sticky desktop:top-[129px] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800 [&::-webkit-scrollbar]:hidden">
         {criteria.map((label) => (
           <TagButton
             aria-pressed={selectedCriterion === label}
@@ -785,60 +1069,79 @@ function SimilarPanel() {
           />
         ))}
       </div>
-      <p className="mb-6 typo-body1-r-15 desktop:typo-head2-m-20">
-        수유동의 점수 83점과 최대 3점까지만 차이나는 동네예요.
+
+      <p className="typo-body1-r-15 text-white desktop:hidden">
+        {regionDetail.region_name}의 점수 {Math.round(regionDetail.score)}점과
+        비슷한 동네예요.
       </p>
+      <p className="hidden text-white desktop:block desktop:typo-head2-m-20">
+        {regionDetail.region_name}의 점수 {Math.round(regionDetail.score)}점과
+        비슷한 동네예요.
+      </p>
+
       <div
         aria-label="유사 지역 카드"
         className="flex w-full snap-x snap-mandatory gap-4 overflow-x-auto [scrollbar-width:none] desktop:hidden [&::-webkit-scrollbar]:hidden"
         onScroll={handleCarouselScroll}
         ref={carouselRef}
       >
-        {SIMILAR_REGIONS.map((region) => (
-          <div className="w-full shrink-0 snap-center" key={region.id}>
+        {similarRegions.map((region, index) => (
+          <div
+            className="w-full shrink-0 snap-center"
+            key={region.region_code}
+          >
             <RegionCard
-              averageRent={region.averageRent}
-              categoryScores={CATEGORY_SCORES}
+              averageRent={`${region.average_monthly_rent}만 원`}
+              categoryScores={region.scores}
               className="w-full max-w-none"
-              destinationLabel="수유역까지"
-              districtName={region.districtName}
-              eggScore={82}
+              destinationLabel={`${regionDetail.commute?.target_station_name ?? "기준 역"}까지`}
+              districtName={region.sigungu_name}
+              eggScore={Math.round(region.score)}
               layout="mobile"
-              rank={region.rank}
-              regionName={region.regionName}
-              travelTime={region.travelTime}
+              mapRegionCode={region.region_code}
+              mapRegionName={region.region_name}
+              onDetailClick={() => moveToRegionDetail(region.region_code)}
+              onMapClick={() => moveToRegionMap(region.region_code)}
+              rank={index + 1}
+              regionName={region.region_name}
+              travelTime={formatCommuteTime(region.commute_minutes)}
               variant="map"
             />
           </div>
         ))}
       </div>
+
       <div className="hidden gap-10 desktop:grid">
-        {SIMILAR_REGIONS.map((region) => (
+        {similarRegions.map((region, index) => (
           <RegionCard
-            averageRent={region.averageRent}
-            categoryScores={CATEGORY_SCORES}
-            destinationLabel="수유역까지"
-            districtName={region.districtName}
-            eggScore={82}
-            key={region.id}
+            averageRent={`${region.average_monthly_rent}만 원`}
+            categoryScores={region.scores}
+            destinationLabel={`${regionDetail.commute?.target_station_name ?? "기준 역"}까지`}
+            districtName={region.sigungu_name}
+            eggScore={Math.round(region.score)}
+            key={region.region_code}
             layout="desktop"
-            rank={region.rank}
-            regionName={region.regionName}
-            travelTime={region.travelTime}
+            mapRegionCode={region.region_code}
+            mapRegionName={region.region_name}
+            onDetailClick={() => moveToRegionDetail(region.region_code)}
+            onMapClick={() => moveToRegionMap(region.region_code)}
+            rank={index + 1}
+            regionName={region.region_name}
+            travelTime={formatCommuteTime(region.commute_minutes)}
             variant="map"
           />
         ))}
       </div>
       <div
-        aria-label={`유사 지역 ${activeRegionIndex + 1} / ${SIMILAR_REGIONS.length}`}
+        aria-label={`유사 지역 ${activeRegionIndex + 1} / ${similarRegions.length}`}
         className="mt-6 flex justify-center gap-2 desktop:hidden"
       >
-        {SIMILAR_REGIONS.map((region, index) => (
+        {similarRegions.map((region, index) => (
           <button
             aria-label={`${index + 1}번째 유사 지역 보기`}
             aria-current={activeRegionIndex === index ? "true" : undefined}
             className={`size-2 rounded-full ${activeRegionIndex === index ? "bg-white" : "bg-gray-500"}`}
-            key={region.id}
+            key={region.region_code}
             onClick={() => moveToRegion(index)}
             type="button"
           />
@@ -846,4 +1149,308 @@ function SimilarPanel() {
       </div>
     </div>
   );
+}
+
+interface RentDistributionValue {
+  cityAverage: number;
+  neighborhoodAverage: number;
+}
+
+/**
+ * @function createRentDistributions
+ *
+ * @param {RegionDetailResponse} regionDetail - 지역 상세 조회 응답입니다.
+ * @returns {Record<string, RentDistributionValue>} - 주거 유형 라벨별 월세 그래프 값입니다.
+ * @example createRentDistributions(regionDetail)
+ * @note rent_by_housing_type 응답이 없으면 평균 월세 기반 fallback을 사용합니다.
+ * @author 목소연
+ */
+function createRentDistributions(
+  regionDetail: RegionDetailResponse,
+): Record<string, RentDistributionValue> {
+  const sourceItems =
+    regionDetail.rent_by_housing_type.length > 0
+      ? regionDetail.rent_by_housing_type
+      : createFallbackRentItems(regionDetail.average_monthly_rent);
+
+  return sourceItems.reduce<Record<string, RentDistributionValue>>(
+    (accumulator, item) => {
+      const label = getHousingTypeLabel(item);
+
+      accumulator[label] = {
+        cityAverage: item.seoul_average_monthly_rent,
+        neighborhoodAverage: item.average_monthly_rent,
+      };
+
+      return accumulator;
+    },
+    {},
+  );
+}
+
+/**
+ * @function getHousingTypeLabel
+ *
+ * @param {RegionRentByHousingType} item - 주거 유형별 월세 응답 항목입니다.
+ * @returns {string} - 화면에 표시할 주거 유형 라벨입니다.
+ * @example getHousingTypeLabel({ housing_type: "villa", average_monthly_rent: 41, seoul_average_monthly_rent: 48 })
+ * @note 명세서의 영문 housing_type을 디자인 시스템 한글 라벨로 변환합니다.
+ * @author 목소연
+ */
+function getHousingTypeLabel(item: RegionRentByHousingType): string {
+  return (
+    HOUSING_TYPE_LABELS[
+      item.housing_type as keyof typeof HOUSING_TYPE_LABELS
+    ] ?? item.housing_type
+  );
+}
+
+/**
+ * @function createFallbackRentItems
+ *
+ * @param {number} averageMonthlyRent - 지역 평균 월세입니다.
+ * @returns {RegionRentByHousingType[]} - fallback 주거 유형별 월세 목록입니다.
+ * @example createFallbackRentItems(56)
+ * @note 서버 응답에 주거 유형별 월세가 비어있을 때 그래프를 유지합니다.
+ * @author 목소연
+ */
+function createFallbackRentItems(
+  averageMonthlyRent: number,
+): RegionRentByHousingType[] {
+  return [
+    {
+      housing_type: "villa",
+      average_monthly_rent: averageMonthlyRent,
+      seoul_average_monthly_rent: 67,
+    },
+    {
+      housing_type: "officetel",
+      average_monthly_rent: Math.round(averageMonthlyRent * 1.2),
+      seoul_average_monthly_rent: 74,
+    },
+    {
+      housing_type: "apartment",
+      average_monthly_rent: Math.round(averageMonthlyRent * 1.65),
+      seoul_average_monthly_rent: 105,
+    },
+  ];
+}
+
+/**
+ * @function createScoreComparisonItems
+ *
+ * @param {RegionDetailResponse} regionDetail - 지역 상세 조회 응답입니다.
+ * @param {RegionAnalysisResponse} analysis - 선택 카테고리의 분석 응답입니다.
+ * @returns {ScoreComparisonView[]} - 막대 그래프에 표시할 지역/시군구/시도 비교값입니다.
+ * @example createScoreComparisonItems(regionDetail, analysis)
+ * @note 백엔드 comparison 응답이 없는 경우 현재 지역 점수 중심으로 fallback을 구성합니다.
+ * @author 목소연
+ */
+function createScoreComparisonItems(
+  regionDetail: RegionDetailResponse,
+  analysis: RegionAnalysisResponse,
+): ScoreComparisonView[] {
+  const comparison = analysis.comparison;
+
+  return [
+    {
+      colorClassName: "bg-pri-500",
+      label: regionDetail.region_name,
+      score: comparison?.region_average ?? analysis.score,
+      textClassName: "text-pri-200",
+    },
+    {
+      colorClassName: "bg-gray-100",
+      label: regionDetail.sigungu_name,
+      score: comparison?.sigungu_average ?? analysis.score,
+      textClassName: "text-white",
+    },
+    {
+      colorClassName: "bg-gray-100",
+      label: regionDetail.sido_name,
+      score: comparison?.sido_average ?? analysis.score,
+      textClassName: "text-white",
+    },
+  ];
+}
+
+/**
+ * @function createScoreMetrics
+ *
+ * @param {RegionAnalysisMetric[] | undefined} metrics - 선택 카테고리의 분석 지표 응답입니다.
+ * @returns {ScoreMetricView[]} - 화면에 표시할 지표 목록입니다.
+ * @example createScoreMetrics(analysis.metrics)
+ * @author 목소연
+ */
+function createScoreMetrics(
+  metrics: RegionAnalysisMetric[] | undefined,
+): ScoreMetricView[] {
+  return (metrics ?? []).map((metric) => ({
+    hasInfo: Boolean(metric.description || metric.tooltip_key),
+    label: metric.name,
+    tone: metric.percentile.direction === "top" ? "high" : "low",
+    value: formatPercentile(
+      metric.percentile.direction,
+      metric.percentile.percent,
+    ),
+  }));
+}
+
+/**
+ * @function createScoreBarStyle
+ *
+ * @param {number} score - 점수 막대에 반영할 0~100 점수입니다.
+ * @returns {CSSProperties} - CSS 변수로 전달하는 막대 너비입니다.
+ * @example createScoreBarStyle(82)
+ * @note API 점수값을 Tailwind arbitrary property에 안전하게 연결합니다.
+ * @author 목소연
+ */
+function createScoreBarStyle(
+  score: number,
+): CSSProperties & Record<"--score-bar-width", string> {
+  return {
+    "--score-bar-width": `${clampScore(score)}%`,
+  };
+}
+
+/**
+ * @function createFallbackScoreAnalysis
+ *
+ * @param {RegionDetailResponse} regionDetail - 지역 상세 조회 응답입니다.
+ * @param {ScoreAnalysisCategory} category - 선택한 세부 점수 카테고리입니다.
+ * @returns {RegionAnalysisResponse} - 분석 응답 대체 데이터입니다.
+ * @example createFallbackScoreAnalysis(regionDetail, "교통")
+ * @note 분석 API 응답이 도착하기 전에도 상세 조회 scores 기반으로 UI를 유지합니다.
+ * @author 목소연
+ */
+function createFallbackScoreAnalysis(
+  regionDetail: RegionDetailResponse,
+  category: ScoreAnalysisCategory,
+): RegionAnalysisResponse {
+  const scoreMap: Record<ScoreAnalysisCategory, number> = {
+    교통: regionDetail.scores.traffic,
+    생활편의: regionDetail.scores.convenience,
+    안전: regionDetail.scores.safety,
+    소음: regionDetail.scores.noise,
+  };
+  const score = scoreMap[category];
+
+  return {
+    category: SCORE_CATEGORY_API_MAP[category],
+    data_version: regionDetail.data_version,
+    region_code: regionDetail.region_code,
+    region_name: regionDetail.region_name,
+    score,
+    sido_code: regionDetail.sido_code,
+    sido_name: regionDetail.sido_name,
+    sigungu_code: regionDetail.sigungu_code,
+    sigungu_name: regionDetail.sigungu_name,
+    comparison: {
+      region_average: score,
+      sigungu_average: score,
+      sido_average: score,
+    },
+    metrics: [],
+    summary: {
+      description: regionDetail.summary.summary_text,
+    },
+  };
+}
+
+/**
+ * @function clampScore
+ *
+ * @param {number} score - 백엔드에서 받은 점수입니다.
+ * @returns {number} - 0~100 범위로 보정한 점수입니다.
+ * @example clampScore(112)
+ * @author 목소연
+ */
+function clampScore(score: number): number {
+  return Math.min(100, Math.max(0, Math.round(score)));
+}
+
+/**
+ * @function formatBudgetAmount
+ *
+ * @param {number | undefined} budget - setup에서 입력한 보증금 예산입니다.
+ * @returns {string} - 부동산 팝업에 표시할 보증금 문구입니다.
+ * @example formatBudgetAmount(5000)
+ * @note API 명세의 deposit_budget은 만원 단위 값으로 표시합니다.
+ * @author 목소연
+ */
+function formatBudgetAmount(budget: number | undefined): string {
+  if (budget === undefined) {
+    return "상관없음";
+  }
+
+  return `${budget.toLocaleString("ko-KR")}만원`;
+}
+
+/**
+ * @function formatResidencePeriod
+ *
+ * @param {number | undefined} months - setup에서 입력한 예상 거주 기간입니다.
+ * @returns {string} - 부동산 팝업에 표시할 기간 문구입니다.
+ * @example formatResidencePeriod(24)
+ * @note 값이 없으면 최근 실거래 문장을 유지할 수 있는 fallback을 사용합니다.
+ * @author 목소연
+ */
+function formatResidencePeriod(months: number | undefined): string {
+  if (months === undefined) {
+    return "설정한 기간";
+  }
+
+  return `${months.toLocaleString("ko-KR")}개월`;
+}
+
+/**
+ * @function formatCommuteTime
+ *
+ * @param {number | null} minutes - 이동 시간 분 단위 값입니다.
+ * @returns {string} - 화면에 표시할 이동 시간 문구입니다.
+ * @example formatCommuteTime(100)
+ * @note 값이 없으면 상관 없음 문구로 표시합니다.
+ * @author 목소연
+ */
+function formatCommuteTime(minutes: number | null): string {
+  if (minutes === null) {
+    return "상관 없음";
+  }
+
+  if (minutes < 60) {
+    return `${minutes}분`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+
+  if (remainingMinutes === 0) {
+    return `${hours}시간`;
+  }
+
+  return `${hours}시간 ${remainingMinutes}분`;
+}
+
+/**
+ * @function getSimilarRegionsByCriterion
+ *
+ * @param {RegionDetailResponse} regionDetail - 지역 상세 조회 응답입니다.
+ * @param {string} criterion - 선택한 유사 지역 기준입니다.
+ * @returns {RegionSimilarItem[]} - 표시할 유사 지역 목록입니다.
+ * @example getSimilarRegionsByCriterion(regionDetail, "주거비")
+ * @author 목소연
+ */
+function getSimilarRegionsByCriterion(
+  regionDetail: RegionDetailResponse,
+  criterion: string,
+): RegionSimilarItem[] {
+  if (criterion === "주거비") {
+    return regionDetail.similar_regions.rent;
+  }
+
+  if (criterion === "교통") {
+    return regionDetail.similar_regions.traffic;
+  }
+
+  return regionDetail.similar_regions.score;
 }

@@ -6,13 +6,25 @@ export const metadata: Metadata = {
   title: "지역 상세 | NOROON",
 };
 
+interface RegionDetailPageProps {
+  params: Promise<{
+    regionId: string;
+  }>;
+}
+
 /**
  * @component RegionDetailPage
  *
- * @returns {JSX.Element} - 지역의 세부 분석 정보를 제공하는 페이지입니다.
- * @note 홈 바텀시트의 상세 분석 버튼을 통해 진입합니다.
- * @author 송은지
+ * @param {RegionDetailPageProps} props - 상세 조회할 지역 라우트 파라미터입니다.
+ * @returns {Promise<JSX.Element>} - 지역의 상세 분석 정보를 제공하는 페이지입니다.
+ * @example <RegionDetailPage params={Promise.resolve({ regionId: "1174010700" })} />
+ * @note 홈 바텀시트와 검색/랭킹의 상세 분석 진입에서 사용합니다.
+ * @author 목소연
  */
-export default function RegionDetailPage() {
-  return <RegionDetailView />;
+export default async function RegionDetailPage({
+  params,
+}: RegionDetailPageProps) {
+  const { regionId } = await params;
+
+  return <RegionDetailView regionId={regionId} />;
 }
