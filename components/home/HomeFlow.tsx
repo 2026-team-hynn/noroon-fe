@@ -14,7 +14,9 @@ import { useRouter } from "next/navigation";
 import AppHeader from "@/components/common/AppHeader";
 import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
-import CompareBar, { type CompareBarItem } from "@/components/common/CompareBar";
+import CompareBar, {
+  type CompareBarItem,
+} from "@/components/common/CompareBar";
 import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
 import MenuBar from "@/components/common/MenuBar";
@@ -203,8 +205,9 @@ export default function HomeFlow({
   const [regions, setRegions] = useState<MapRegionFeature[]>([]);
   const [selectedMapRegion, setSelectedMapRegion] =
     useState<MapRegionFeature | null>(null);
-  const [ignoredRequestedRegionCode, setIgnoredRequestedRegionCode] =
-    useState<string | null>(null);
+  const [ignoredRequestedRegionCode, setIgnoredRequestedRegionCode] = useState<
+    string | null
+  >(null);
   const [compareItems, setCompareItems] = useState<CompareBarItem[]>([]);
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
   const [isMobileSideMenuOpen, setIsMobileSideMenuOpen] = useState(false);
@@ -282,8 +285,7 @@ export default function HomeFlow({
     }
 
     if (
-      focusedRequestedRegionCodeRef.current ===
-      routedSelectedRegion.region_code
+      focusedRequestedRegionCodeRef.current === routedSelectedRegion.region_code
     ) {
       return;
     }
@@ -1073,7 +1075,8 @@ function getHomeRentDistributions(
   const distributions = HOUSING_TYPES.reduce(
     (currentDistributions, housingType) => {
       const fallbackNeighborhoodAverage = Math.round(
-        region.average_monthly_rent * FALLBACK_RENT_RATIO_BY_HOUSING[housingType],
+        region.average_monthly_rent *
+          FALLBACK_RENT_RATIO_BY_HOUSING[housingType],
       );
 
       return {

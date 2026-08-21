@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 
 import AppHeader from "@/components/common/AppHeader";
 import Button from "@/components/common/Button";
-import CompareBar, { type CompareBarItem } from "@/components/common/CompareBar";
+import CompareBar, {
+  type CompareBarItem,
+} from "@/components/common/CompareBar";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
 import MenuBar from "@/components/common/MenuBar";
 import Search from "@/components/common/Search";
@@ -116,8 +118,7 @@ export default function SearchFlow() {
     zoom,
   } = useMapViewport();
   const [keyword, setKeyword] = useState("");
-  const [activeSort, setActiveSort] =
-    useState<RegionSearchSort>("distance");
+  const [activeSort, setActiveSort] = useState<RegionSearchSort>("distance");
   const [recentKeywords, setRecentKeywords] = useState<RecentRegionKeyword[]>(
     [],
   );
@@ -623,20 +624,22 @@ function RecentSearchSection({
               : "scrollbar-hidden -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1",
           )}
         >
-          {displayedRecentKeywords.map(({ keyword, searched_at: searchedAt }) => (
-            <div
-              className="flex h-11 shrink-0 items-center"
-              key={`${keyword}-${searchedAt}`}
-            >
-              <button
-                className="h-9 shrink-0 rounded-[18px] border-[1.5px] border-[var(--search-page-chip-border)] bg-[var(--search-page-chip-bg)] px-3 text-[var(--search-page-text)] transition-colors hover:bg-gray-50 active:bg-gray-100 typo-body1-r-15"
-                onClick={() => onKeywordClick(keyword)}
-                type="button"
+          {displayedRecentKeywords.map(
+            ({ keyword, searched_at: searchedAt }) => (
+              <div
+                className="flex h-11 shrink-0 items-center"
+                key={`${keyword}-${searchedAt}`}
               >
-                {keyword}
-              </button>
-            </div>
-          ))}
+                <button
+                  className="h-9 shrink-0 rounded-[18px] border-[1.5px] border-[var(--search-page-chip-border)] bg-[var(--search-page-chip-bg)] px-3 text-[var(--search-page-text)] transition-colors hover:bg-gray-50 active:bg-gray-100 typo-body1-r-15"
+                  onClick={() => onKeywordClick(keyword)}
+                  type="button"
+                >
+                  {keyword}
+                </button>
+              </div>
+            ),
+          )}
         </div>
       ) : (
         <p className="text-[var(--search-page-muted)] typo-body1-r-15">
@@ -751,10 +754,7 @@ function SearchResultView({
         theme="light"
       />
       {hasSetupRequiredState ? (
-        <SetupRequiredEmptyState
-          layout={layout}
-          onSetupClick={onSetupClick}
-        />
+        <SetupRequiredEmptyState layout={layout} onSetupClick={onSetupClick} />
       ) : (
         <RegionSearchResults
           layout={layout}
@@ -800,9 +800,7 @@ function RegionSearchResults({
           onClick={() => onRegionClick(region)}
           type="button"
         >
-          <span className="truncate">
-            {formatRegionSearchResult(region)}
-          </span>
+          <span className="truncate">{formatRegionSearchResult(region)}</span>
           {layout === "desktop" && (
             <span className="shrink-0 text-[var(--search-page-muted)]">
               {region.distance_km?.toFixed(1) ?? "-"} km

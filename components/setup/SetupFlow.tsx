@@ -374,8 +374,7 @@ export default function SetupFlow() {
               }}
               onValuesChange={setValues}
               shouldShowDirectInputTooltip={
-                activeStepKey === "depositBudget" &&
-                isDirectInputTooltipVisible
+                activeStepKey === "depositBudget" && isDirectInputTooltipVisible
               }
               stationKeyword={stationKeyword}
               stationResults={stationResults}

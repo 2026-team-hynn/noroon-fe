@@ -9,7 +9,9 @@ import {
   type FormEvent,
 } from "react";
 
-import CompareBar, { type CompareBarItem } from "@/components/common/CompareBar";
+import CompareBar, {
+  type CompareBarItem,
+} from "@/components/common/CompareBar";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
 import MenuBar from "@/components/common/MenuBar";
 import RegionCard from "@/components/common/RegionCard";
@@ -187,6 +189,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // TODO: 실제 검색 기능 구현
     router.push(query.trim() ? "/rankings/error" : "/rankings/default");
   };
 
@@ -204,9 +207,12 @@ export default function RankingsView({ state }: RankingsViewProps) {
     );
   };
 
-  const handleMapRegionSelect = useCallback((region: MapRegionFeature) => {
-    router.push(`${ROUTES.home}?region=${region.region_code}`);
-  }, [router]);
+  const handleMapRegionSelect = useCallback(
+    (region: MapRegionFeature) => {
+      router.push(`${ROUTES.home}?region=${region.region_code}`);
+    },
+    [router],
+  );
 
   return (
     <main className="min-h-dvh bg-gray-800 desktop:min-h-[768px] desktop:min-w-[1024px] desktop:bg-white">
@@ -233,7 +239,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
               <ErrorMessage className="flex-1" showIcon={false} />
             ) : (
               <div className="mt-5 flex flex-col gap-6 pb-16">
-                {RANKING_REGIONS.map((region) => (
+                {regions.map((region) => (
                   <RankingCard
                     key={region.region_code}
                     onDetailClick={() => handleDetailClick(region.region_code)}
@@ -246,7 +252,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
             )}
           </div>
 
-          {!isError && (
+          {!isError && regions.length > 0 && (
             <FloatingActionButton
               className="fixed right-4 bottom-6 z-20"
               onClick={() =>

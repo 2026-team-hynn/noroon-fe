@@ -189,8 +189,9 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   const [activeTab, setActiveTab] = useState<DetailTab>("rent");
   const [openModal, setOpenModal] = useState<"map" | "estate" | null>(null);
   const [footerHeight, setFooterHeight] = useState(0);
-  const [regionDetail, setRegionDetail] =
-    useState<RegionDetailResponse | null>(null);
+  const [regionDetail, setRegionDetail] = useState<RegionDetailResponse | null>(
+    null,
+  );
   const [regionBoundary, setRegionBoundary] = useState<MapBoundary | null>(
     null,
   );
@@ -203,9 +204,8 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   const tabBarRef = useRef<HTMLDivElement>(null);
   const previousActiveTabRef = useRef<DetailTab>("rent");
   const [compareItems, setCompareItems] = useState<CompareBarItem[]>([]);
-  const [retainedCompareItems, setRetainedCompareItems] = useState<
-    CompareBarItem[]
-  >(compareItems);
+  const [retainedCompareItems, setRetainedCompareItems] =
+    useState<CompareBarItem[]>(compareItems);
   const isCompareBarOpen = compareItems.length > 0;
   const displayedCompareItems = isCompareBarOpen
     ? compareItems
@@ -362,9 +362,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   const commuteTargetName =
     regionDetail.commute?.target_station_name ?? "기준 역";
   const commuteText = formatCommuteTime(regionDetail.commute?.minutes ?? null);
-  const estateDepositText = formatBudgetAmount(
-    onboardingSetup?.deposit_budget,
-  );
+  const estateDepositText = formatBudgetAmount(onboardingSetup?.deposit_budget);
   const estatePeriodText = formatResidencePeriod(
     onboardingSetup?.residence_period_months,
   );
@@ -978,7 +976,10 @@ function createPopulationMetrics(
  * @example formatPercentile("top", 26)
  * @author 목소연
  */
-function formatPercentile(direction: "top" | "bottom", percent: number): string {
+function formatPercentile(
+  direction: "top" | "bottom",
+  percent: number,
+): string {
   return `${direction === "top" ? "상위" : "하위"} ${Math.round(percent)}%`;
 }
 
@@ -1086,10 +1087,7 @@ function SimilarPanel({
         ref={carouselRef}
       >
         {similarRegions.map((region, index) => (
-          <div
-            className="w-full shrink-0 snap-center"
-            key={region.region_code}
-          >
+          <div className="w-full shrink-0 snap-center" key={region.region_code}>
             <RegionCard
               averageRent={`${region.average_monthly_rent}만 원`}
               categoryScores={region.scores}

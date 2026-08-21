@@ -62,6 +62,7 @@ type RegionCardProps =
 interface RegionCardContentProps extends RegionCardData {
   theme: "dark" | "light";
   eggScore?: number;
+  highlightCategoryScores?: boolean;
 }
 
 const CATEGORY_ITEMS: Array<{
@@ -123,6 +124,7 @@ export default function RegionCard({
     destinationLabel,
     districtName,
     eggScore,
+    highlightCategoryScores: variant === "map" && layout === "desktop",
     rank,
     regionName,
     theme,
@@ -200,6 +202,7 @@ function RegionCardContent({
   destinationLabel,
   districtName,
   eggScore,
+  highlightCategoryScores = false,
   rank,
   regionName,
   theme,

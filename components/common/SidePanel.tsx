@@ -51,7 +51,7 @@ export default function SidePanel({
     >
       <div
         aria-hidden={!open}
-        className={`h-full overflow-hidden bg-white shadow-[2px_0_2px_rgb(0_0_0/10%)] transition-opacity duration-200 ${
+        className={`h-full overflow-hidden bg-white shadow-[2px_0_2px_rgb(0_0_0/10%)] transition-opacity duration-200 ${surfaceClassName} ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
         } ${surfaceClassName}`}
         id={panelContentId}
