@@ -13,6 +13,7 @@ import IcShare from "@/src/assets/icon/ic_share.svg";
 import { ROUTES } from "@/src/lib/routes";
 
 interface RecommendedRegion {
+  code: string;
   id: string;
   rank: number;
   name: string;
@@ -20,9 +21,27 @@ interface RecommendedRegion {
 }
 
 const RECOMMENDED_REGIONS: readonly RecommendedRegion[] = [
-  { id: "noroon-1", rank: 1, name: "노른동", district: "노른구" },
-  { id: "noroon-2", rank: 2, name: "노른동", district: "노른구" },
-  { id: "noroon-3", rank: 3, name: "노른동", district: "노른구" },
+  {
+    code: "1174010700",
+    id: "noroon-1",
+    rank: 1,
+    name: "암사동",
+    district: "강동구",
+  },
+  {
+    code: "1174010900",
+    id: "noroon-2",
+    rank: 2,
+    name: "천호동",
+    district: "강동구",
+  },
+  {
+    code: "1174010100",
+    id: "noroon-3",
+    rank: 3,
+    name: "명일동",
+    district: "강동구",
+  },
 ] as const;
 
 const CATEGORY_SCORES = {
@@ -31,9 +50,6 @@ const CATEGORY_SCORES = {
   safety: 58,
   noise: 82,
 } as const;
-
-const MAP_IMAGE_CLASS =
-  "absolute h-[406.4%] max-w-none w-[122.64%] left-[-4.73%] top-[-59.67%]";
 
 /**
  * @component CustomResultsView
@@ -44,8 +60,10 @@ const MAP_IMAGE_CLASS =
 export default function CustomResultsView() {
   const router = useRouter();
   const goHome = () => router.push(ROUTES.home);
-  const goDetail = () => router.push(ROUTES.regionDetail, { scroll: true });
-  const goMap = () => router.push(`${ROUTES.home}?region=noroon`);
+  const goDetail = (regionCode: string) =>
+    router.push(`/regions/${regionCode}`, { scroll: true });
+  const goMap = (regionCode: string) =>
+    router.push(`${ROUTES.home}?region=${regionCode}&focus=region`);
 
   return (
     <main className="h-dvh overflow-hidden bg-gray-800 text-white desktop:min-w-[1024px]">
@@ -81,8 +99,8 @@ export default function CustomResultsView() {
                     destinationLabel="수유역까지"
                     districtName={region.district}
                     key={region.id}
-                    onDetailClick={goDetail}
-                    onMapClick={goMap}
+                    onDetailClick={() => goDetail(region.code)}
+                    onMapClick={() => goMap(region.code)}
                     rank={region.rank}
                     regionName={region.name}
                     theme="dark"
@@ -122,11 +140,10 @@ export default function CustomResultsView() {
                       eggScore={82}
                       key={region.id}
                       layout="desktop"
-                      mapImageAlt={`${region.name} 추천 영역 지도`}
-                      mapImageClassName={MAP_IMAGE_CLASS}
-                      mapImageSrc="/images/custom-result-map.png"
-                      onDetailClick={goDetail}
-                      onMapClick={goMap}
+                      mapRegionCode={region.code}
+                      mapRegionName={region.name}
+                      onDetailClick={() => goDetail(region.code)}
+                      onMapClick={() => goMap(region.code)}
                       rank={region.rank}
                       regionName={region.name}
                       travelTime="1시간 40분"
