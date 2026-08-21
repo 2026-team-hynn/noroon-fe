@@ -13,6 +13,10 @@ import SidePanel from "@/components/common/SidePanel";
 import TabBar, { type TabBarItem } from "@/components/common/TabBar";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
 import {
+  useMapViewport,
+  type MapCenter,
+} from "@/providers/MapViewportProvider";
+import {
   getRecentRegionKeywords,
   getTrendingRegions,
   saveRecentRegionKeyword,
@@ -41,11 +45,6 @@ interface SearchPageColorStyle extends CSSProperties {
   "--search-page-rank-secondary": string;
 }
 
-interface MapCenter {
-  lat: number;
-  lng: number;
-}
-
 const SEARCH_SORT_TABS: TabBarItem[] = [
   {
     label: "현위치순",
@@ -60,11 +59,6 @@ const SEARCH_SORT_TABS: TabBarItem[] = [
     value: "target_station_distance",
   },
 ];
-
-const DEFAULT_MAP_CENTER: MapCenter = {
-  lat: 37.5459,
-  lng: 127.1368,
-};
 
 /**
  * @function joinClassNames
@@ -112,6 +106,15 @@ function createSearchPageColorStyle(): SearchPageColorStyle {
 export default function SearchFlow() {
   const router = useRouter();
   const colorStyle = useMemo(() => createSearchPageColorStyle(), []);
+  const {
+    center: mapCenter,
+    centerUpdateKey: mapCenterUpdateKey,
+    currentLocation,
+    initializeCurrentLocation,
+    moveToCurrentLocation,
+    updateViewport,
+    zoom,
+  } = useMapViewport();
   const [keyword, setKeyword] = useState("");
   const [activeSort, setActiveSort] =
     useState<RegionSearchSort>("distance");
@@ -121,12 +124,8 @@ export default function SearchFlow() {
   const [trendingRegions, setTrendingRegions] = useState<TrendingRegionItem[]>(
     [],
   );
-  const [mapCenter, setMapCenter] = useState<MapCenter>(DEFAULT_MAP_CENTER);
-  const [currentLocation, setCurrentLocation] = useState<MapCenter | null>(null);
   const [regions, setRegions] = useState<RegionSearchItem[]>([]);
   const [mapRegions, setMapRegions] = useState<MapRegionFeature[]>([]);
-  const [selectedMapRegion, setSelectedMapRegion] =
-    useState<MapRegionFeature | null>(null);
   const [compareItems, setCompareItems] = useState<CompareBarItem[]>([]);
   const [hasSetupRequiredState, setHasSetupRequiredState] = useState(false);
   const trimmedKeyword = keyword.trim();
@@ -135,6 +134,8 @@ export default function SearchFlow() {
   useEffect(() => {
     let shouldIgnore = false;
     const storedSession = getStoredSession();
+
+    initializeCurrentLocation();
 
     const loadInitialSearchData = async () => {
       const [recentResponse, trendingResponse] = await Promise.all([
@@ -159,7 +160,7 @@ export default function SearchFlow() {
     return () => {
       shouldIgnore = true;
     };
-  }, []);
+  }, [initializeCurrentLocation]);
 
   useEffect(() => {
     let shouldIgnore = false;
@@ -246,7 +247,7 @@ export default function SearchFlow() {
       keyword: trimmedKeyword || undefined,
       region_code: region.region_code,
     });
-    router.push(`/regions/${region.region_code}`);
+    router.push(`${ROUTES.home}?region=${region.region_code}&focus=region`);
   };
 
   const handleRecentKeywordClick = (recentKeyword: string) => {
@@ -269,36 +270,7 @@ export default function SearchFlow() {
   };
 
   const handleMapRegionSelect = (region: MapRegionFeature) => {
-    setSelectedMapRegion(region);
-  };
-
-  const handleMoveToCurrentLocation = () => {
-    if (!navigator.geolocation) {
-      setMapCenter(DEFAULT_MAP_CENTER);
-      setCurrentLocation(null);
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const nextCenter = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        };
-
-        setMapCenter(nextCenter);
-        setCurrentLocation(nextCenter);
-      },
-      () => {
-        setMapCenter(DEFAULT_MAP_CENTER);
-        setCurrentLocation(null);
-      },
-      {
-        enableHighAccuracy: true,
-        maximumAge: 0,
-        timeout: 5000,
-      },
-    );
+    router.push(`${ROUTES.home}?region=${region.region_code}`);
   };
 
   const handleRemoveCompareItem = (id: string) => {
@@ -354,6 +326,7 @@ export default function SearchFlow() {
         hasSetupRequiredState={hasSetupRequiredState}
         keyword={keyword}
         mapCenter={mapCenter}
+        mapCenterUpdateKey={mapCenterUpdateKey}
         mapRegions={mapRegions}
         onClear={handleClear}
         onCompareClick={() => router.push(ROUTES.compare)}
@@ -365,11 +338,12 @@ export default function SearchFlow() {
         onSortChange={(sort) => setActiveSort(sort)}
         onSubmit={() => void handleSearchSubmit()}
         onMapRegionSelect={handleMapRegionSelect}
-        onMoveToCurrentLocation={handleMoveToCurrentLocation}
+        onMoveToCurrentLocation={moveToCurrentLocation}
+        onViewportChange={updateViewport}
         recentKeywords={recentKeywords}
         regions={regions}
-        selectedMapRegion={selectedMapRegion}
         trendingRegions={trendingRegions}
+        zoom={zoom}
       />
     </main>
   );
@@ -382,22 +356,24 @@ interface DesktopSearchMapViewProps {
   hasSetupRequiredState: boolean;
   keyword: string;
   mapCenter: MapCenter;
+  mapCenterUpdateKey: number;
   mapRegions: MapRegionFeature[];
   recentKeywords: RecentRegionKeyword[];
   regions: RegionSearchItem[];
-  selectedMapRegion: MapRegionFeature | null;
   trendingRegions: TrendingRegionItem[];
   onClear: () => void;
   onCompareClick: () => void;
   onKeywordChange: (value: string) => void;
   onMapRegionSelect: (region: MapRegionFeature) => void;
   onMoveToCurrentLocation: () => void;
+  onViewportChange: (viewport: { center: MapCenter; zoom: number }) => void;
   onRecentKeywordClick: (keyword: string) => void;
   onRegionClick: (region: RegionSearchItem) => void;
   onRemoveCompareItem: (id: string) => void;
   onSetupClick: () => void;
   onSortChange: (sort: RegionSearchSort) => void;
   onSubmit: () => void;
+  zoom: number;
 }
 
 /**
@@ -416,12 +392,14 @@ function DesktopSearchMapView({
   hasSetupRequiredState,
   keyword,
   mapCenter,
+  mapCenterUpdateKey,
   mapRegions,
   onClear,
   onCompareClick,
   onKeywordChange,
   onMapRegionSelect,
   onMoveToCurrentLocation,
+  onViewportChange,
   onRecentKeywordClick,
   onRegionClick,
   onRemoveCompareItem,
@@ -430,8 +408,8 @@ function DesktopSearchMapView({
   onSubmit,
   recentKeywords,
   regions,
-  selectedMapRegion,
   trendingRegions,
+  zoom,
 }: DesktopSearchMapViewProps) {
   return (
     <section className="hidden h-dvh w-full bg-[var(--search-page-bg)] desktop:flex">
@@ -439,10 +417,12 @@ function DesktopSearchMapView({
       <div className="relative min-w-0 flex-1 overflow-hidden">
         <NaverMapCanvas
           center={mapCenter}
+          centerUpdateKey={mapCenterUpdateKey}
           currentLocation={currentLocation}
           onRegionSelect={onMapRegionSelect}
+          onViewportChange={onViewportChange}
           regions={mapRegions}
-          selectedRegionCode={selectedMapRegion?.region_code}
+          zoom={zoom}
         />
         <FloatingActionButton
           className="absolute right-5 bottom-11 z-30"

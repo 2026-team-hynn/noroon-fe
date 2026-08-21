@@ -1,11 +1,17 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+
+import RankingsView from "@/components/rankings/RankingsView";
+
+export const metadata: Metadata = {
+  title: "서울 노른자 랭킹 | NOROON",
+};
 
 /**
  * @component RankingsPage
  *
- * @returns {never} - 랭킹 기본 상태 확인 경로로 이동합니다.
- * @author 송은지
+ * @returns {JSX.Element} - 기본 랭킹 화면입니다.
+ * @author 목소연
  */
 export default function RankingsPage() {
-  redirect("/rankings/default");
+  return <RankingsView state="default" />;
 }

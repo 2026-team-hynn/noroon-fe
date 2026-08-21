@@ -20,7 +20,7 @@ const RANKING_PAGE_STATES: readonly RankingPageState[] = ["default", "error"];
  *
  * @param {RankingsStatePageProps} props - 확인할 랭킹 화면 상태입니다.
  * @returns {Promise<JSX.Element>} - 값이 있거나 검색 오류인 랭킹 화면입니다.
- * @author 송은지
+ * @author 목소연
  */
 export default async function RankingsStatePage({
   params,
