@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import Button from "@/components/common/Button";
 import MenuBar from "@/components/common/MenuBar";
@@ -12,21 +12,17 @@ import TurtleImage from "@/src/assets/character/img_char_seaturtle.png";
 import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcDownload from "@/src/assets/icon/ic_download.svg";
 import IcShare from "@/src/assets/icon/ic_share.svg";
+import { COLORS } from "@/src/lib/colors";
+import { downloadElementAsImage } from "@/src/lib/downloadElementAsImage";
+import { getOnboardingSetup } from "@/src/lib/onboarding";
 import { ROUTES } from "@/src/lib/routes";
+import { getStoredSession } from "@/src/lib/session";
+import type { OnboardingDetailResponse } from "@/src/types/onboarding";
 import type {
+  RecommendationRegion,
   RecommendationPageStatus,
   RecommendationSummary,
 } from "@/src/types/recommendation";
-
-/**
- * 데스크탑 지도 이미지 표시 클래스
- *
- * 원본 이미지(custom-result-map.png)의 특정 영역만 노출시키기 위해
- * 이미지를 확대(406.4%, 122.64%)하고 위치를 조정(-4.73%, -59.67%)합니다.
- * @note 이 값들은 디자인에서 정의된 정확한 값이므로 변경하면 안 됩니다.
- */
-const MAP_IMAGE_CLASS =
-  "absolute h-[406.4%] max-w-none w-[122.64%] left-[-4.73%] top-[-59.67%]";
 
 /**
  * @component CustomResultsView
@@ -36,7 +32,11 @@ const MAP_IMAGE_CLASS =
  */
 export default function CustomResultsView() {
   const router = useRouter();
+  const desktopCaptureRef = useRef<HTMLDivElement | null>(null);
+  const mobileCaptureRef = useRef<HTMLDivElement | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [onboardingSetup, setOnboardingSetup] =
+    useState<OnboardingDetailResponse | null>(null);
   const [status, setStatus] = useState<RecommendationPageStatus>({
     state: "loading",
     data: null,
@@ -69,11 +69,56 @@ export default function CustomResultsView() {
     };
   }, [reloadKey]);
 
+  useEffect(() => {
+    let active = true;
+    const storedSession = getStoredSession();
+
+    if (!storedSession) {
+      return;
+    }
+
+    getOnboardingSetup(storedSession.sessionId)
+      .then((setup) => {
+        if (active) {
+          setOnboardingSetup(setup);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setOnboardingSetup(null);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const goHome = () => router.push(ROUTES.home);
   const goDetail = (regionId: string) =>
     router.push(`/regions/${encodeURIComponent(regionId)}`, { scroll: true });
   const goMap = (regionId: string) =>
-    router.push(`${ROUTES.home}?region=${encodeURIComponent(regionId)}`);
+    router.push(`${ROUTES.home}?region=${encodeURIComponent(regionId)}&focus=region`);
+  const handleDownloadImage = async () => {
+    const captureElement =
+      window.innerWidth >= 1024
+        ? desktopCaptureRef.current
+        : mobileCaptureRef.current;
+
+    if (!captureElement) {
+      return;
+    }
+
+    try {
+      await downloadElementAsImage({
+        backgroundColor: COLORS.gray[800],
+        element: captureElement,
+        fileName: `noroon-custom-results-${createDownloadDateStamp()}.png`,
+      });
+    } catch (error) {
+      console.error("결과 화면 이미지 저장에 실패했습니다.", error);
+    }
+  };
   const handleShare = async () => {
     const shareData = {
       title: "나만의 노른자 동네",
@@ -110,6 +155,7 @@ export default function CustomResultsView() {
   }
 
   const { regions, summary } = status.data;
+  const targetStationLabel = createTargetStationLabel(onboardingSetup);
 
   return (
     <main className="h-dvh overflow-hidden bg-gray-800 text-white desktop:min-w-[1024px]">
@@ -132,7 +178,7 @@ export default function CustomResultsView() {
           </button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-4">
-          <div className="flex flex-col gap-[52px] pb-7">
+          <div className="flex flex-col gap-[52px] pb-7" ref={mobileCaptureRef}>
             <ResultHero mobile summary={summary} />
             <section className="flex flex-col gap-7">
               <ResultDivider title={summary.title} />
@@ -142,11 +188,13 @@ export default function CustomResultsView() {
                     averageRent={region.averageRent}
                     categoryScores={region.categoryScores}
                     className="!max-w-none"
-                    destinationLabel={region.destinationLabel}
+                    destinationLabel={
+                      targetStationLabel ?? region.destinationLabel
+                    }
                     districtName={region.districtName}
                     key={region.id}
-                    onDetailClick={() => goDetail(region.id)}
-                    onMapClick={() => goMap(region.id)}
+                    onDetailClick={() => goDetail(getRecommendationRegionCode(region))}
+                    onMapClick={() => goMap(getRecommendationRegionCode(region))}
                     rank={region.rank}
                     regionName={region.regionName}
                     theme="dark"
@@ -159,7 +207,11 @@ export default function CustomResultsView() {
           </div>
         </div>
         <div className="sticky bottom-0 z-30 shrink-0 bg-gray-800 px-4 pt-2 pb-6">
-          <ResultActions onHome={goHome} onShare={handleShare} />
+          <ResultActions
+            onDownload={handleDownloadImage}
+            onHome={goHome}
+            onShare={handleShare}
+          />
         </div>
       </div>
 
@@ -171,7 +223,10 @@ export default function CustomResultsView() {
         />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-[100px] pb-10">
-            <div className="flex w-full flex-col items-center gap-[100px]">
+            <div
+              className="flex w-full flex-col items-center gap-[100px]"
+              ref={desktopCaptureRef}
+            >
               <ResultHero summary={summary} />
               <section className="flex w-full flex-col items-center gap-10">
                 <ResultDivider title={summary.title} />
@@ -181,16 +236,19 @@ export default function CustomResultsView() {
                       averageRent={region.averageRent}
                       categoryScores={region.categoryScores}
                       className="mx-auto"
-                      destinationLabel={region.destinationLabel}
+                      destinationLabel={
+                        targetStationLabel ?? region.destinationLabel
+                      }
                       districtName={region.districtName}
                       eggScore={region.eggScore}
                       key={region.id}
                       layout="desktop"
-                      mapImageAlt={region.mapImageAlt}
-                      mapImageClassName={MAP_IMAGE_CLASS}
-                      mapImageSrc={region.mapImageSrc}
-                      onDetailClick={() => goDetail(region.id)}
-                      onMapClick={() => goMap(region.id)}
+                      mapRegionCode={getRecommendationRegionCode(region)}
+                      mapRegionName={region.regionName}
+                      onDetailClick={() =>
+                        goDetail(getRecommendationRegionCode(region))
+                      }
+                      onMapClick={() => goMap(getRecommendationRegionCode(region))}
                       rank={region.rank}
                       regionName={region.regionName}
                       travelTime={region.travelTime}
@@ -202,12 +260,80 @@ export default function CustomResultsView() {
             </div>
           </div>
           <div className="sticky bottom-0 z-30 shrink-0 bg-gray-800 px-4 py-5">
-            <ResultActions desktop onHome={goHome} onShare={handleShare} />
+            <ResultActions
+              desktop
+              onDownload={handleDownloadImage}
+              onHome={goHome}
+              onShare={handleShare}
+            />
           </div>
         </div>
       </div>
     </main>
   );
+}
+
+/**
+ * @function createDownloadDateStamp
+ *
+ * @returns {string} - 다운로드 파일명에 사용할 날짜/시간 문자열입니다.
+ * @example createDownloadDateStamp()
+ * @author 목소연
+ */
+function createDownloadDateStamp(): string {
+  const now = new Date();
+  const datePart = new Intl.DateTimeFormat("ko-KR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  })
+    .format(now)
+    .replaceAll(". ", "")
+    .replace(".", "");
+  const timePart = new Intl.DateTimeFormat("ko-KR", {
+    hour: "2-digit",
+    hour12: false,
+    minute: "2-digit",
+    second: "2-digit",
+  })
+    .format(now)
+    .replaceAll(":", "");
+
+  return `${datePart}-${timePart}`;
+}
+
+/**
+ * @function getRecommendationRegionCode
+ *
+ * @param {RecommendationRegion} region - 추천 결과 지역 정보입니다.
+ * @returns {string} - 지도/상세 라우팅에 사용할 법정동 코드입니다.
+ * @example getRecommendationRegionCode(region)
+ * @note 실제 API 연동 전까지 id fallback을 유지합니다.
+ * @author 목소연
+ */
+function getRecommendationRegionCode(region: RecommendationRegion): string {
+  return region.regionCode || region.id;
+}
+
+/**
+ * @function createTargetStationLabel
+ *
+ * @param {OnboardingDetailResponse | null} setup - 사용자의 초기 설정 정보입니다.
+ * @returns {string | null} - 추천 카드에 표시할 기준 역 라벨입니다.
+ * @example createTargetStationLabel(setup)
+ * @note 기준 역을 선택하지 않은 경우 추천 응답의 기본 라벨을 유지합니다.
+ * @author 목소연
+ */
+function createTargetStationLabel(
+  setup: OnboardingDetailResponse | null,
+): string | null {
+  const stationName = setup?.target_station?.station_name;
+
+  if (!stationName) {
+    return null;
+  }
+
+  return `${stationName}까지`;
 }
 
 interface ResultStateViewProps {
@@ -284,10 +410,11 @@ function ResultHero({ mobile = false, summary }: ResultHeroProps) {
       </div>
       <Image
         alt={summary.persona.imageAlt}
-        className="size-[168px]"
+        className="size-[168px] object-contain"
         height={168}
         priority
         src={TurtleImage}
+        unoptimized
         width={168}
       />
       <p
@@ -331,12 +458,14 @@ function ResultDivider({ title }: { title: string }) {
 
 interface ResultActionsProps {
   desktop?: boolean;
+  onDownload: () => void;
   onHome: () => void;
   onShare: () => void;
 }
 
 function ResultActions({
   desktop = false,
+  onDownload,
   onHome,
   onShare,
 }: ResultActionsProps) {
@@ -353,6 +482,7 @@ function ResultActions({
             strokeWidth={1.2}
           />
         }
+        onClick={onDownload}
         size="l"
         state="icon"
         variant="outline"

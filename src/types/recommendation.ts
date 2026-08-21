@@ -24,6 +24,7 @@ export interface CategoryScores {
  */
 export interface RecommendationRegion {
   id: string;
+  regionCode: string;
   rank: number;
   regionName: string;
   districtName: string;
