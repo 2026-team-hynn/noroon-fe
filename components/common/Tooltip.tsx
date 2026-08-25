@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type HTMLAttributes,
 } from "react";
 
 import IcEgg from "@/src/assets/icon/ic_egg.svg";
@@ -17,6 +18,7 @@ import InfoButton from "./InfoButton";
 
 type TooltipVariant = "dark" | "light" | "dark-left";
 type TooltipArrowAlign = "start" | "center" | "end";
+type TooltipDisplay = "triggered" | "inline";
 
 interface TooltipProps {
   content: string;
@@ -28,6 +30,20 @@ interface TooltipProps {
   arrowAlign?: TooltipArrowAlign;
   triggerLabel?: string;
   className?: string;
+  display?: TooltipDisplay;
+  textAlign?: "left" | "center";
+}
+
+interface TooltipBubbleProps extends Omit<
+  HTMLAttributes<HTMLDivElement>,
+  "children"
+> {
+  content: string;
+  variant?: "dark" | "light";
+  showArrow?: boolean;
+  positionedArrow?: boolean;
+  className?: string;
+  textClassName?: string;
 }
 
 const LEFT_ARROW_POSITION_CLASS: Record<TooltipArrowAlign, string> = {
@@ -65,6 +81,66 @@ const ICON_TO_ARROW_TIP_GAP = 4;
 const ARROW_SVG_TOP_INSET = 2;
 const ROTATED_ARROW_TIP_INSET = 1;
 const NEIGHBORHOOD_TAG_GAP = 8;
+const TOOLTIP_VIEWPORT_GAP = 8;
+
+/**
+ * @component TooltipBubble
+ *
+ * @param {TooltipBubbleProps} props - 툴팁 본문과 꼬리 표시 옵션입니다.
+ * @returns {JSX.Element} - 트리거와 분리해 사용할 수 있는 공통 툴팁 말풍선입니다.
+ * @example <TooltipBubble content="카테고리 설명" />
+ * @note Tooltip과 상시 노출 안내 영역이 동일한 시각 스타일을 공유할 때 사용합니다.
+ * @author 송은지
+ */
+function TooltipBubble({
+  className = "",
+  content,
+  positionedArrow = false,
+  showArrow = true,
+  textClassName = "",
+  variant = "dark",
+  ...props
+}: TooltipBubbleProps) {
+  const isLight = variant === "light";
+
+  return (
+    <div
+      {...props}
+      className={`${
+        positionedArrow ? "relative pt-[14px]" : "flex flex-col items-center"
+      } ${className}`}
+    >
+      {showArrow && (
+        <span
+          aria-hidden="true"
+          className={
+            positionedArrow
+              ? "absolute top-0 left-[var(--tooltip-arrow-left)] flex h-[15px] w-[87px] items-end justify-center"
+              : "flex h-[15px] w-[87px] shrink-0 items-end justify-center"
+          }
+        >
+          <IcTooltipTail
+            className={`h-[13px] w-[15px] ${
+              positionedArrow ? "" : "translate-y-px"
+            } ${isLight ? "text-gray-200" : "text-gray-700"}`}
+            focusable="false"
+          />
+        </span>
+      )}
+      <div
+        className={`flex w-full min-w-0 items-center rounded-lg p-3 ${
+          isLight ? "bg-gray-200 text-black" : "bg-gray-700 text-white"
+        }`}
+      >
+        <span
+          className={`min-w-0 typo-body3-r-13 whitespace-pre-line [word-break:keep-all] [overflow-wrap:normal] ${textClassName}`}
+        >
+          {content}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 /**
  * @component Tooltip
@@ -81,8 +157,10 @@ export default function Tooltip({
   className = "",
   content,
   defaultOpen = false,
+  display = "triggered",
   onOpenChange,
   open,
+  textAlign = "left",
   triggerLabel = "정보 보기",
   variant = "dark",
 }: TooltipProps) {
@@ -97,6 +175,7 @@ export default function Tooltip({
   const isOpen = open ?? internalOpen;
   const isLight = variant === "light";
   const isLeft = variant === "dark-left";
+  const isInline = display === "inline";
 
   const setOpen = useCallback(
     (nextOpen: boolean) => {
@@ -110,7 +189,7 @@ export default function Tooltip({
   );
 
   useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || isInline) {
       return;
     }
 
@@ -133,7 +212,7 @@ export default function Tooltip({
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, setOpen]);
+  }, [isInline, isOpen, setOpen]);
 
   useEffect(() => {
     if (!isOpen || autoHideDuration === null) {
@@ -148,7 +227,7 @@ export default function Tooltip({
   }, [autoHideDuration, isOpen, setOpen]);
 
   useLayoutEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || isInline) {
       return;
     }
 
@@ -178,14 +257,26 @@ export default function Tooltip({
       const neighborhoodTag = textFrame?.nextElementSibling;
       const textFrameRect = textFrame?.getBoundingClientRect();
       const neighborhoodTagRect = neighborhoodTag?.getBoundingClientRect();
+      const comparisonTags = Array.from(
+        textFrame?.closest("dl")?.querySelectorAll("dd") ?? [],
+      );
+      const leftmostTagPosition = comparisonTags.reduce(
+        (leftmost, tag) => Math.min(leftmost, tag.getBoundingClientRect().left),
+        Number.POSITIVE_INFINITY,
+      );
       const textFrameLeft = textFrameRect?.left ?? PAGE_FRAME_MARGIN;
       const left = textFrameLeft - rootRect.left;
       const iconCenterX = iconRect.left + iconRect.width / 2;
+      const tagBoundary = Number.isFinite(leftmostTagPosition)
+        ? leftmostTagPosition - NEIGHBORHOOD_TAG_GAP
+        : neighborhoodTagRect
+          ? neighborhoodTagRect.left - NEIGHBORHOOD_TAG_GAP
+          : Number.POSITIVE_INFINITY;
+      const viewportBoundary = window.innerWidth - TOOLTIP_VIEWPORT_GAP;
+      const rightBoundary = Math.min(tagBoundary, viewportBoundary);
       const maxWidth = Math.max(
         ARROW_TRACK_WIDTH,
-        (neighborhoodTagRect?.left ?? window.innerWidth - PAGE_FRAME_MARGIN) -
-          NEIGHBORHOOD_TAG_GAP -
-          textFrameLeft,
+        rightBoundary - textFrameLeft,
       );
       const rawArrowTrackLeft = Math.max(
         iconCenterX - textFrameLeft - ARROW_TRACK_HALF_WIDTH,
@@ -217,7 +308,7 @@ export default function Tooltip({
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [isLeft, isOpen]);
+  }, [isInline, isLeft, isOpen]);
 
   const backgroundClass = isLight ? "bg-gray-200" : "bg-gray-700";
   const textClass = isLight ? "text-black" : "text-white";
@@ -232,6 +323,21 @@ export default function Tooltip({
         "--tooltip-min-width": `${topPosition?.minWidth ?? 0}px`,
         "--tooltip-top": `${topPosition?.top ?? 0}px`,
       };
+
+  if (isInline) {
+    if (!isOpen) return null;
+
+    return (
+      <TooltipBubble
+        aria-live="polite"
+        className={className}
+        content={content}
+        role="tooltip"
+        textClassName={textAlign === "center" ? "w-full text-center" : ""}
+        variant={isLight ? "light" : "dark"}
+      />
+    );
+  }
 
   return (
     <div
@@ -252,7 +358,7 @@ export default function Tooltip({
             className={`absolute z-20 ${
               isLeft
                 ? `left-[var(--tooltip-left)] pl-[14px] ${LEFT_TOOLTIP_POSITION_CLASS[arrowAlign]}`
-                : "top-[var(--tooltip-top)] left-[var(--tooltip-left)] w-max min-w-[var(--tooltip-min-width)] max-w-[var(--tooltip-max-width)] pt-[14px]"
+                : "top-[var(--tooltip-top)] left-[var(--tooltip-left)] w-max min-w-[var(--tooltip-min-width)] max-w-[var(--tooltip-max-width)]"
             }`}
             id={tooltipId}
             role="tooltip"
@@ -268,37 +374,28 @@ export default function Tooltip({
                 />
               </span>
             ) : (
-              <span
-                aria-hidden="true"
-                className="absolute top-0 left-[var(--tooltip-arrow-left)] flex h-[15px] w-[87px] items-end justify-center"
-              >
-                <IcTooltipTail
-                  className={`h-[13px] w-[15px] ${
-                    isLight ? "text-gray-200" : "text-gray-700"
-                  }`}
-                  focusable="false"
-                />
-              </span>
+              <TooltipBubble
+                className="w-full"
+                content={content}
+                positionedArrow
+                variant={isLight ? "light" : "dark"}
+              />
             )}
 
-            <div
-              className={`flex items-center rounded-lg p-3 ${backgroundClass} ${textClass} ${
-                isLeft
-                  ? "w-max max-w-[calc(100vw-32px)]"
-                  : "w-max min-w-full max-w-full"
-              } ${isLeft ? "gap-1" : ""}`}
-            >
-              {isLeft && (
+            {isLeft && (
+              <div
+                className={`flex w-max max-w-[calc(100vw-32px)] items-center gap-1 rounded-lg p-3 ${backgroundClass} ${textClass}`}
+              >
                 <IcEgg
                   aria-hidden="true"
                   className="size-6 shrink-0"
                   focusable="false"
                 />
-              )}
-              <span className="typo-body3-r-13 whitespace-pre-line">
-                {content}
-              </span>
-            </div>
+                <span className="min-w-0 typo-body3-r-13 whitespace-pre-line [word-break:keep-all] [overflow-wrap:normal]">
+                  {content}
+                </span>
+              </div>
+            )}
           </div>
         )}
     </div>

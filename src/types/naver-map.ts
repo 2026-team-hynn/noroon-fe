@@ -1,0 +1,90 @@
+export interface NaverMapLatLng {
+  lat(): number;
+  lng(): number;
+}
+
+export interface NaverMap {
+  getCenter(): NaverMapLatLng;
+  getZoom(): number;
+  panTo?(latLng: NaverMapLatLng): void;
+  refresh(): void;
+  setCenter(latLng: NaverMapLatLng): void;
+  setZoom(zoom: number): void;
+}
+
+export interface NaverMapListener {
+  remove(): void;
+}
+
+export interface NaverMapPolygon {
+  setMap(map: NaverMap | null): void;
+  setOptions(options: Partial<NaverMapPolygonOptions>): void;
+}
+
+export interface NaverMapMarker {
+  setMap(map: NaverMap | null): void;
+}
+
+export interface NaverMapPoint {
+  x: number;
+  y: number;
+}
+
+export interface NaverMapMarkerOptions {
+  map: NaverMap;
+  position: NaverMapLatLng;
+  icon?: {
+    content: string;
+    anchor?: NaverMapPoint;
+  };
+  zIndex?: number;
+}
+
+export interface NaverMapPolygonOptions {
+  map: NaverMap;
+  paths: NaverMapLatLng[][];
+  fillColor: string;
+  fillOpacity: number;
+  strokeColor: string;
+  strokeOpacity: number;
+  strokeWeight: number;
+  clickable: boolean;
+}
+
+export interface NaverMapOptions {
+  center: NaverMapLatLng;
+  zoom: number;
+  minZoom?: number;
+  zoomControl?: boolean;
+  scaleControl?: boolean;
+  logoControl?: boolean;
+  mapDataControl?: boolean;
+}
+
+export interface NaverMapsNamespace {
+  LatLng: new (lat: number, lng: number) => NaverMapLatLng;
+  Point: new (x: number, y: number) => NaverMapPoint;
+  Map: new (element: HTMLElement, options: NaverMapOptions) => NaverMap;
+  Marker: new (options: NaverMapMarkerOptions) => NaverMapMarker;
+  Polygon: new (options: NaverMapPolygonOptions) => NaverMapPolygon;
+  Event: {
+    addListener(
+      target: NaverMap | NaverMapMarker | NaverMapPolygon,
+      eventName: string,
+      listener: () => void,
+    ): NaverMapListener;
+    removeListener(listener: NaverMapListener): void;
+  };
+}
+
+export interface NaverGlobal {
+  maps: NaverMapsNamespace;
+}
+
+declare global {
+  interface Window {
+    naver?: NaverGlobal;
+    navermap_authFailure?: () => void;
+    noroonNaverMapReady?: () => void;
+  }
+}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import PageShell from "@/components/common/PageShell";
+import CompareView from "@/components/compare/CompareView";
 
 export const metadata: Metadata = {
   title: "지역 비교 | NOROON",
@@ -14,11 +14,5 @@ export const metadata: Metadata = {
  * @author 목소연
  */
 export default function ComparePage() {
-  return (
-    <PageShell
-      description="2~3개의 지역을 비교함에 담아 점수, 교통, 예산, 생활 조건을 비교하는 화면입니다."
-      eyebrow="COMPARE"
-      title="지역 비교"
-    />
-  );
+  return <CompareView />;
 }

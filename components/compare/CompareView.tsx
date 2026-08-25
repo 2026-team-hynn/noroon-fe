@@ -1,0 +1,635 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+import Button from "@/components/common/Button";
+import CompareResultChip from "@/components/common/CompareResultChip";
+import type { CompareBarItem } from "@/components/common/CompareBar";
+import MenuBar from "@/components/common/MenuBar";
+import Tooltip from "@/components/common/Tooltip";
+import { useCompareItems } from "@/providers/CompareItemsProvider";
+import IcBack from "@/src/assets/icon/ic_back.svg";
+import IcDownload from "@/src/assets/icon/ic_download.svg";
+import IcErrorX from "@/src/assets/icon/ic_error_x.svg";
+import IcShare from "@/src/assets/icon/ic_share.svg";
+import { createComparison, getComparison } from "@/src/apis/comparison";
+import { COLORS } from "@/src/lib/colors";
+import { getOnboardingSetup } from "@/src/lib/onboarding";
+import {
+  COMPARISON_METRICS,
+  EMPTY_SLOT_COUNT,
+  getBestComparisonRegionId,
+} from "@/src/lib/comparison";
+import { downloadElementAsImage } from "@/src/lib/downloadElementAsImage";
+import { ROUTES } from "@/src/lib/routes";
+import { getStoredSession } from "@/src/lib/session";
+import type {
+  ComparisonCategory,
+  ComparisonMetric,
+  ComparisonPageStatus,
+  ComparisonRegion,
+  CompareRegionCount,
+} from "@/src/types/comparison";
+
+export type CompareViewProps = {
+  regionCount?: CompareRegionCount;
+};
+
+const COMPARISON_CATEGORY_META: ComparisonCategory[] = [
+  {
+    key: "traffic",
+    label: "교통",
+    winnerRegionName: "",
+    description:
+      "출퇴근 시간 밀집도와 버스 정류장 개수를 기반으로 대중교통이 얼마나 편리한지를 나타내요.",
+  },
+  {
+    key: "convenience",
+    label: "생활 편의",
+    winnerRegionName: "",
+    description:
+      "편의시설과 생활 인프라의 접근성을 바탕으로 일상생활이 얼마나 편리한지를 나타내요.",
+  },
+  {
+    key: "safety",
+    label: "안전",
+    winnerRegionName: "",
+    description:
+      "치안 시설과 신고 데이터를 바탕으로 지역의 생활 안전 수준을 나타내요.",
+  },
+  {
+    key: "noise",
+    label: "소음",
+    winnerRegionName: "",
+    description:
+      "생활·교통 소음 관련 데이터를 바탕으로 주거 환경의 정숙도를 나타내요.",
+  },
+];
+
+/**
+ * @component CompareView
+ * @description 비교함에 담긴 지역들의 핵심 지표와 AI 요약을 비교하는 화면입니다.
+ * @param {CompareViewProps} props - 비교 페이지 설정입니다.
+ * @returns {JSX.Element}
+ * @author 목소연
+ */
+export default function CompareView({ regionCount = 3 }: CompareViewProps) {
+  const router = useRouter();
+  const captureRef = useRef<HTMLDivElement | null>(null);
+  const compareItems = useCompareItems((state) => state.items);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [targetStationName, setTargetStationName] = useState("기준 역");
+  const [status, setStatus] = useState<ComparisonPageStatus>({
+    state: "loading",
+    error: null,
+    data: null,
+  });
+
+  useEffect(() => {
+    const loadComparison = async () => {
+      try {
+        const storedSession = getStoredSession();
+        const regionCodes = compareItems.map((item) => item.id);
+
+        if (storedSession) {
+          getOnboardingSetup(storedSession.sessionId)
+            .then((setup) => {
+              setTargetStationName(
+                setup.target_station?.station_name.replace(/역$/, "") ??
+                  "기준 역",
+              );
+            })
+            .catch(() => undefined);
+        }
+
+        if (regionCodes.length < 2) {
+          const data = hydrateComparisonRegionLabels(
+            await getComparison(`mock_${regionCodes.join(",")}`),
+            compareItems,
+          );
+
+          setStatus({
+            state: "empty",
+            error: null,
+            data,
+          });
+          return;
+        }
+
+        const comparison = await createComparison({
+          session_id: storedSession?.sessionId,
+          region_codes: regionCodes,
+        });
+        const data = hydrateComparisonRegionLabels(
+          await getComparison(comparison.comparison_id),
+          compareItems,
+        );
+
+        setStatus({
+          state: "success",
+          error: null,
+          data,
+        });
+      } catch (error) {
+        setStatus({
+          state: "error",
+          error: error instanceof Error ? error : new Error("Unknown error"),
+          data: null,
+        });
+      }
+    };
+
+    loadComparison();
+  }, [compareItems, reloadKey]);
+
+  const regions = status.data?.regions ?? [];
+  const metrics = useMemo(
+    () =>
+      COMPARISON_METRICS.map((metric) =>
+        metric.key === "commute_minutes"
+          ? {
+              ...metric,
+              label: `${targetStationName}까지 소요 시간`,
+            }
+          : metric,
+      ),
+    [targetStationName],
+  );
+
+  const openRegionOnMap = (regionCode: string) => {
+    router.push(`${ROUTES.home}?region=${encodeURIComponent(regionCode)}`);
+  };
+
+  const handleShare = async () => {
+    if (navigator.share) {
+      await navigator.share({
+        title: "노른 지역 비교",
+        text: `${regions.map((region) => region.region_name).join(", ")} 비교 결과`,
+        url: window.location.href,
+      });
+      return;
+    }
+
+    await navigator.clipboard.writeText(window.location.href);
+  };
+
+  const handleDownloadImage = async () => {
+    if (!captureRef.current) {
+      return;
+    }
+
+    try {
+      await downloadElementAsImage({
+        backgroundColor: COLORS.gray[800],
+        element: captureRef.current,
+        fileName: `noroon-compare-${createCompareDownloadDateStamp()}.png`,
+      });
+    } catch (error) {
+      console.error("비교 결과 이미지 저장에 실패했습니다.", error);
+    }
+  };
+
+  if (status.state === "loading") {
+    return <ComparisonStateView state="loading" />;
+  }
+
+  if (status.state === "error") {
+    return (
+      <ComparisonStateView
+        onRetry={() => {
+          setStatus({ state: "loading", data: null, error: null });
+          setReloadKey((key) => key + 1);
+        }}
+        state="error"
+      />
+    );
+  }
+
+  const canCompare = status.state === "success" && regions.length > 1;
+  const slotCount = regionCount === 2 ? 2 : EMPTY_SLOT_COUNT;
+
+  return (
+    <div className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]">
+      <MenuBar
+        activeItem="compare"
+        className="hidden h-dvh min-h-0 desktop:sticky desktop:top-0 desktop:flex"
+        theme="dark"
+      />
+
+      <main className="flex min-h-dvh min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-12 items-center bg-gray-800 px-1 desktop:hidden">
+          <button
+            aria-label="이전 페이지로 이동"
+            className="flex h-11 w-9 items-center justify-center text-white"
+            onClick={() => router.back()}
+            type="button"
+          >
+            <IcBack
+              aria-hidden="true"
+              className="size-5 stroke-current"
+              focusable="false"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+            />
+          </button>
+        </header>
+
+        <div className="mx-auto flex w-full flex-1 flex-col px-4 pb-24 pt-4 desktop:h-dvh desktop:w-[908px] desktop:max-w-none desktop:justify-center desktop:px-0 desktop:pb-[128px] desktop:pt-10">
+          <div
+            className="grid flex-1 content-start gap-10 desktop:max-h-[533px] desktop:grid-cols-[404px_404px] desktop:gap-[100px]"
+            ref={captureRef}
+          >
+            <section aria-label="지역별 주요 지표 비교" className="min-w-0">
+              <CompareChips
+                onSelect={openRegionOnMap}
+                regions={regions}
+                slotCount={slotCount}
+              />
+              <div className="mt-6 grid gap-4">
+                {metrics.map((metric) => (
+                  <ComparisonRow
+                    key={metric.key}
+                    metric={metric}
+                    regions={regions}
+                    slotCount={slotCount}
+                  />
+                ))}
+              </div>
+            </section>
+
+            {canCompare ? (
+              <section className="grid content-start gap-10">
+                <CategorySummary data={status.data} />
+                <AiSummary summary={status.data.ai_summary} />
+              </section>
+            ) : (
+              <EmptyComparisonPanel />
+            )}
+          </div>
+
+          <CompareActions
+            canCompare={canCompare}
+            onDownload={handleDownloadImage}
+            onBrowse={() => router.push(ROUTES.home)}
+            onHome={() => router.push(ROUTES.home)}
+            onShare={handleShare}
+          />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+interface CompareChipsProps {
+  onSelect: (regionCode: string) => void;
+  regions: ComparisonRegion[];
+  slotCount: number;
+}
+
+function CompareChips({ onSelect, regions, slotCount }: CompareChipsProps) {
+  const slots = Array.from({ length: slotCount }, (_, index) =>
+    regions[index] ? { region: regions[index], empty: false } : { empty: true },
+  );
+
+  return (
+    <div
+      className={`grid gap-2 ${slotCount === 2 ? "grid-cols-2" : "grid-cols-3"}`}
+    >
+      {slots.map((slot, index) =>
+        slot.region ? (
+          <CompareResultChip
+            aria-label={`${slot.region.region_name} 지도에서 보기`}
+            className="w-full min-w-0"
+            key={slot.region.region_code}
+            label={slot.region.region_name}
+            onClick={() => onSelect(slot.region!.region_code)}
+          />
+        ) : (
+          <CompareResultChip
+            className="w-full min-w-0"
+            empty
+            key={`empty-${index}`}
+            label={`${index + 1}번째 지역`}
+          />
+        ),
+      )}
+    </div>
+  );
+}
+
+interface ComparisonRowProps {
+  metric: ComparisonMetric;
+  regions: ComparisonRegion[];
+  slotCount: number;
+}
+
+function ComparisonRow({ metric, regions, slotCount }: ComparisonRowProps) {
+  const highlightedRegionCode = getBestComparisonRegionId(regions, metric);
+
+  return (
+    <div className="grid gap-1">
+      <h2 className="flex h-8 items-center justify-center rounded bg-gray-700 px-2 text-center typo-body1-r-15">
+        {metric.label}
+      </h2>
+      <div
+        className={`grid h-10 ${slotCount === 2 ? "grid-cols-2" : "grid-cols-3"}`}
+      >
+        {Array.from({ length: slotCount }, (_, index) => {
+          const region = regions[index];
+          const value = region?.[metric.key];
+          const isBest = region?.region_code === highlightedRegionCode;
+          const valueClassName =
+            value === undefined
+              ? "typo-body1-sb-15 text-white"
+              : `typo-body1-m-15 ${isBest ? "text-pri-500" : "text-white"}`;
+
+          return (
+            <span
+              className={`flex items-center justify-center ${valueClassName}`}
+              key={region?.region_code ?? `empty-${index}`}
+            >
+              {value === undefined ? "?" : `${value}${metric.suffix}`}
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+interface CategorySummaryProps {
+  data: NonNullable<ComparisonPageStatus["data"]>;
+}
+
+function CategorySummary({ data }: CategorySummaryProps) {
+  return (
+    <section aria-labelledby="category-summary-title">
+      <h2 className="mb-4 typo-head2-m-20" id="category-summary-title">
+        카테고리별 Top 1
+      </h2>
+      <dl className="grid gap-1">
+        {COMPARISON_CATEGORY_META.map((category) => (
+          <div
+            className="flex h-11 items-center justify-between gap-4"
+            key={category.key}
+          >
+            <dt className="flex min-w-0 items-center">
+              <span className="typo-body1-r-15">{category.label}</span>
+              <Tooltip
+                autoHideDuration={null}
+                content={category.description}
+                triggerLabel={`${category.label} 설명 보기`}
+                variant="light"
+              />
+            </dt>
+            <dd className="shrink-0 rounded bg-gray-700 px-2 py-1 text-white typo-body1-r-15">
+              {data.category_top_regions[category.key] ?? "-"}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+interface AiSummaryProps {
+  summary: string;
+}
+
+function AiSummary({ summary }: AiSummaryProps) {
+  const paragraphs = summary.split("\n").filter(Boolean);
+
+  return (
+    <section aria-labelledby="ai-summary-title">
+      <h2 className="mb-5 typo-head2-m-20" id="ai-summary-title">
+        AI 비교 요약
+      </h2>
+      <div className="grid gap-2 text-gray-300 typo-body1-r-15">
+        {paragraphs.map((paragraph) => (
+          <p key={paragraph}>{paragraph}</p>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+interface ComparisonStateViewProps {
+  onRetry?: () => void;
+  state: "loading" | "error";
+}
+
+function ComparisonStateView({ onRetry, state }: ComparisonStateViewProps) {
+  return (
+    <div className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]">
+      <MenuBar
+        activeItem="compare"
+        className="hidden h-dvh min-h-0 desktop:sticky desktop:top-0 desktop:flex"
+        theme="dark"
+      />
+      <main
+        aria-live="polite"
+        className="flex min-h-dvh min-w-0 flex-1 flex-col items-center justify-center gap-6 px-4 text-center"
+        role="status"
+      >
+        {state === "error" && (
+          <IcErrorX aria-hidden="true" className="size-14" />
+        )}
+        <p className="text-gray-300 typo-body1-r-15">
+          {state === "loading"
+            ? "비교 결과를 불러오는 중입니다."
+            : "비교 결과를 불러올 수 없습니다."}
+        </p>
+        {state === "error" && onRetry && (
+          <Button onClick={onRetry} size="l" variant="pri">
+            다시 시도
+          </Button>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function EmptyComparisonPanel() {
+  return (
+    <section className="flex min-h-56 flex-col items-center justify-center px-6 text-center desktop:h-[533px] desktop:min-h-0 desktop:rounded-xl desktop:bg-gray-700">
+      <IcErrorX
+        aria-hidden="true"
+        className="hidden desktop:mb-2.5 desktop:block desktop:size-[100px]"
+      />
+      <p className="text-gray-300 typo-body1-r-15">
+        아직 비교할 동네가 없어요.
+        <br />
+        관심 있는 동네를 비교함에 담아보세요.
+      </p>
+    </section>
+  );
+}
+
+interface CompareActionsProps {
+  canCompare: boolean;
+  onDownload: () => void;
+  onBrowse: () => void;
+  onHome: () => void;
+  onShare: () => void;
+}
+
+function CompareActions({
+  canCompare,
+  onDownload,
+  onBrowse,
+  onHome,
+  onShare,
+}: CompareActionsProps) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 desktop:left-[84px] desktop:px-0 desktop:pb-10 desktop:pt-3">
+      <div className="mx-auto flex w-full gap-2 desktop:w-[572px]">
+        {canCompare ? (
+          <>
+            <Button
+              aria-label="비교 결과 다운로드"
+              leftIcon={
+                <IcDownload
+                  aria-hidden="true"
+                  className="size-5 stroke-current"
+                  focusable="false"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.2}
+                />
+              }
+              onClick={onDownload}
+              size="l"
+              state="icon"
+              variant="outline"
+            />
+            <Button
+              aria-label="비교 결과 공유"
+              leftIcon={
+                <IcShare
+                  aria-hidden="true"
+                  className="size-5 stroke-current"
+                  focusable="false"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.2}
+                />
+              }
+              onClick={onShare}
+              size="l"
+              state="icon"
+              variant="outline"
+            />
+            <Button
+              className="min-w-0 flex-1"
+              leftIcon={null}
+              onClick={onHome}
+              rightIcon={null}
+              size="l"
+              variant="pri"
+            >
+              홈으로
+            </Button>
+          </>
+        ) : (
+          <Button
+            className="w-full"
+            leftIcon={null}
+            onClick={onBrowse}
+            rightIcon={null}
+            size="l"
+            variant="pri"
+          >
+            동네 둘러보기
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * @function createCompareDownloadDateStamp
+ *
+ * @returns {string} - 비교 결과 이미지 파일명에 사용할 날짜/시간 문자열입니다.
+ * @example createCompareDownloadDateStamp()
+ * @author 목소연
+ */
+function createCompareDownloadDateStamp(): string {
+  const now = new Date();
+  const datePart = new Intl.DateTimeFormat("ko-KR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  })
+    .format(now)
+    .replaceAll(". ", "")
+    .replace(".", "");
+  const timePart = new Intl.DateTimeFormat("ko-KR", {
+    hour: "2-digit",
+    hour12: false,
+    minute: "2-digit",
+    second: "2-digit",
+  })
+    .format(now)
+    .replaceAll(":", "");
+
+  return `${datePart}-${timePart}`;
+}
+
+/**
+ * @function hydrateComparisonRegionLabels
+ *
+ * @param {NonNullable<ComparisonPageStatus["data"]>} data - 비교 결과 응답입니다.
+ * @param {CompareBarItem[]} compareItems - 비교함에 담긴 지역 상태입니다.
+ * @returns {NonNullable<ComparisonPageStatus["data"]>} - 비교함 라벨이 반영된 비교 결과입니다.
+ * @example hydrateComparisonRegionLabels(data, compareItems)
+ * @note mock 응답에 없는 region_code도 실제 비교함에 담은 지역명으로 시연할 수 있게 보정합니다.
+ * @author 목소연
+ */
+function hydrateComparisonRegionLabels(
+  data: NonNullable<ComparisonPageStatus["data"]>,
+  compareItems: CompareBarItem[],
+): NonNullable<ComparisonPageStatus["data"]> {
+  const labelMap = new Map(compareItems.map((item) => [item.id, item.label]));
+  const hydratedRegions = data.regions.map((region) => ({
+    ...region,
+    region_name: labelMap.get(region.region_code) ?? region.region_name,
+  }));
+
+  return {
+    ...data,
+    regions: hydratedRegions,
+    category_top_regions: createCategoryTopRegions(hydratedRegions),
+  };
+}
+
+function createCategoryTopRegions(
+  regions: ComparisonRegion[],
+): NonNullable<ComparisonPageStatus["data"]>["category_top_regions"] {
+  return COMPARISON_CATEGORY_META.reduce<
+    NonNullable<ComparisonPageStatus["data"]>["category_top_regions"]
+  >((topRegions, category) => {
+    const bestRegion = regions.reduce<ComparisonRegion | undefined>(
+      (best, region) => {
+        if (!best) {
+          return region;
+        }
+
+        const currentScore = region.scores[category.key] ?? 0;
+        const bestScore = best.scores[category.key] ?? 0;
+
+        return currentScore > bestScore ? region : best;
+      },
+      undefined,
+    );
+
+    return {
+      ...topRegions,
+      [category.key]: bestRegion?.region_name ?? "-",
+    };
+  }, {});
+}
+
+export type { CompareRegionCount };

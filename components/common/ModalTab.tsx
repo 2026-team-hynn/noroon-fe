@@ -30,7 +30,7 @@ export default function ModalTab({
     <button
       {...props}
       aria-selected={selected}
-      className={`typo-body1-m-15 rounded-lg px-3 py-2 text-center whitespace-nowrap text-gray-700 ${
+      className={`typo-body1-m-15 flex w-full items-center justify-start rounded-lg px-3 py-2 text-left whitespace-nowrap text-gray-700 ${
         selected
           ? "bg-gray-200"
           : "bg-white hover:bg-gray-100 active:bg-gray-200 focus-visible:bg-gray-200"

@@ -17,7 +17,7 @@ import EggScore from "./EggScore";
 
 type BottomSheetVariant = "map" | "onboarding";
 type BottomSheetState = "collapsed" | "default" | "long";
-type BottomSheetPresentation = "fixed" | "inline";
+type BottomSheetPresentation = "fixed" | "inline" | "contained";
 
 interface BottomSheetRegionData {
   regionName: string;
@@ -54,6 +54,7 @@ interface BottomSheetProps extends Omit<
   onDetailClick?: () => void;
   onMapClick?: () => void;
   compareButtonLabel?: string;
+  canExpandToLong?: boolean;
 }
 
 interface BottomSheetColorTokens {
@@ -101,13 +102,14 @@ const SHEET_HEIGHT_CLASS: Record<
   onboarding: {
     collapsed: "h-[180px]",
     default: "h-auto max-h-[min(411px,calc(100dvh-24px))]",
-    long: "h-[619px] max-h-[calc(100dvh-24px)]",
+    long: "h-auto max-h-[min(619px,calc(100dvh-24px))]",
   },
 };
 
 const SHEET_PRESENTATION_CLASS: Record<BottomSheetPresentation, string> = {
   fixed: "fixed inset-x-0 bottom-0 z-40 mx-auto",
   inline: "relative",
+  contained: "absolute inset-x-0 bottom-0 z-40 mx-auto",
 };
 
 /**
@@ -157,7 +159,9 @@ function getOnboardingDragHeight(
         : Math.min(startHeight, ONBOARDING_DEFAULT_HEIGHT);
   const maxHeight = canExpand
     ? ONBOARDING_LONG_HEIGHT
-    : Math.max(startHeight, COLLAPSED_VISIBLE_HEIGHT);
+    : currentState === "collapsed"
+      ? ONBOARDING_DEFAULT_HEIGHT
+      : Math.max(startHeight, COLLAPSED_VISIBLE_HEIGHT);
   const nextHeight = Math.min(
     Math.max(baseHeight - deltaY, COLLAPSED_VISIBLE_HEIGHT),
     maxHeight,
@@ -280,7 +284,7 @@ function getNextDragState(
   }
 
   if (deltaY < 0) {
-    return "long";
+    return currentState === "collapsed" ? "default" : "long";
   }
 
   if (currentState === "long") {
@@ -318,6 +322,7 @@ export default function BottomSheet({
   title,
   variant = "onboarding",
   compareButtonLabel,
+  canExpandToLong,
   ...props
 }: BottomSheetProps) {
   const initialState =
@@ -331,10 +336,13 @@ export default function BottomSheet({
   const [dragStartHeight, setDragStartHeight] = useState(
     ONBOARDING_DEFAULT_HEIGHT,
   );
-  const [canExpandToLong, setCanExpandToLong] = useState(false);
+  const [measuredCanExpandToLong, setMeasuredCanExpandToLong] = useState(false);
   const currentState = sheetState ?? internalState;
+  const resolvedCanExpandToLong = canExpandToLong ?? measuredCanExpandToLong;
   const resolvedCurrentState =
-    variant === "onboarding" && currentState === "long" && !canExpandToLong
+    variant === "onboarding" &&
+    currentState === "long" &&
+    !resolvedCanExpandToLong
       ? "default"
       : currentState;
   const bottomSheetColorStyle = createBottomSheetColorStyle(
@@ -352,7 +360,7 @@ export default function BottomSheet({
       ? getOnboardingDragHeight(
           resolvedCurrentState,
           dragStartHeight,
-          canExpandToLong,
+          resolvedCanExpandToLong,
           dragDeltaY,
         )
       : undefined,
@@ -373,7 +381,7 @@ export default function BottomSheet({
     const nextCanExpand =
       contentElement.scrollHeight > contentElement.clientHeight + 1;
 
-    setCanExpandToLong(nextCanExpand);
+    setMeasuredCanExpandToLong(nextCanExpand);
   }, [children, footer, title, description, resolvedCurrentState, variant]);
 
   if (!isOpen) {
@@ -435,7 +443,11 @@ export default function BottomSheet({
       return;
     }
 
-    if (nextState === "long" && variant === "onboarding" && !canExpandToLong) {
+    if (
+      nextState === "long" &&
+      variant === "onboarding" &&
+      !resolvedCanExpandToLong
+    ) {
       return;
     }
 
@@ -454,9 +466,9 @@ export default function BottomSheet({
       {...props}
       ref={sheetRef}
       className={joinClassNames(
-        "flex w-full flex-col overflow-hidden bg-[var(--bottom-sheet-bg)] text-[var(--bottom-sheet-text)] transition-[height,transform] duration-300 ease-out",
+        "group/bottom-sheet flex w-full flex-col overflow-hidden bg-[var(--bottom-sheet-bg)] text-[var(--bottom-sheet-text)] transition-[height,transform] duration-300 ease-out",
         variant === "map"
-          ? "max-w-[360px] rounded-t-[20px] shadow-[-2px_0_20px_var(--bottom-sheet-shadow)]"
+          ? "max-w-none rounded-t-[20px] shadow-[-2px_0_20px_var(--bottom-sheet-shadow)]"
           : "max-w-[430px] rounded-t-[16px] shadow-[0_-4px_16px_var(--bottom-sheet-shadow)]",
         SHEET_PRESENTATION_CLASS[presentation],
         SHEET_HEIGHT_CLASS[variant][resolvedCurrentState],
@@ -466,6 +478,7 @@ export default function BottomSheet({
         shouldResizeOnDrag && "translate-y-0 transition-none",
         className,
       )}
+      data-sheet-state={resolvedCurrentState}
       style={dragStyle}
     >
       <button

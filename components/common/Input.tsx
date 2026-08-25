@@ -154,7 +154,7 @@ export default function Input({
   return (
     <div
       className={joinClassNames(
-        "flex h-[52px] w-full max-w-[328px] items-center justify-between rounded-lg border-[1.5px] border-solid border-[var(--input-border)] py-1 transition-colors hover:bg-[var(--input-hover-bg)] focus-within:bg-[var(--input-focus-bg)]",
+        "flex h-[52px] w-full items-center justify-between rounded-lg border-[1.5px] border-solid border-[var(--input-border)] py-1 transition-colors hover:bg-[var(--input-hover-bg)] focus-within:bg-[var(--input-focus-bg)]",
         INPUT_STATE_CLASS[state],
         disabled && "cursor-not-allowed opacity-60",
         className,

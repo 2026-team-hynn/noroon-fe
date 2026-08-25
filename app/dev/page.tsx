@@ -757,6 +757,8 @@ export default function DevPage() {
                   <RegionCard
                     {...REGION_CARD_PREVIEW_DATA}
                     eggScore={82}
+                    mapRegionCode="1174010700"
+                    mapRegionName="암사동"
                     variant="map"
                   />
                 </div>
@@ -765,6 +767,8 @@ export default function DevPage() {
                   className="w-full flex-col md:flex-row [&>button]:aspect-[304/200] [&>button]:w-full [&>div]:w-full md:[&>button]:aspect-auto md:[&>button]:min-w-0 md:[&>button]:flex-[572_1_0] md:[&>div]:min-w-0 md:[&>div]:flex-[404_1_0]"
                   eggScore={82}
                   layout="desktop"
+                  mapRegionCode="1174010700"
+                  mapRegionName="암사동"
                   variant="map"
                 />
               </div>

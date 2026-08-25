@@ -32,7 +32,7 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "disabled"> &
   };
 
 const BUTTON_BASE_CLASS =
-  "inline-flex shrink-0 items-center justify-center whitespace-nowrap border border-solid transition-colors duration-150";
+  "inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap border border-solid transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pri-500";
 
 const BUTTON_SIZE_CLASS: Record<ButtonSize, string> = {
   l: "h-12 gap-2 rounded-lg px-5 py-3.5",
@@ -410,7 +410,9 @@ export default function Button({
       ) : (
         <>
           {isIconOnly
-            ? defaultIcon
+            ? leftIcon !== undefined
+              ? leftIcon
+              : defaultIcon
             : leftIcon !== undefined
               ? leftIcon
               : defaultIcon}

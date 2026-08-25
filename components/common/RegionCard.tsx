@@ -4,6 +4,8 @@ import IcMap from "@/src/assets/icon/ic_map.svg";
 import IcRight from "@/src/assets/icon/ic_right.svg";
 
 import EggScore from "./EggScore";
+import RegionCardMapPreview from "./RegionCardMapPreview";
+import type { StaticRegionMapRegion } from "./StaticRegionMap";
 
 interface RegionCategoryScores {
   traffic: number;
@@ -28,6 +30,13 @@ interface RegionCardBaseProps
     RegionCardData {
   onMapClick?: MouseEventHandler<HTMLButtonElement>;
   onDetailClick?: MouseEventHandler<HTMLButtonElement>;
+  mapImageAlt?: string;
+  mapImageClassName?: string;
+  mapImageSrc?: string;
+  mapRegionCode?: string;
+  mapRegionName?: string;
+  mapCenterLat?: number;
+  mapCenterLng?: number;
 }
 
 type RegionCardProps =
@@ -82,7 +91,7 @@ const CATEGORY_ITEMS: Array<{
  *   categoryScores={{ traffic: 43, convenience: 58, safety: 58, noise: 82 }}
  * />
  * @note map/desktop은 동일한 정보를 지도와 패널의 좌우 레이아웃으로 표시합니다.
- * @author 송은지
+ * @author 목소연
  */
 export default function RegionCard({
   averageRent,
@@ -92,6 +101,13 @@ export default function RegionCard({
   districtName,
   eggScore,
   layout = "mobile",
+  mapImageAlt,
+  mapImageClassName,
+  mapImageSrc,
+  mapCenterLat,
+  mapCenterLng,
+  mapRegionCode,
+  mapRegionName,
   onDetailClick,
   onMapClick,
   rank,
@@ -112,18 +128,30 @@ export default function RegionCard({
     theme,
     travelTime,
   };
+  const mapRegion: StaticRegionMapRegion | undefined = mapRegionCode
+    ? {
+        center_lat: mapCenterLat,
+        center_lng: mapCenterLng,
+        region_code: mapRegionCode,
+        region_name: mapRegionName ?? regionName,
+      }
+    : undefined;
 
   if (variant === "map" && layout === "desktop") {
     return (
       <article
         {...props}
-        className={`flex w-[992px] max-w-full items-stretch gap-4 ${className}`}
+        className={`grid h-[252px] w-full max-w-[992px] grid-cols-[minmax(0,1fr)_404px] items-stretch gap-4 ${className}`}
       >
         <MapPreview
-          className="w-[572px] max-w-full self-stretch"
+          className="h-full w-full min-w-0"
+          imageAlt={mapImageAlt}
+          imageClassName={mapImageClassName}
+          imageSrc={mapImageSrc}
           onClick={onMapClick}
+          region={mapRegion}
         />
-        <div className="flex w-[404px] max-w-full items-center justify-center rounded-xl bg-gray-700 p-5">
+        <div className="flex h-full w-[404px] items-center justify-center rounded-xl bg-gray-700 p-5">
           <div className="flex w-full flex-col gap-5">
             <RegionCardContent {...contentProps} />
             <RegionCardActions
@@ -149,7 +177,11 @@ export default function RegionCard({
         {variant === "map" && (
           <MapPreview
             className="aspect-[304/200] w-full"
+            imageAlt={mapImageAlt}
+            imageClassName={mapImageClassName}
+            imageSrc={mapImageSrc}
             onClick={onMapClick}
+            region={mapRegion}
           />
         )}
         <RegionCardActions
@@ -217,10 +249,16 @@ function RegionCardContent({
               />
             )}
             <span className="flex items-center gap-1 whitespace-nowrap">
-              <span className="typo-body1-r-15 text-gray-400">{label}</span>
+              <span
+                className={`typo-body1-r-15 ${
+                  isLight ? "text-gray-500" : "text-white"
+                }`}
+              >
+                {label}
+              </span>
               <span
                 className={`typo-body1-m-15 ${
-                  isLight ? "text-black" : "text-white"
+                  isLight ? "text-black" : "text-pri-700"
                 }`}
               >
                 {categoryScores[key]}
@@ -283,7 +321,7 @@ function RegionCardActions({
     <div className="flex h-11 w-full items-center gap-2">
       <button
         aria-label="지도 보기"
-        className={`group flex size-10 shrink-0 items-center justify-center rounded-lg border-[1.5px] ${
+        className={`group flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border-[1.5px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pri-500 ${
           isLight
             ? "border-gray-200 bg-white hover:bg-gray-50 active:bg-gray-100"
             : "border-white bg-gray-700 hover:bg-gray-800 active:bg-gray-900"
@@ -302,7 +340,7 @@ function RegionCardActions({
       </button>
 
       <button
-        className={`group flex h-[42px] min-w-0 flex-1 items-center justify-center gap-2 rounded-lg border-[1.5px] px-4 typo-body1-m-15 ${
+        className={`group flex h-[42px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border-[1.5px] px-4 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pri-500 typo-body1-m-15 ${
           isLight
             ? "border-pri-400 bg-pri-400 text-black hover:border-pri-500 hover:bg-pri-500 active:border-pri-600 active:bg-pri-600"
             : "border-pri-500 bg-gray-700 text-white hover:border-pri-600 hover:bg-gray-800 active:bg-gray-900"
@@ -326,16 +364,29 @@ function RegionCardActions({
 
 interface MapPreviewProps {
   className?: string;
+  imageAlt?: string;
+  imageClassName?: string;
+  imageSrc?: string;
   onClick?: MouseEventHandler<HTMLButtonElement>;
+  region?: StaticRegionMapRegion;
 }
 
-function MapPreview({ className = "", onClick }: MapPreviewProps) {
+function MapPreview({
+  className = "",
+  imageAlt = "지역 지도",
+  imageClassName = "h-full w-full object-cover",
+  imageSrc,
+  onClick,
+  region,
+}: MapPreviewProps) {
   return (
-    <button
-      aria-label="지역 지도 보기"
-      className={`overflow-hidden rounded-lg bg-gray-200 ${className}`}
+    <RegionCardMapPreview
+      className={className}
+      imageAlt={imageAlt}
+      imageClassName={imageClassName}
+      imageSrc={imageSrc}
       onClick={onClick}
-      type="button"
+      region={region}
     />
   );
 }

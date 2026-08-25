@@ -27,6 +27,7 @@ const COLOR_CLASS: Record<
 > = {
   s: {
     on: "bg-gray-500 text-white hover:bg-gray-600 active:bg-gray-700",
+    off: "bg-gray-100 text-black hover:bg-gray-200 active:bg-gray-300",
     hover: "bg-gray-600 text-white",
     press: "bg-gray-700 text-white",
   },
@@ -59,7 +60,7 @@ function getColorClass(size: TagButtonSize, state: TagButtonState): string {
  * @returns {JSX.Element} - 조건과 카테고리를 선택할 때 사용하는 태그 버튼입니다.
  * @example <TagButton label="연립다세대" size="l" state="on" />
  * @note Figma에 정의되지 않은 size/state 조합은 해당 크기의 on으로 표시합니다.
- * @author 송은지
+ * @author 목소연
  */
 export default function TagButton({
   className = "",

@@ -22,6 +22,7 @@ interface CompareResultChipProps extends Omit<
  * @author 송은지
  */
 export default function CompareResultChip({
+  "aria-label": ariaLabel,
   className = "",
   disabled,
   empty = false,
@@ -32,7 +33,7 @@ export default function CompareResultChip({
   return (
     <button
       {...props}
-      aria-label={empty ? `${label} 빈 슬롯` : label}
+      aria-label={ariaLabel ?? (empty ? `${label} 빈 슬롯` : label)}
       className={`typo-head3-r-18 flex h-11 w-[104px] items-center justify-center gap-1 rounded-3xl ${
         empty
           ? "border border-dashed border-white bg-transparent"
