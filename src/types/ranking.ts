@@ -24,15 +24,18 @@ export interface RankingRegionItem {
   rank: number;
   region_code: string;
   region_name: string;
+  sigungu_code?: string;
   sigungu_name: string;
   score: number;
-  average_monthly_rent: number;
+  average_monthly_rent: number | null;
   commute_minutes: number | null;
+  matched_subway_lines?: string[];
   scores: RankingScores;
 }
 
 export interface RankingsRequest {
   category?: RankingCategory;
+  keyword?: string;
   sido_code?: string;
   sigungu_code?: string;
   subway_line?: string;
@@ -44,6 +47,7 @@ export interface RankingsRequest {
 
 export interface RankingsResponse {
   category: RankingCategory;
+  keyword?: string;
   page: number;
   size: number;
   total_count: number;

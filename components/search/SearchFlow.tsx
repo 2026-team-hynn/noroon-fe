@@ -27,6 +27,7 @@ import {
   searchRegions,
 } from "@/src/lib/search";
 import { COLORS } from "@/src/lib/colors";
+import { getStoredOnboardingDetail } from "@/src/lib/onboarding";
 import { getHomeMapRegions } from "@/src/lib/regions";
 import { ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
@@ -34,6 +35,7 @@ import type { MapRegionFeature } from "@/src/types/region";
 import type {
   RecentRegionKeyword,
   RegionSearchItem,
+  RegionSearchRequest,
   RegionSearchSort,
   TrendingRegionItem,
 } from "@/src/types/search";
@@ -147,6 +149,8 @@ export default function SearchFlow() {
           size: 10,
         }),
         getTrendingRegions({
+          lat: currentLocation?.lat,
+          lng: currentLocation?.lng,
           period: "weekly",
           size: 10,
         }),
@@ -163,7 +167,7 @@ export default function SearchFlow() {
     return () => {
       shouldIgnore = true;
     };
-  }, [initializeCurrentLocation]);
+  }, [currentLocation, initializeCurrentLocation]);
 
   useEffect(() => {
     let shouldIgnore = false;
@@ -195,19 +199,35 @@ export default function SearchFlow() {
 
     const loadSearchRegions = async () => {
       const storedSession = getStoredSession();
-      const response = await searchRegions({
-        keyword: trimmedKeyword,
-        page: 1,
-        size: 20,
-        session_id: storedSession?.sessionId,
-        sort: activeSort,
-      });
+      const storedOnboardingDetail = storedSession
+        ? getStoredOnboardingDetail(storedSession.sessionId)
+        : null;
+      const hasTargetStation = Boolean(storedOnboardingDetail?.target_station);
+
+      if (activeSort === "target_station_distance" && !hasTargetStation) {
+        if (!shouldIgnore) {
+          setRegions([]);
+          setHasSetupRequiredState(true);
+        }
+
+        return;
+      }
+
+      const response = await searchRegions(
+        createRegionSearchRequest({
+          activeSort,
+          currentLocation,
+          keyword: trimmedKeyword,
+          sessionId:
+            activeSort === "target_station_distance" && !hasTargetStation
+              ? undefined
+              : storedSession?.sessionId,
+        }),
+      );
 
       if (!shouldIgnore) {
         setRegions(response.regions);
-        setHasSetupRequiredState(
-          activeSort === "target_station_distance" && !storedSession,
-        );
+        setHasSetupRequiredState(false);
       }
     };
 
@@ -216,7 +236,7 @@ export default function SearchFlow() {
     return () => {
       shouldIgnore = true;
     };
-  }, [activeSort, hasKeyword, trimmedKeyword]);
+  }, [activeSort, currentLocation, hasKeyword, trimmedKeyword]);
 
   const handleSearchSubmit = async () => {
     if (!hasKeyword) {
@@ -350,6 +370,47 @@ export default function SearchFlow() {
   );
 }
 
+/**
+ * @function createRegionSearchRequest
+ *
+ * @param {object} params - 검색어, 정렬값, 위치와 세션 상태입니다.
+ * @returns {RegionSearchRequest} - 백엔드 명세에 맞춘 지역 검색 요청입니다.
+ * @example createRegionSearchRequest({ keyword: "수유", activeSort: "distance", currentLocation, sessionId })
+ * @note 현위치순은 lat/lng가 있을 때만 distance를 보내고, 좌표가 없으면 relevance로 검색합니다.
+ * @author 목소연
+ */
+function createRegionSearchRequest({
+  activeSort,
+  currentLocation,
+  keyword,
+  sessionId,
+}: {
+  activeSort: RegionSearchSort;
+  currentLocation: MapCenter | null;
+  keyword: string;
+  sessionId?: string;
+}): RegionSearchRequest {
+  if (activeSort === "distance") {
+    return {
+      keyword,
+      lat: currentLocation?.lat,
+      lng: currentLocation?.lng,
+      page: 1,
+      session_id: sessionId,
+      size: 20,
+      sort: currentLocation ? "distance" : "relevance",
+    };
+  }
+
+  return {
+    keyword,
+    page: 1,
+    session_id: sessionId,
+    size: 20,
+    sort: activeSort,
+  };
+}
+
 interface DesktopSearchMapViewProps {
   activeSort: RegionSearchSort;
   compareItems: CompareBarItem[];
@@ -426,7 +487,7 @@ function DesktopSearchMapView({
           zoom={zoom}
         />
         <FloatingActionButton
-          className="absolute right-5 bottom-11 z-30"
+          className="flex size-11 items-center justify-center absolute right-5 bottom-5 z-30"
           onClick={onMoveToCurrentLocation}
           variant="location"
         />
@@ -757,6 +818,7 @@ function SearchResultView({
         <SetupRequiredEmptyState layout={layout} onSetupClick={onSetupClick} />
       ) : (
         <RegionSearchResults
+          activeSort={activeSort}
           layout={layout}
           onRegionClick={onRegionClick}
           regions={regions}
@@ -767,6 +829,7 @@ function SearchResultView({
 }
 
 interface RegionSearchResultsProps {
+  activeSort: RegionSearchSort;
   layout?: "mobile" | "desktop";
   regions: RegionSearchItem[];
   onRegionClick: (region: RegionSearchItem) => void;
@@ -782,10 +845,13 @@ interface RegionSearchResultsProps {
  * @author 목소연
  */
 function RegionSearchResults({
+  activeSort,
   layout = "mobile",
   onRegionClick,
   regions,
 }: RegionSearchResultsProps) {
+  const shouldShowDistance = layout === "desktop" && activeSort === "distance";
+
   return (
     <div
       className={joinClassNames(
@@ -801,11 +867,11 @@ function RegionSearchResults({
           type="button"
         >
           <span className="truncate">{formatRegionSearchResult(region)}</span>
-          {layout === "desktop" && (
+          {shouldShowDistance ? (
             <span className="shrink-0 text-[var(--search-page-muted)]">
               {region.distance_km?.toFixed(1) ?? "-"} km
             </span>
-          )}
+          ) : null}
         </button>
       ))}
     </div>

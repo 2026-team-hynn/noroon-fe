@@ -25,120 +25,18 @@ import {
 import { useCompareItems } from "@/providers/CompareItemsProvider";
 import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
+import { getRankings } from "@/src/lib/ranking";
 import { getHomeMapRegions } from "@/src/lib/regions";
-import { ROUTES } from "@/src/lib/routes";
+import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import type { MapRegionFeature } from "@/src/types/region";
-import type { RankingRegionItem } from "@/src/types/ranking";
+import type { RankingRegionItem, RankingsRequest } from "@/src/types/ranking";
 
 export type RankingPageState = "default" | "error";
 
 interface RankingsViewProps {
   state: RankingPageState;
 }
-
-const RANKING_REGIONS: readonly RankingRegionItem[] = [
-  {
-    rank: 1,
-    region_code: "1174010700",
-    region_name: "암사동",
-    sigungu_name: "강동구",
-    score: 82,
-    average_monthly_rent: 56,
-    commute_minutes: 100,
-    scores: { traffic: 43, convenience: 58, safety: 58, noise: 82 },
-  },
-  {
-    rank: 2,
-    region_code: "1130510300",
-    region_name: "수유동",
-    sigungu_name: "강북구",
-    score: 80,
-    average_monthly_rent: 52,
-    commute_minutes: 98,
-    scores: { traffic: 41, convenience: 56, safety: 54, noise: 80 },
-  },
-  {
-    rank: 3,
-    region_code: "1121510700",
-    region_name: "화양동",
-    sigungu_name: "광진구",
-    score: 78,
-    average_monthly_rent: 68,
-    commute_minutes: 72,
-    scores: { traffic: 61, convenience: 64, safety: 52, noise: 78 },
-  },
-  {
-    rank: 4,
-    region_code: "1159010200",
-    region_name: "상도동",
-    sigungu_name: "동작구",
-    score: 77,
-    average_monthly_rent: 60,
-    commute_minutes: 83,
-    scores: { traffic: 48, convenience: 55, safety: 62, noise: 77 },
-  },
-  {
-    rank: 5,
-    region_code: "1144012300",
-    region_name: "망원동",
-    sigungu_name: "마포구",
-    score: 76,
-    average_monthly_rent: 74,
-    commute_minutes: 69,
-    scores: { traffic: 59, convenience: 68, safety: 51, noise: 76 },
-  },
-  {
-    rank: 6,
-    region_code: "1120011500",
-    region_name: "성수동",
-    sigungu_name: "성동구",
-    score: 75,
-    average_monthly_rent: 82,
-    commute_minutes: 65,
-    scores: { traffic: 66, convenience: 72, safety: 55, noise: 75 },
-  },
-  {
-    rank: 7,
-    region_code: "1144012400",
-    region_name: "연남동",
-    sigungu_name: "마포구",
-    score: 74,
-    average_monthly_rent: 78,
-    commute_minutes: 74,
-    scores: { traffic: 57, convenience: 70, safety: 50, noise: 74 },
-  },
-  {
-    rank: 8,
-    region_code: "1165010100",
-    region_name: "방배동",
-    sigungu_name: "서초구",
-    score: 73,
-    average_monthly_rent: 88,
-    commute_minutes: 58,
-    scores: { traffic: 69, convenience: 62, safety: 63, noise: 73 },
-  },
-  {
-    rank: 9,
-    region_code: "1171010100",
-    region_name: "잠실동",
-    sigungu_name: "송파구",
-    score: 72,
-    average_monthly_rent: 92,
-    commute_minutes: 54,
-    scores: { traffic: 73, convenience: 78, safety: 57, noise: 72 },
-  },
-  {
-    rank: 10,
-    region_code: "1153010200",
-    region_name: "구로동",
-    sigungu_name: "구로구",
-    score: 71,
-    average_monthly_rent: 58,
-    commute_minutes: 91,
-    scores: { traffic: 46, convenience: 53, safety: 49, noise: 71 },
-  },
-] as const;
 
 /**
  * @component RankingsView
@@ -162,9 +60,38 @@ export default function RankingsView({ state }: RankingsViewProps) {
   const [query, setQuery] = useState(state === "error" ? "명일역" : "");
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
   const [mapRegions, setMapRegions] = useState<MapRegionFeature[]>([]);
+  const [rankingRegions, setRankingRegions] = useState<RankingRegionItem[]>([]);
+  const [rankingStatus, setRankingStatus] = useState<
+    "loading" | "success" | "error"
+  >(state === "error" ? "error" : "loading");
   const compareItems = useCompareItems((state) => state.items);
   const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
-  const isError = state === "error";
+  const isError = rankingStatus === "error";
+
+  const loadRankingRegions = useCallback(async (keyword?: string) => {
+    const storedSession = getStoredSession();
+    const trimmedKeyword = keyword?.trim();
+
+    setRankingStatus("loading");
+
+    try {
+      const response = await getRankings({
+        category: "overall",
+        keyword: trimmedKeyword || undefined,
+        page: 1,
+        session_id: storedSession?.sessionId,
+        size: 20,
+        sort: "overall",
+        subway_line: createRankingSubwayLineQuery(trimmedKeyword),
+      });
+
+      setRankingRegions(response.rankings);
+      setRankingStatus(response.rankings.length > 0 ? "success" : "error");
+    } catch {
+      setRankingRegions([]);
+      setRankingStatus("error");
+    }
+  }, []);
 
   useEffect(() => {
     let shouldIgnore = false;
@@ -173,9 +100,12 @@ export default function RankingsView({ state }: RankingsViewProps) {
 
     const loadMapRegions = async () => {
       const storedSession = getStoredSession();
-      const regions = await getHomeMapRegions({
-        session_id: storedSession?.sessionId,
-      });
+      const [regions] = await Promise.all([
+        getHomeMapRegions({
+          session_id: storedSession?.sessionId,
+        }),
+        state === "error" ? Promise.resolve() : loadRankingRegions(),
+      ]);
 
       if (!shouldIgnore) {
         setMapRegions(regions);
@@ -187,16 +117,20 @@ export default function RankingsView({ state }: RankingsViewProps) {
     return () => {
       shouldIgnore = true;
     };
-  }, [initializeCurrentLocation]);
+  }, [initializeCurrentLocation, loadRankingRegions, state]);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // TODO: 실제 검색 기능 구현
-    router.push(query.trim() ? "/rankings/error" : "/rankings/default");
+    void loadRankingRegions(query.trim() || undefined);
+  };
+
+  const handleClearSearch = () => {
+    setQuery("");
+    void loadRankingRegions();
   };
 
   const handleDetailClick = (regionCode: string) => {
-    router.push(`/regions/${regionCode}`);
+    router.push(createRegionDetailRoute(regionCode));
   };
 
   const handleMapClick = (regionCode: string) => {
@@ -230,16 +164,19 @@ export default function RankingsView({ state }: RankingsViewProps) {
             <RankingSearch
               desktop={false}
               isError={isError}
+              onClear={handleClearSearch}
               onSubmit={handleSubmit}
               query={query}
               setQuery={setQuery}
             />
 
-            {isError ? (
+            {rankingStatus === "loading" ? (
+              <LoadingMessage className="flex-1" />
+            ) : isError ? (
               <ErrorMessage className="flex-1" showIcon={false} />
             ) : (
               <div className="mt-5 flex flex-col gap-6 pb-16">
-                {RANKING_REGIONS.map((region) => (
+                {rankingRegions.map((region) => (
                   <RankingCard
                     key={region.region_code}
                     onDetailClick={() => handleDetailClick(region.region_code)}
@@ -252,7 +189,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
             )}
           </div>
 
-          {!isError && RANKING_REGIONS.length > 0 && (
+          {!isError && rankingRegions.length > 0 && (
             <FloatingActionButton
               className="fixed right-4 bottom-6 z-20"
               onClick={() =>
@@ -298,16 +235,19 @@ export default function RankingsView({ state }: RankingsViewProps) {
               <RankingSearch
                 desktop
                 isError={isError}
+                onClear={handleClearSearch}
                 onSubmit={handleSubmit}
                 query={query}
                 setQuery={setQuery}
               />
 
-              {isError ? (
+              {rankingStatus === "loading" ? (
+                <LoadingMessage className="flex-1" />
+              ) : isError ? (
                 <ErrorMessage className="flex-1" showIcon />
               ) : (
                 <div className="mt-7 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {RANKING_REGIONS.map((region) => (
+                  {rankingRegions.map((region) => (
                     <RankingCard
                       key={region.region_code}
                       onDetailClick={() =>
@@ -357,6 +297,7 @@ function MobileHeader({ onBack }: MobileHeaderProps) {
 interface RankingSearchProps {
   desktop: boolean;
   isError: boolean;
+  onClear: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   query: string;
   setQuery: (query: string) => void;
@@ -365,6 +306,7 @@ interface RankingSearchProps {
 function RankingSearch({
   desktop,
   isError,
+  onClear,
   onSubmit,
   query,
   setQuery,
@@ -375,7 +317,7 @@ function RankingSearch({
         aria-label="지역구 또는 지하철 호선 검색"
         className="max-w-none"
         onChange={(event) => setQuery(event.target.value)}
-        onClear={() => setQuery("")}
+        onClear={onClear}
         placeholder="지역구, 지하철 호선"
         state={isError ? "focus" : "default"}
         surface={desktop ? "gray-100" : "gray"}
@@ -400,7 +342,7 @@ function RankingCard({
 }: RankingCardProps) {
   return (
     <RegionCard
-      averageRent={`${region.average_monthly_rent}만 원`}
+      averageRent={formatRentAmount(region.average_monthly_rent)}
       categoryScores={region.scores}
       className="!max-w-none"
       destinationLabel="수유역까지"
@@ -417,6 +359,29 @@ function RankingCard({
       }
       variant="similar"
     />
+  );
+}
+
+interface LoadingMessageProps {
+  className?: string;
+}
+
+/**
+ * @component LoadingMessage
+ *
+ * @param {LoadingMessageProps} props - 추가 className입니다.
+ * @returns {JSX.Element} - 랭킹 목록 로딩 상태 문구입니다.
+ * @example <LoadingMessage className="flex-1" />
+ * @author 목소연
+ */
+function LoadingMessage({ className = "" }: LoadingMessageProps) {
+  return (
+    <div
+      className={`flex items-center justify-center text-center typo-body1-m-15 text-gray-500 ${className}`}
+      role="status"
+    >
+      랭킹을 불러오고 있어요.
+    </div>
   );
 }
 
@@ -499,7 +464,7 @@ function RankingMap({
         onRemoveItem={onRemoveCompareItem}
       />
       <FloatingActionButton
-        className="absolute right-5 bottom-11 z-10"
+        className="flex size-11 items-center justify-center absolute right-5 bottom-5 z-30"
         onClick={onCurrentLocationClick}
         variant="location"
       />
@@ -524,4 +489,73 @@ function formatCommuteMinutes(minutes: number): string {
   const restMinutes = minutes % 60;
 
   return restMinutes > 0 ? `${hours}시간 ${restMinutes}분` : `${hours}시간`;
+}
+
+/**
+ * @function formatRentAmount
+ *
+ * @param {number | null} rent - 평균 월세 값입니다.
+ * @returns {string} - 랭킹 카드에 표시할 평균 월세 문구입니다.
+ * @example formatRentAmount(56)
+ * @note 월세 값이 없으면 0으로 대체하지 않습니다.
+ * @author 목소연
+ */
+function formatRentAmount(rent: number | null): string {
+  return typeof rent === "number" && Number.isFinite(rent)
+    ? `${Math.round(rent)}만 원`
+    : "데이터 없음";
+}
+
+const SUBWAY_LINE_ALIAS_MAP: Record<string, string> = {
+  "gtx-a": "GTX-A",
+  gtxa: "GTX-A",
+  공항철도: "공항철도",
+  공항철도1: "공항철도",
+  공항철도1호선: "공항철도",
+  김포: "김포",
+  김포골드라인: "김포",
+  수인분당: "수인분당",
+  수인분당선: "수인분당",
+  신림: "신림",
+  신림선: "신림",
+  신분당: "신분당",
+  신분당선: "신분당",
+  에버라인: "용인에버",
+  에버라인선: "용인에버",
+  용인에버: "용인에버",
+  우이신설: "우이신설",
+  우이신설선: "우이신설",
+  의정부: "의정부",
+  의정부선: "의정부",
+  인천1: "인천 1",
+  인천1호선: "인천 1",
+  인천2: "인천 2",
+  인천2호선: "인천 2",
+};
+
+/**
+ * @function createRankingSubwayLineQuery
+ *
+ * @param {string | undefined} keyword - 랭킹 검색창 입력값입니다.
+ * @returns {RankingsRequest["subway_line"]} - 백엔드 노선 필터에 맞춘 지하철 호선 query입니다.
+ * @example createRankingSubwayLineQuery("신분당선")
+ * @note 검색어는 keyword로 그대로 보내고, 호선형 입력일 때만 명시적 subway_line을 함께 전달합니다.
+ * @author 목소연
+ */
+function createRankingSubwayLineQuery(
+  keyword?: string,
+): RankingsRequest["subway_line"] {
+  const normalizedKeyword = keyword?.trim().replace(/\s/g, "");
+
+  if (!normalizedKeyword) {
+    return undefined;
+  }
+
+  const numberLineMatch = normalizedKeyword.match(/^0?([1-9])호?선?$/);
+
+  if (numberLineMatch) {
+    return numberLineMatch[1];
+  }
+
+  return SUBWAY_LINE_ALIAS_MAP[normalizedKeyword.toLowerCase()];
 }
