@@ -69,12 +69,31 @@ export interface RecommendationResponse {
  * 추천 생성 요청
  */
 export interface RecommendationCreateRequest {
-  criteria?: {
-    maxCommute?: number;
-    maxRent?: number;
-    priorities?: string[];
-  };
+  priority_categories: CategoryScoreKey[];
+  session_id: string;
+}
+
+export interface RecommendationApiRegion {
+  rank: number;
+  region_code: string;
+  region_name: string;
+  sigungu_name: string;
+  matching_score?: number;
+  average_monthly_rent: number | null;
+  commute_minutes: number | null;
+  category_scores?: Partial<CategoryScores>;
+  summary: string;
+}
+
+export interface RecommendationApiResponse {
+  request_id: string;
   session_id?: string;
+  persona_type?: string;
+  persona_title?: string;
+  persona_animal?: string;
+  persona_description: string;
+  priority_categories?: string[];
+  recommendations: RecommendationApiRegion[];
 }
 
 export type RecommendationPageStatus =

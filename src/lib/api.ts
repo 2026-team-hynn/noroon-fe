@@ -1,6 +1,9 @@
 import type { ApiErrorBody, ApiFetchOptions } from "@/src/types/api";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(
+  /\/$/,
+  "",
+);
 const DEFAULT_HEADERS = {
   "Content-Type": "application/json",
 } as const;
@@ -20,11 +23,12 @@ export async function apiFetch<TResponse>(
   options: ApiFetchOptions = {},
 ): Promise<TResponse> {
   const { body, headers, ...fetchOptions } = options;
+  const requestUrl = path.startsWith("http") ? path : `${API_BASE_URL}${path}`;
   const requestBody =
     body && typeof body === "object" && !(body instanceof FormData)
       ? JSON.stringify(body)
       : body;
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(requestUrl, {
     ...fetchOptions,
     body: requestBody,
     headers: {

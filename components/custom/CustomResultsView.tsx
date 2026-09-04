@@ -1,28 +1,63 @@
 "use client";
 
 import Image from "next/image";
+import type { StaticImageData } from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import Button from "@/components/common/Button";
 import MenuBar from "@/components/common/MenuBar";
 import RegionCard from "@/components/common/RegionCard";
-import { getRecommendation } from "@/src/apis/recommendation";
+import { createRecommendation } from "@/src/apis/recommendation";
+import CatImage from "@/src/assets/character/img_char_cat.png";
+import ChickenImage from "@/src/assets/character/img_char_chicken.png";
+import DeerImage from "@/src/assets/character/img_char_deer.png";
+import DogImage from "@/src/assets/character/img_char_dog.png";
+import FishImage from "@/src/assets/character/img_char_fish.png";
+import FoxImage from "@/src/assets/character/img_char_fox.png";
+import GiraffeImage from "@/src/assets/character/img_char_giraffe.png";
+import GooseImage from "@/src/assets/character/img_char_goose.png";
+import RabbitImage from "@/src/assets/character/img_char_rabbit.png";
 import TurtleImage from "@/src/assets/character/img_char_seaturtle.png";
+import SnailImage from "@/src/assets/character/img_char_snail.png";
+import TortoiseImage from "@/src/assets/character/img_char_tortoise.png";
 import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcDownload from "@/src/assets/icon/ic_download.svg";
 import IcShare from "@/src/assets/icon/ic_share.svg";
 import { COLORS } from "@/src/lib/colors";
 import { downloadElementAsImage } from "@/src/lib/downloadElementAsImage";
 import { getOnboardingSetup } from "@/src/lib/onboarding";
-import { ROUTES } from "@/src/lib/routes";
+import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import type { OnboardingDetailResponse } from "@/src/types/onboarding";
 import type {
+  CategoryScoreKey,
   RecommendationRegion,
   RecommendationPageStatus,
   RecommendationSummary,
 } from "@/src/types/recommendation";
+
+const CUSTOM_PRIORITY_STORAGE_KEY = "noroon:custom:priority-categories";
+const DEFAULT_PRIORITY_CATEGORIES: CategoryScoreKey[] = [
+  "traffic",
+  "convenience",
+  "safety",
+  "noise",
+];
+const PERSONA_CHARACTER_IMAGE_MAP: Record<string, StaticImageData> = {
+  강아지: DogImage,
+  거위: GooseImage,
+  고양이: CatImage,
+  기린: GiraffeImage,
+  달팽이: SnailImage,
+  닭: ChickenImage,
+  금붕어: FishImage,
+  바다거북: TurtleImage,
+  사슴: DeerImage,
+  육지거북: TortoiseImage,
+  여우: FoxImage,
+  토끼: RabbitImage,
+};
 
 /**
  * @component CustomResultsView
@@ -46,7 +81,15 @@ export default function CustomResultsView() {
   useEffect(() => {
     let active = true;
 
-    getRecommendation("default_recommendation")
+    const storedSession = getStoredSession();
+    const recommendationPromise = storedSession
+      ? createRecommendation({
+          priority_categories: getStoredCustomPriorityCategories(),
+          session_id: storedSession.sessionId,
+        })
+      : Promise.reject(new Error("온보딩 정보를 찾을 수 없습니다."));
+
+    recommendationPromise
       .then((data) => {
         if (!active) return;
         setStatus({
@@ -96,7 +139,7 @@ export default function CustomResultsView() {
 
   const goHome = () => router.push(ROUTES.home);
   const goDetail = (regionId: string) =>
-    router.push(`/regions/${encodeURIComponent(regionId)}`, { scroll: true });
+    router.push(createRegionDetailRoute(regionId), { scroll: true });
   const goMap = (regionId: string) =>
     router.push(`${ROUTES.home}?region=${encodeURIComponent(regionId)}&focus=region`);
   const handleDownloadImage = async () => {
@@ -336,6 +379,62 @@ function createTargetStationLabel(
   return `${stationName}까지`;
 }
 
+/**
+ * @function getStoredCustomPriorityCategories
+ *
+ * @returns {CategoryScoreKey[]} - 추천 생성 API에 전달할 우선순위 카테고리입니다.
+ * @example getStoredCustomPriorityCategories()
+ * @note 저장된 우선순위가 없거나 손상된 경우 기본 우선순위를 사용합니다.
+ * @author 목소연
+ */
+function getStoredCustomPriorityCategories(): CategoryScoreKey[] {
+  if (typeof window === "undefined" || !("sessionStorage" in window)) {
+    return DEFAULT_PRIORITY_CATEGORIES;
+  }
+
+  const rawPriorityCategories = window.sessionStorage.getItem(
+    CUSTOM_PRIORITY_STORAGE_KEY,
+  );
+
+  if (!rawPriorityCategories) {
+    return DEFAULT_PRIORITY_CATEGORIES;
+  }
+
+  try {
+    const parsedPriorityCategories = JSON.parse(
+      rawPriorityCategories,
+    ) as unknown;
+
+    if (
+      Array.isArray(parsedPriorityCategories) &&
+      parsedPriorityCategories.every(isCategoryScoreKey)
+    ) {
+      return parsedPriorityCategories;
+    }
+
+    return DEFAULT_PRIORITY_CATEGORIES;
+  } catch {
+    return DEFAULT_PRIORITY_CATEGORIES;
+  }
+}
+
+/**
+ * @function isCategoryScoreKey
+ *
+ * @param {unknown} value - 검사할 값입니다.
+ * @returns {value is CategoryScoreKey} - 추천 우선순위 카테고리 여부입니다.
+ * @example isCategoryScoreKey("traffic")
+ * @author 목소연
+ */
+function isCategoryScoreKey(value: unknown): value is CategoryScoreKey {
+  return (
+    value === "traffic" ||
+    value === "convenience" ||
+    value === "safety" ||
+    value === "noise"
+  );
+}
+
 interface ResultStateViewProps {
   onHome?: () => void;
   onRetry?: () => void;
@@ -394,6 +493,8 @@ interface ResultHeroProps {
 }
 
 function ResultHero({ mobile = false, summary }: ResultHeroProps) {
+  const personaImage = getPersonaCharacterImage(summary.persona.name);
+
   return (
     <section className="flex flex-col items-center gap-6 text-center">
       <div>
@@ -413,7 +514,7 @@ function ResultHero({ mobile = false, summary }: ResultHeroProps) {
         className="size-[168px] object-contain"
         height={168}
         priority
-        src={TurtleImage}
+        src={personaImage}
         unoptimized
         width={168}
       />
@@ -441,6 +542,25 @@ function ResultHero({ mobile = false, summary }: ResultHeroProps) {
             ))}
       </p>
     </section>
+  );
+}
+
+/**
+ * @function getPersonaCharacterImage
+ *
+ * @param {string} personaName - 추천 응답에서 받은 페르소나 캐릭터 이름입니다.
+ * @returns {StaticImageData} - 결과 화면에 표시할 페르소나 캐릭터 이미지입니다.
+ * @example getPersonaCharacterImage("바다거북")
+ * @note 매핑되지 않은 페르소나는 기존 바다거북 이미지를 fallback으로 사용합니다.
+ * @author 목소연
+ */
+function getPersonaCharacterImage(personaName: string): StaticImageData {
+  const normalizedPersonaName = personaName.trim().replace(/\s/g, "");
+
+  return (
+    Object.entries(PERSONA_CHARACTER_IMAGE_MAP).find(([keyword]) =>
+      normalizedPersonaName.includes(keyword),
+    )?.[1] ?? TurtleImage
   );
 }
 

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Button from "@/components/common/Button";
 import CompareResultChip from "@/components/common/CompareResultChip";
 import type { CompareBarItem } from "@/components/common/CompareBar";
+import CustomLoadingView from "@/components/custom/CustomLoadingView";
 import MenuBar from "@/components/common/MenuBar";
 import Tooltip from "@/components/common/Tooltip";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
@@ -104,15 +105,10 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
         }
 
         if (regionCodes.length < 2) {
-          const data = hydrateComparisonRegionLabels(
-            await getComparison(`mock_${regionCodes.join(",")}`),
-            compareItems,
-          );
-
           setStatus({
             state: "empty",
             error: null,
-            data,
+            data: createEmptyComparisonData(),
           });
           return;
         }
@@ -191,7 +187,13 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   };
 
   if (status.state === "loading") {
-    return <ComparisonStateView state="loading" />;
+    return (
+      <CustomLoadingView
+        activeMenuItem="compare"
+        message="노른자 동네를 꼼꼼히 비교 중이에요."
+        redirectToResults={false}
+      />
+    );
   }
 
   if (status.state === "error") {
@@ -576,6 +578,23 @@ function createCompareDownloadDateStamp(): string {
     .replaceAll(":", "");
 
   return `${datePart}-${timePart}`;
+}
+
+/**
+ * @function createEmptyComparisonData
+ *
+ * @returns {ComparisonResponse} - 비교함이 비어 있을 때 API 호출 없이 사용할 empty 상태 데이터입니다.
+ * @example createEmptyComparisonData()
+ * @note 실제 API는 2~3개 지역만 허용하므로 비어 있는 비교함 상태는 클라이언트에서 처리합니다.
+ * @author 목소연
+ */
+function createEmptyComparisonData(): NonNullable<ComparisonPageStatus["data"]> {
+  return {
+    ai_summary: "",
+    category_top_regions: {},
+    comparison_id: "empty",
+    regions: [],
+  };
 }
 
 /**

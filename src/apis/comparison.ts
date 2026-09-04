@@ -9,6 +9,7 @@ import type {
   ComparisonCreateResponse,
   ComparisonResponse,
 } from "@/src/types/comparison";
+import { apiFetch, hasApiBaseUrl } from "@/src/lib/api";
 import {
   MOCK_COMPARISON_CATEGORIES,
   MOCK_COMPARISON_REGIONS,
@@ -25,12 +26,9 @@ import {
 export async function getComparison(
   comparisonId: string,
 ): Promise<ComparisonResponse> {
-  // TODO: API 연동
-  // const response = await apiFetch<ComparisonResponse>(
-  //   `/comparisons/${comparisonId}`,
-  //   { method: "GET" }
-  // );
-  // return response;
+  if (hasApiBaseUrl()) {
+    return apiFetch<ComparisonResponse>(`/comparisons/${comparisonId}`);
+  }
 
   const regionCodes = parseMockComparisonRegionCodes(comparisonId);
   const regions = getMockComparisonRegions(regionCodes);
@@ -53,12 +51,12 @@ export async function getComparison(
 export async function createComparison(
   request: ComparisonCreateRequest,
 ): Promise<ComparisonCreateResponse> {
-  // TODO: API 연동
-  // const response = await apiFetch<ComparisonResponse>(
-  //   "/comparisons",
-  //   { method: "POST", body: request },
-  // );
-  // return response;
+  if (hasApiBaseUrl()) {
+    return apiFetch<ComparisonCreateResponse>("/comparisons", {
+      method: "POST",
+      body: request,
+    });
+  }
 
   return {
     comparison_id: `mock_${request.region_codes.join(",")}`,

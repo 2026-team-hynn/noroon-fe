@@ -9,8 +9,16 @@ import MenuBar from "@/components/common/MenuBar";
 import PriorityItem from "@/components/common/PriorityItem";
 import Tooltip from "@/components/common/Tooltip";
 import { ROUTES } from "@/src/lib/routes";
+import type { CategoryScoreKey } from "@/src/types/recommendation";
 
 const INITIAL_PRIORITIES = ["교통", "생활 편의", "안전", "소음"];
+const CUSTOM_PRIORITY_STORAGE_KEY = "noroon:custom:priority-categories";
+const PRIORITY_CATEGORY_MAP: Record<string, CategoryScoreKey> = {
+  "생활 편의": "convenience",
+  교통: "traffic",
+  소음: "noise",
+  안전: "safety",
+};
 
 const PRIORITY_DESCRIPTIONS: Readonly<Record<string, string>> = {
   소음: "실제 소음 민원 데이터를 기반으로 얼마나 조용한 동네인지를 나타내요.",
@@ -47,7 +55,10 @@ export default function CustomSettingsView() {
     setDraggedIndex(targetIndex);
   };
 
-  const goToResults = () => router.push(ROUTES.customLoading);
+  const goToResults = () => {
+    saveCustomPriorityCategories(priorities);
+    router.push(ROUTES.customLoading);
+  };
 
   return (
     <main className="min-h-dvh bg-white text-black desktop:min-w-[1024px]">
@@ -344,5 +355,29 @@ function PriorityDescription({ priority }: PriorityDescriptionProps) {
     >
       {PRIORITY_DESCRIPTIONS[priority]}
     </p>
+  );
+}
+
+/**
+ * @function saveCustomPriorityCategories
+ *
+ * @param {readonly string[]} priorities - 사용자가 정렬한 한글 우선순위 목록입니다.
+ * @returns {void}
+ * @example saveCustomPriorityCategories(["교통", "생활 편의", "안전", "소음"])
+ * @note 추천 생성 API의 priority_categories body로 전달하기 위해 sessionStorage에 저장합니다.
+ * @author 목소연
+ */
+function saveCustomPriorityCategories(priorities: readonly string[]): void {
+  if (typeof window === "undefined" || !("sessionStorage" in window)) {
+    return;
+  }
+
+  const priorityCategories = priorities
+    .map((priority) => PRIORITY_CATEGORY_MAP[priority])
+    .filter((category): category is CategoryScoreKey => Boolean(category));
+
+  window.sessionStorage.setItem(
+    CUSTOM_PRIORITY_STORAGE_KEY,
+    JSON.stringify(priorityCategories),
   );
 }
