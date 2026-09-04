@@ -32,11 +32,11 @@ interface MapViewportContextValue {
 }
 
 export const DEFAULT_MAP_CENTER: MapCenter = {
-  lat: 37.5459,
-  lng: 127.1368,
+  lat: 37.5665,
+  lng: 126.978,
 };
 
-export const DEFAULT_MAP_ZOOM = 14;
+export const DEFAULT_MAP_ZOOM = 10;
 
 const MapViewportContext = createContext<MapViewportContextValue | null>(null);
 const MAP_CENTER_EPSILON = 0.000001;

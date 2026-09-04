@@ -6,10 +6,18 @@ export interface NaverMapLatLng {
 export interface NaverMap {
   getCenter(): NaverMapLatLng;
   getZoom(): number;
+  morph?(
+    latLng: NaverMapLatLng,
+    zoom?: number,
+    transitionOptions?: {
+      duration?: number;
+    },
+  ): void;
+  panBy?(point: NaverMapPoint): void;
   panTo?(latLng: NaverMapLatLng): void;
   refresh(): void;
   setCenter(latLng: NaverMapLatLng): void;
-  setZoom(zoom: number): void;
+  setZoom(zoom: number, effect?: boolean): void;
 }
 
 export interface NaverMapListener {
@@ -49,6 +57,7 @@ export interface NaverMapPolygonOptions {
   strokeOpacity: number;
   strokeWeight: number;
   clickable: boolean;
+  zIndex?: number;
 }
 
 export interface NaverMapOptions {

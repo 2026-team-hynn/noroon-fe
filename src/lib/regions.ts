@@ -3,6 +3,8 @@ import type {
   MapBoundariesRequest,
   MapBoundariesResponse,
   MapBoundary,
+  MapSigunguBoundariesRequest,
+  MapSigunguBoundariesResponse,
   MapRegion,
   MapRegionBoundaryRequest,
   MapRegionFeature,
@@ -368,6 +370,31 @@ export async function getMapBoundaries(
 }
 
 /**
+ * @function getMapSigunguBoundaries
+ *
+ * @param {MapSigunguBoundariesRequest} request - 지도 시군구 경계 조회 조건입니다.
+ * @returns {Promise<MapSigunguBoundariesResponse>} - GeoJSON FeatureCollection 형태의 시군구 경계 목록입니다.
+ * @example await getMapSigunguBoundaries({ sido_code: "11", simplify: true })
+ * @note 명세서의 GET /map/sigungu-boundaries를 호출합니다.
+ * @author 목소연
+ */
+export async function getMapSigunguBoundaries(
+  request: MapSigunguBoundariesRequest = {},
+): Promise<MapSigunguBoundariesResponse> {
+  if (!hasApiBaseUrl()) {
+    return createMockSigunguBoundariesResponse();
+  }
+
+  return apiFetch<MapSigunguBoundariesResponse>(
+    `/map/sigungu-boundaries?${createQueryString({
+      sido_code: request.sido_code ?? "11",
+      bounds: request.bounds,
+      simplify: request.simplify ?? true,
+    })}`,
+  );
+}
+
+/**
  * @function getMapRegionBoundary
  *
  * @param {MapRegionBoundaryRequest} request - 단일 법정동 경계 조회 조건입니다.
@@ -603,6 +630,45 @@ function createMockBoundary(
       type: "Polygon",
       coordinates: [coordinates],
     },
+  };
+}
+
+/**
+ * @function createMockSigunguBoundariesResponse
+ *
+ * @returns {MapSigunguBoundariesResponse} - 개발 환경용 시군구 경계 FeatureCollection입니다.
+ * @example createMockSigunguBoundariesResponse()
+ * @note 실제 API가 없을 때도 줌 레벨별 경계 표시 동작을 확인할 수 있게 합니다.
+ * @author 목소연
+ */
+function createMockSigunguBoundariesResponse(): MapSigunguBoundariesResponse {
+  return {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        properties: {
+          sigungu_code: "11740",
+          sigungu_name: "강동구",
+          sido_code: "11",
+          sido_name: "서울특별시",
+          center_lat: 37.545,
+          center_lng: 127.14,
+        },
+        geometry: {
+          type: "Polygon",
+          coordinates: [
+            [
+              [127.105, 37.515],
+              [127.18, 37.515],
+              [127.18, 37.575],
+              [127.105, 37.575],
+              [127.105, 37.515],
+            ],
+          ],
+        },
+      },
+    ],
   };
 }
 

@@ -34,6 +34,7 @@ import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
 import IcTooltipTailShort from "@/src/assets/icon/ic_tooltip_tail_short.svg";
 import IcX from "@/src/assets/icon/ic_x.svg";
 import {
+  DEFAULT_MAP_CENTER,
   useMapViewport,
   type MapCenter,
 } from "@/providers/MapViewportProvider";
@@ -70,6 +71,8 @@ const DEMO_NEARBY_STATION = {
 };
 
 const COMPARE_LIMIT_TOAST_DURATION_MS = 3000;
+const DESKTOP_SIDE_PANEL_WIDTH = 436;
+const DESKTOP_INITIAL_MAP_PAN_OFFSET_X = -(DESKTOP_SIDE_PANEL_WIDTH / 2);
 const HOUSING_TYPES = ["연립다세대", "오피스텔", "아파트"] as const;
 const HOUSING_TYPE_LABEL: Record<string, HousingType> = {
   villa: "연립다세대",
@@ -406,6 +409,8 @@ export default function HomeFlow({
               center={center}
               centerUpdateKey={centerUpdateKey}
               currentLocation={currentLocation}
+              initialCenter={DEFAULT_MAP_CENTER}
+              initialPanOffsetX={DESKTOP_INITIAL_MAP_PAN_OFFSET_X}
               isInitialLocationReady={isInitialLocationReady}
               onRegionSelect={handleRegionSelect}
               onViewportChange={updateViewport}
@@ -438,6 +443,8 @@ interface MapLayerProps {
   center: MapCenter;
   centerUpdateKey: number;
   currentLocation: MapCenter | null;
+  initialCenter?: MapCenter;
+  initialPanOffsetX?: number;
   isInitialLocationReady: boolean;
   zoom: number;
   regions: MapRegionFeature[];
@@ -459,6 +466,8 @@ function MapLayer({
   center,
   centerUpdateKey,
   currentLocation,
+  initialCenter,
+  initialPanOffsetX = 0,
   isInitialLocationReady,
   onRegionSelect,
   onViewportChange,
@@ -476,6 +485,8 @@ function MapLayer({
         center={center}
         centerUpdateKey={centerUpdateKey}
         currentLocation={currentLocation}
+        initialCenter={initialCenter}
+        initialPanOffsetX={initialPanOffsetX}
         onRegionSelect={onRegionSelect}
         onViewportChange={onViewportChange}
         regions={regions}

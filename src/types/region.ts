@@ -203,6 +203,32 @@ export interface MapBoundariesResponse {
   boundaries: MapBoundary[];
 }
 
+export interface MapSigunguBoundaryProperties {
+  sigungu_code: string;
+  sigungu_name: string;
+  sido_code: string;
+  sido_name: string;
+  center_lat: number;
+  center_lng: number;
+}
+
+export interface MapSigunguBoundaryFeature {
+  type: "Feature";
+  properties: MapSigunguBoundaryProperties;
+  geometry: RegionGeometry;
+}
+
+export interface MapSigunguBoundariesRequest {
+  sido_code?: string;
+  bounds?: string;
+  simplify?: boolean;
+}
+
+export interface MapSigunguBoundariesResponse {
+  type: "FeatureCollection";
+  features: MapSigunguBoundaryFeature[];
+}
+
 export interface MapRegionBoundaryRequest {
   region_code: string;
   include_score?: boolean;

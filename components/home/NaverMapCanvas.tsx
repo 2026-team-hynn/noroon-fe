@@ -1,8 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from "react";
 
 import { COLORS } from "@/src/lib/colors";
+import { getMapSigunguBoundaries } from "@/src/lib/regions";
 import type {
   NaverMap,
   NaverMapLatLng,
@@ -11,7 +18,11 @@ import type {
   NaverMapsNamespace,
   NaverMapPolygon,
 } from "@/src/types/naver-map";
-import type { MapRegionFeature, RegionGeometry } from "@/src/types/region";
+import type {
+  MapRegionFeature,
+  MapSigunguBoundaryFeature,
+  RegionGeometry,
+} from "@/src/types/region";
 
 interface MapCenter {
   lat: number;
@@ -22,6 +33,8 @@ interface NaverMapCanvasProps {
   center: MapCenter;
   centerUpdateKey?: number;
   currentLocation?: MapCenter | null;
+  initialCenter?: MapCenter;
+  initialPanOffsetX?: number;
   regions: MapRegionFeature[];
   selectedRegionCode?: string;
   zoom?: number;
@@ -31,7 +44,7 @@ interface NaverMapCanvasProps {
 
 const NAVER_MAP_SCRIPT_ID = "naver-map-sdk";
 const NAVER_MAP_CALLBACK_NAME = "noroonNaverMapReady";
-const DEFAULT_ZOOM = 14;
+const DEFAULT_ZOOM = 10;
 const SELECTED_FILL_OPACITY = 0.32;
 const DEFAULT_FILL_OPACITY = 0;
 const DEFAULT_STROKE_OPACITY = 0;
@@ -42,8 +55,26 @@ const NAVER_MAP_READY_INTERVAL_MS = 50;
 const REGION_LABEL_MARKER_Z_INDEX = 10;
 const SELECTED_REGION_LABEL_MARKER_Z_INDEX = 20;
 const CURRENT_LOCATION_MARKER_Z_INDEX = 30;
+const SIGUNGU_BOUNDARY_Z_INDEX = 1;
+const SIGUNGU_LABEL_MARKER_Z_INDEX = 5;
+const REGION_BOUNDARY_Z_INDEX = 2;
+const REGION_LABEL_MIN_ZOOM = 16;
+const SIGUNGU_BOUNDARY_MAX_ZOOM = REGION_LABEL_MIN_ZOOM - 1;
 
 let naverMapScriptPromise: Promise<void> | null = null;
+
+interface RegionLabelMarker {
+  isHovered: boolean;
+  isSelected: boolean;
+  marker: NaverMapMarker;
+  polygon: NaverMapPolygon;
+}
+
+interface SigunguBoundaryOverlay {
+  isHovered: boolean;
+  marker: NaverMapMarker;
+  polygon: NaverMapPolygon;
+}
 
 /**
  * @function getNaverMaps
@@ -88,6 +119,8 @@ export default function NaverMapCanvas({
   center,
   centerUpdateKey = 0,
   currentLocation,
+  initialCenter,
+  initialPanOffsetX = 0,
   onRegionSelect,
   onViewportChange,
   regions,
@@ -95,17 +128,23 @@ export default function NaverMapCanvas({
   zoom = DEFAULT_ZOOM,
 }: NaverMapCanvasProps) {
   const mapElementRef = useRef<HTMLDivElement | null>(null);
-  const initialCenterRef = useRef(center);
+  const initialCenterRef = useRef(initialCenter ?? center);
+  const lastAppliedCenterUpdateKeyRef = useRef(centerUpdateKey);
   const zoomRef = useRef(zoom);
   const mapRef = useRef<NaverMap | null>(null);
+  const sigunguOverlaysRef = useRef<SigunguBoundaryOverlay[]>([]);
   const polygonsRef = useRef<NaverMapPolygon[]>([]);
-  const regionMarkersRef = useRef<NaverMapMarker[]>([]);
+  const regionMarkersRef = useRef<RegionLabelMarker[]>([]);
   const currentLocationMarkerRef = useRef<NaverMapMarker | null>(null);
   const listenersRef = useRef<NaverMapListener[]>([]);
+  const sigunguListenersRef = useRef<NaverMapListener[]>([]);
   const viewportListenersRef = useRef<NaverMapListener[]>([]);
   const onViewportChangeRef = useRef(onViewportChange);
   const [isMapReady, setIsMapReady] = useState(false);
   const [mapErrorMessage, setMapErrorMessage] = useState<string | null>(null);
+  const [sigunguBoundaries, setSigunguBoundaries] = useState<
+    MapSigunguBoundaryFeature[]
+  >([]);
 
   useEffect(() => {
     onViewportChangeRef.current = onViewportChange;
@@ -124,8 +163,10 @@ export default function NaverMapCanvas({
       );
     }
 
-    polygonsRef.current.forEach((polygon) => polygon.setMap(null));
-    regionMarkersRef.current.forEach((marker) => marker.setMap(null));
+    regionMarkersRef.current.forEach(({ marker, polygon }) => {
+      marker.setMap(null);
+      polygon.setMap(null);
+    });
     listenersRef.current = [];
     polygonsRef.current = [];
     regionMarkersRef.current = [];
@@ -183,6 +224,8 @@ export default function NaverMapCanvas({
           },
           zoom: map.getZoom(),
         });
+        updateRegionLabelMarkerVisibility(map, regionMarkersRef.current);
+        updateSigunguBoundaryVisibility(map, sigunguOverlaysRef.current);
       });
 
       mapRef.current = map;
@@ -190,6 +233,10 @@ export default function NaverMapCanvas({
       window.requestAnimationFrame(() => {
         if (shouldIgnore) {
           return;
+        }
+
+        if (initialPanOffsetX !== 0 && map.panBy) {
+          map.panBy(new maps.Point(initialPanOffsetX, 0));
         }
 
         map.refresh();
@@ -213,8 +260,167 @@ export default function NaverMapCanvas({
       viewportListenersRef.current = [];
       currentLocationMarkerRef.current?.setMap(null);
       currentLocationMarkerRef.current = null;
+      clearSigunguBoundaryOverlays(
+        sigunguOverlaysRef,
+        sigunguListenersRef,
+        maps,
+      );
     };
-  }, [clearRegionOverlays]);
+  }, [clearRegionOverlays, initialPanOffsetX]);
+
+  useEffect(() => {
+    if (!isMapReady) {
+      return;
+    }
+
+    let shouldIgnore = false;
+
+    const loadSigunguBoundaries = async () => {
+      try {
+        const response = await getMapSigunguBoundaries({
+          sido_code: "11",
+          simplify: true,
+        });
+
+        if (!shouldIgnore) {
+          setSigunguBoundaries(response.features);
+        }
+      } catch {
+        if (!shouldIgnore) {
+          setSigunguBoundaries([]);
+        }
+      }
+    };
+
+    void loadSigunguBoundaries();
+
+    return () => {
+      shouldIgnore = true;
+    };
+  }, [isMapReady]);
+
+  useEffect(() => {
+    const maps = getNaverMaps();
+
+    if (!isMapReady || !maps || !mapRef.current) {
+      return;
+    }
+
+    clearSigunguBoundaryOverlays(
+      sigunguOverlaysRef,
+      sigunguListenersRef,
+      maps,
+    );
+
+    sigunguBoundaries.forEach((boundary) => {
+      if (!mapRef.current) {
+        return;
+      }
+
+      const polygon = new maps.Polygon({
+        clickable: true,
+        fillColor: COLORS.pri[300],
+        fillOpacity: DEFAULT_FILL_OPACITY,
+        map: mapRef.current,
+        paths: createNaverPolygonPaths(boundary.geometry, maps),
+        strokeColor: COLORS.pri[900],
+        strokeOpacity: DEFAULT_STROKE_OPACITY,
+        strokeWeight: DEFAULT_STROKE_WEIGHT,
+        zIndex: SIGUNGU_BOUNDARY_Z_INDEX,
+      });
+      const marker = new maps.Marker({
+        icon: {
+          anchor: new maps.Point(0, 0),
+          content: createSigunguLabelMarkerContent(boundary),
+        },
+        map: mapRef.current,
+        position: new maps.LatLng(
+          boundary.properties.center_lat,
+          boundary.properties.center_lng,
+        ),
+        zIndex: SIGUNGU_LABEL_MARKER_Z_INDEX,
+      });
+      const overlay: SigunguBoundaryOverlay = {
+        isHovered: false,
+        marker,
+        polygon,
+      };
+      const mouseoverListener = maps.Event.addListener(
+        marker,
+        "mouseover",
+        () => {
+          overlay.isHovered = true;
+          updateSigunguBoundaryOverlayStyle(overlay);
+        },
+      );
+      const mouseoutListener = maps.Event.addListener(marker, "mouseout", () => {
+        overlay.isHovered = false;
+        updateSigunguBoundaryOverlayStyle(overlay);
+      });
+      const polygonMouseoverListener = maps.Event.addListener(
+        polygon,
+        "mouseover",
+        () => {
+          overlay.isHovered = true;
+          updateSigunguBoundaryOverlayStyle(overlay);
+        },
+      );
+      const polygonMouseoutListener = maps.Event.addListener(
+        polygon,
+        "mouseout",
+        () => {
+          overlay.isHovered = false;
+          updateSigunguBoundaryOverlayStyle(overlay);
+        },
+      );
+      const clickListener = maps.Event.addListener(marker, "click", () => {
+        if (!mapRef.current) {
+          return;
+        }
+
+        const nextCenter = new maps.LatLng(
+          boundary.properties.center_lat,
+          boundary.properties.center_lng,
+        );
+
+        if (mapRef.current.morph) {
+          mapRef.current.morph(nextCenter, REGION_LABEL_MIN_ZOOM, {
+            duration: 500,
+          });
+        } else if (mapRef.current.panTo) {
+          mapRef.current.panTo(nextCenter);
+          mapRef.current.setZoom(REGION_LABEL_MIN_ZOOM, true);
+        } else {
+          mapRef.current.setCenter(nextCenter);
+          mapRef.current.setZoom(REGION_LABEL_MIN_ZOOM, true);
+        }
+        updateSigunguBoundaryVisibility(
+          mapRef.current,
+          sigunguOverlaysRef.current,
+        );
+      });
+
+      sigunguOverlaysRef.current.push(overlay);
+      sigunguListenersRef.current.push(mouseoverListener);
+      sigunguListenersRef.current.push(mouseoutListener);
+      sigunguListenersRef.current.push(polygonMouseoverListener);
+      sigunguListenersRef.current.push(polygonMouseoutListener);
+      sigunguListenersRef.current.push(clickListener);
+    });
+
+    updateSigunguBoundaryVisibility(
+      mapRef.current,
+      sigunguOverlaysRef.current,
+    );
+
+    return () => {
+      clearSigunguBoundaryOverlays(
+        sigunguOverlaysRef,
+        sigunguListenersRef,
+        maps,
+      );
+    };
+  }, [isMapReady, sigunguBoundaries]);
 
   useEffect(() => {
     const maps = getNaverMaps();
@@ -242,6 +448,7 @@ export default function NaverMapCanvas({
         strokeWeight: isSelected
           ? SELECTED_STROKE_WEIGHT
           : DEFAULT_STROKE_WEIGHT,
+        zIndex: REGION_BOUNDARY_Z_INDEX,
       });
       const listener = maps.Event.addListener(polygon, "click", () =>
         onRegionSelect(region),
@@ -260,12 +467,42 @@ export default function NaverMapCanvas({
       const markerListener = maps.Event.addListener(regionMarker, "click", () =>
         onRegionSelect(region),
       );
+      const regionOverlay: RegionLabelMarker = {
+        isHovered: false,
+        isSelected,
+        marker: regionMarker,
+        polygon,
+      };
+      const markerMouseoverListener = maps.Event.addListener(
+        regionMarker,
+        "mouseover",
+        () => {
+          regionOverlay.isHovered = true;
+          updateRegionBoundaryOverlayStyle(regionOverlay);
+        },
+      );
+      const markerMouseoutListener = maps.Event.addListener(
+        regionMarker,
+        "mouseout",
+        () => {
+          regionOverlay.isHovered = false;
+          updateRegionBoundaryOverlayStyle(regionOverlay);
+        },
+      );
+
+      if (!shouldShowRegionLabel(mapRef.current.getZoom(), isSelected)) {
+        regionMarker.setMap(null);
+      }
 
       polygonsRef.current.push(polygon);
-      regionMarkersRef.current.push(regionMarker);
+      regionMarkersRef.current.push(regionOverlay);
       listenersRef.current.push(listener);
       listenersRef.current.push(markerListener);
+      listenersRef.current.push(markerMouseoverListener);
+      listenersRef.current.push(markerMouseoutListener);
     });
+
+    updateRegionLabelMarkerVisibility(mapRef.current, regionMarkersRef.current);
 
     return clearRegionOverlays;
   }, [
@@ -282,6 +519,12 @@ export default function NaverMapCanvas({
     if (!isMapReady || !maps || !mapRef.current) {
       return;
     }
+
+    if (lastAppliedCenterUpdateKeyRef.current === centerUpdateKey) {
+      return;
+    }
+
+    lastAppliedCenterUpdateKeyRef.current = centerUpdateKey;
 
     const nextCenter = new maps.LatLng(center.lat, center.lng);
 
@@ -303,6 +546,14 @@ export default function NaverMapCanvas({
     }
 
     mapRef.current.setZoom(zoom);
+    updateRegionLabelMarkerVisibility(
+      mapRef.current,
+      regionMarkersRef.current,
+    );
+    updateSigunguBoundaryVisibility(
+      mapRef.current,
+      sigunguOverlaysRef.current,
+    );
   }, [isMapReady, zoom]);
 
   useEffect(() => {
@@ -418,6 +669,204 @@ function createRegionLabelMarkerContent(
       ${label}
     </button>
   `;
+}
+
+/**
+ * @function createSigunguLabelMarkerContent
+ *
+ * @param {MapSigunguBoundaryFeature} boundary - 지도 위에 표시할 시군구 경계 정보입니다.
+ * @returns {string} - 네이버 Marker icon content HTML입니다.
+ * @example createSigunguLabelMarkerContent(boundary)
+ * @note 낮은 줌에서 법정동 라벨 대신 지역구 라벨을 먼저 보여줍니다.
+ * @author 목소연
+ */
+function createSigunguLabelMarkerContent(
+  boundary: MapSigunguBoundaryFeature,
+): string {
+  const label = escapeHtml(boundary.properties.sigungu_name);
+
+  return `
+    <button
+      aria-label="${label} 지역구 확대"
+      style="
+        display: flex;
+        height: 44px;
+        align-items: center;
+        justify-content: center;
+        border: 0;
+        border-radius: 22px;
+        background: ${COLORS.gray[700]};
+        color: ${COLORS.common.white};
+        padding: 0 12px;
+        font-family: var(--font-pretendard-local), var(--font-pretendard), sans-serif;
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 140%;
+        letter-spacing: -0.45px;
+        white-space: nowrap;
+        box-shadow: none;
+        cursor: pointer;
+        transform: translate(-50%, -50%);
+      "
+      type="button"
+    >
+      ${label}
+    </button>
+  `;
+}
+
+/**
+ * @function updateRegionLabelMarkerVisibility
+ *
+ * @param {NaverMap} map - 현재 네이버 지도 인스턴스입니다.
+ * @param {RegionLabelMarker[]} markers - 지도에 생성된 지역 라벨 마커 목록입니다.
+ * @returns {void}
+ * @example updateRegionLabelMarkerVisibility(map, markers)
+ * @note 넓은 줌에서는 라벨 겹침을 줄이고, 선택 지역 라벨은 항상 유지합니다.
+ * @author 목소연
+ */
+function updateRegionLabelMarkerVisibility(
+  map: NaverMap,
+  markers: RegionLabelMarker[],
+): void {
+  const currentZoom = map.getZoom();
+
+  markers.forEach((markerOverlay) => {
+    const { isSelected, marker } = markerOverlay;
+
+    marker.setMap(shouldShowRegionLabel(currentZoom, isSelected) ? map : null);
+    updateRegionBoundaryOverlayStyle(markerOverlay);
+  });
+}
+
+/**
+ * @function updateRegionBoundaryOverlayStyle
+ *
+ * @param {RegionLabelMarker} overlay - 스타일을 갱신할 법정동 라벨/경계 overlay입니다.
+ * @returns {void}
+ * @example updateRegionBoundaryOverlayStyle(overlay)
+ * @note 선택 또는 라벨 hover 상태인 법정동만 stroke/fill을 표시합니다.
+ * @author 목소연
+ */
+function updateRegionBoundaryOverlayStyle(overlay: RegionLabelMarker): void {
+  const shouldHighlight = overlay.isSelected || overlay.isHovered;
+
+  overlay.polygon.setOptions({
+    fillOpacity: shouldHighlight ? SELECTED_FILL_OPACITY : DEFAULT_FILL_OPACITY,
+    strokeOpacity: shouldHighlight ? 1 : DEFAULT_STROKE_OPACITY,
+    strokeWeight: shouldHighlight
+      ? SELECTED_STROKE_WEIGHT
+      : DEFAULT_STROKE_WEIGHT,
+  });
+}
+
+/**
+ * @function updateSigunguBoundaryVisibility
+ *
+ * @param {NaverMap} map - 현재 네이버 지도 인스턴스입니다.
+ * @param {SigunguBoundaryOverlay[]} overlays - 지도에 생성된 시군구 라벨/경계 목록입니다.
+ * @returns {void}
+ * @example updateSigunguBoundaryVisibility(map, overlays)
+ * @note 법정동 라벨이 노출되기 전 줌 레벨에서만 시군구 라벨을 표시합니다.
+ * @author 목소연
+ */
+function updateSigunguBoundaryVisibility(
+  map: NaverMap,
+  overlays: SigunguBoundaryOverlay[],
+): void {
+  const currentZoom = map.getZoom();
+  const shouldShow = shouldShowSigunguBoundary(currentZoom);
+
+  overlays.forEach((overlay) => {
+    overlay.marker.setMap(shouldShow ? map : null);
+    overlay.polygon.setMap(shouldShow ? map : null);
+
+    if (!shouldShow) {
+      overlay.isHovered = false;
+    }
+
+    updateSigunguBoundaryOverlayStyle(overlay);
+  });
+}
+
+/**
+ * @function updateSigunguBoundaryOverlayStyle
+ *
+ * @param {SigunguBoundaryOverlay} overlay - 스타일을 갱신할 시군구 경계 overlay입니다.
+ * @returns {void}
+ * @example updateSigunguBoundaryOverlayStyle(overlay)
+ * @note hover된 시군구만 법정동 선택 경계와 같은 stroke/fill 스타일로 강조합니다.
+ * @author 목소연
+ */
+function updateSigunguBoundaryOverlayStyle(
+  overlay: SigunguBoundaryOverlay,
+): void {
+  overlay.polygon.setOptions({
+    fillOpacity: overlay.isHovered
+      ? SELECTED_FILL_OPACITY
+      : DEFAULT_FILL_OPACITY,
+    strokeOpacity: overlay.isHovered ? 1 : DEFAULT_STROKE_OPACITY,
+    strokeWeight: overlay.isHovered
+      ? SELECTED_STROKE_WEIGHT
+      : DEFAULT_STROKE_WEIGHT,
+  });
+}
+
+/**
+ * @function shouldShowRegionLabel
+ *
+ * @param {number} zoom - 현재 지도 줌 레벨입니다.
+ * @param {boolean} isSelected - 선택된 지역 라벨 여부입니다.
+ * @returns {boolean} - 라벨 마커 노출 여부입니다.
+ * @example shouldShowRegionLabel(15, false)
+ * @note 기본 라벨은 일정 배율 이상에서만 보여주고 선택 라벨은 항상 표시합니다.
+ * @author 목소연
+ */
+function shouldShowRegionLabel(zoom: number, isSelected: boolean): boolean {
+  return isSelected || zoom >= REGION_LABEL_MIN_ZOOM;
+}
+
+/**
+ * @function shouldShowSigunguBoundary
+ *
+ * @param {number} zoom - 현재 지도 줌 레벨입니다.
+ * @returns {boolean} - 시군구 경계 노출 여부입니다.
+ * @example shouldShowSigunguBoundary(14)
+ * @note 초기 지도 배율부터 법정동 라벨 노출 전까지 지역구 경계를 보여줍니다.
+ * @author 목소연
+ */
+function shouldShowSigunguBoundary(zoom: number): boolean {
+  return zoom <= SIGUNGU_BOUNDARY_MAX_ZOOM;
+}
+
+/**
+ * @function clearSigunguBoundaryOverlays
+ *
+ * @param {React.MutableRefObject<SigunguBoundaryOverlay[]>} overlaysRef - 시군구 overlay ref입니다.
+ * @param {React.MutableRefObject<NaverMapListener[]>} listenersRef - 시군구 이벤트 listener ref입니다.
+ * @param {NaverMapsNamespace | null} maps - 네이버 지도 SDK namespace입니다.
+ * @returns {void}
+ * @example clearSigunguBoundaryOverlays(overlaysRef, listenersRef, maps)
+ * @note 시군구 경계와 라벨을 다시 만들기 전 이벤트와 지도 객체를 정리합니다.
+ * @author 목소연
+ */
+function clearSigunguBoundaryOverlays(
+  overlaysRef: MutableRefObject<SigunguBoundaryOverlay[]>,
+  listenersRef: MutableRefObject<NaverMapListener[]>,
+  maps: NaverMapsNamespace | null,
+): void {
+  if (maps) {
+    listenersRef.current.forEach((listener) =>
+      maps.Event.removeListener(listener),
+    );
+  }
+
+  overlaysRef.current.forEach(({ marker, polygon }) => {
+    marker.setMap(null);
+    polygon.setMap(null);
+  });
+  overlaysRef.current = [];
+  listenersRef.current = [];
 }
 
 /**
