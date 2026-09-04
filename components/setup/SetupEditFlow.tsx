@@ -749,7 +749,7 @@ function DesktopSetupEditStationSection({
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="flex -space-x-0.5">
-                      {station.lines.slice(0, 2).map((line) => (
+                      {station.lines.map((line) => (
                         <StationTag
                           className="border-[1.5px] border-[var(--setup-edit-bg)]"
                           key={`${station.station_id}-${line}`}
@@ -761,7 +761,7 @@ function DesktopSetupEditStationSection({
                       {station.station_name}
                     </span>
                   </span>
-                  {station.distance_km !== undefined && (
+                  {station.distance_km != null && (
                     <span className="shrink-0 typo-body1-r-15">
                       {station.distance_km.toFixed(1)} km
                     </span>
@@ -931,7 +931,7 @@ function DesktopSetupEditSummaryPanel({
             >
               {stepKey === "targetStation" && values.targetStation && (
                 <span className="flex -space-x-0.5">
-                  {values.targetStation.lines.slice(0, 2).map((line) => (
+                  {values.targetStation.lines.map((line) => (
                     <StationTag
                       className="border-[1.5px] border-[var(--setup-edit-row-bg)]"
                       key={`${values.targetStation?.station_id}-${line}`}
@@ -1233,7 +1233,7 @@ function StationSetupEditInput({
           >
             <span className="flex min-w-0 items-center gap-2">
               <span className="flex -space-x-0.5">
-                {station.lines.slice(0, 2).map((line) => (
+                {station.lines.map((line) => (
                   <StationTag
                     className="border-[1.5px] border-[var(--setup-edit-sheet-bg)]"
                     key={`${station.station_id}-${line}`}
@@ -1245,7 +1245,7 @@ function StationSetupEditInput({
                 {station.station_name}
               </span>
             </span>
-            {station.distance_km !== undefined && (
+            {station.distance_km != null && (
               <span className="shrink-0 typo-body3-r-13 text-[var(--setup-edit-muted)]">
                 {station.distance_km.toFixed(1)} km
               </span>
@@ -1329,22 +1329,37 @@ function resolveSetupEditNextRoute(nextRoute: string | null): string {
  * @param {SetupEditValues} values - 수정 화면에서 관리하는 입력값입니다.
  * @returns {OnboardingUpdateRequest} - PATCH /onboarding 요청 body입니다.
  * @example createOnboardingUpdateRequest(values)
- * @note targetStation이 없으면 기준 역 관련 필드를 생략하고 이동 시간은 null을 허용합니다.
+ * @note 상관 없음 값은 optional 필드로 생략해 백엔드 입력 검증과 맞춥니다.
  * @author 목소연
  */
 function createOnboardingUpdateRequest(
   values: SetupEditValues,
 ): OnboardingUpdateRequest {
   return {
-    deposit_budget: values.depositBudget ?? undefined,
-    monthly_budget: values.monthlyBudget ?? undefined,
-    residence_period_months: values.residencePeriod ?? undefined,
+    deposit_budget: getPositiveNumberOrUndefined(values.depositBudget),
+    monthly_budget: getPositiveNumberOrUndefined(values.monthlyBudget),
+    residence_period_months: getPositiveNumberOrUndefined(
+      values.residencePeriod,
+    ),
     target_station_id: values.targetStation?.station_id,
     target_station_name: values.targetStation?.station_name,
     max_commute_minutes: values.hasNoCommuteLimit
-      ? null
-      : values.maxCommuteMinutes,
+      ? undefined
+      : getPositiveNumberOrUndefined(values.maxCommuteMinutes),
   };
+}
+
+/**
+ * @function getPositiveNumberOrUndefined
+ *
+ * @param {number | null} value - 셋업 수정 숫자 입력값입니다.
+ * @returns {number | undefined} - 1 이상 값만 API 요청값으로 반환합니다.
+ * @example getPositiveNumberOrUndefined(0)
+ * @note 숫자 step의 상관 없음은 내부적으로 0이므로 optional 필드로 생략합니다.
+ * @author 목소연
+ */
+function getPositiveNumberOrUndefined(value: number | null): number | undefined {
+  return typeof value === "number" && value > 0 ? value : undefined;
 }
 
 /**

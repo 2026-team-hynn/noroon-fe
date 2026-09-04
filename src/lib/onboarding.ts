@@ -92,8 +92,10 @@ const MOCK_STATIONS: StationSearchResult[] = [
 export async function saveOnboardingSetup(
   request: OnboardingSaveRequest,
 ): Promise<OnboardingMutationResponse> {
+  const onboardingDetail = createMockOnboardingDetailFromSaveRequest(request);
+
   if (!hasApiBaseUrl()) {
-    setMockOnboardingDetail(createMockOnboardingDetailFromSaveRequest(request));
+    setStoredOnboardingDetail(onboardingDetail);
 
     return {
       session_id: request.session_id,
@@ -101,10 +103,43 @@ export async function saveOnboardingSetup(
     };
   }
 
-  return apiFetch<OnboardingMutationResponse>("/onboarding", {
+  if (!hasOnboardingPreference(request)) {
+    setStoredOnboardingDetail(onboardingDetail);
+
+    return {
+      session_id: request.session_id,
+      message: "온보딩 정보가 저장되었습니다.",
+    };
+  }
+
+  const response = await apiFetch<OnboardingMutationResponse>("/onboarding", {
     method: "POST",
     body: request,
   });
+
+  setStoredOnboardingDetail(onboardingDetail);
+
+  return response;
+}
+
+/**
+ * @function hasOnboardingPreference
+ *
+ * @param {OnboardingSaveRequest} request - 저장할 온보딩 요청 body입니다.
+ * @returns {boolean} - session_id 외에 실제 설정값이 있는지 여부입니다.
+ * @example hasOnboardingPreference({ session_id: "demo" })
+ * @note 모든 항목이 상관 없음이면 백엔드 입력 검증을 피하고 로컬 상태만 저장합니다.
+ * @author 목소연
+ */
+function hasOnboardingPreference(request: OnboardingSaveRequest): boolean {
+  return Boolean(
+    request.deposit_budget !== undefined ||
+      request.monthly_budget !== undefined ||
+      request.residence_period_months !== undefined ||
+      request.target_station_id !== undefined ||
+      request.target_station_name !== undefined ||
+      request.max_commute_minutes !== undefined,
+  );
 }
 
 /**
@@ -121,12 +156,17 @@ export async function getOnboardingSetup(
 ): Promise<OnboardingDetailResponse> {
   if (!hasApiBaseUrl()) {
     return (
-      getMockOnboardingDetail(sessionId) ??
-      createMockOnboardingDetail(sessionId)
+      getStoredOnboardingDetail(sessionId) ?? createMockOnboardingDetail(sessionId)
     );
   }
 
-  return apiFetch<OnboardingDetailResponse>(`/onboarding/${sessionId}`);
+  const response = await apiFetch<OnboardingDetailResponse>(
+    `/onboarding/${sessionId}`,
+  );
+
+  setStoredOnboardingDetail(response);
+
+  return response;
 }
 
 /**
@@ -144,7 +184,7 @@ export async function updateOnboardingSetup(
   request: OnboardingUpdateRequest,
 ): Promise<OnboardingMutationResponse> {
   if (!hasApiBaseUrl()) {
-    setMockOnboardingDetail(
+    setStoredOnboardingDetail(
       createMockOnboardingDetailFromUpdateRequest(sessionId, request),
     );
 
@@ -154,10 +194,22 @@ export async function updateOnboardingSetup(
     };
   }
 
-  return apiFetch<OnboardingMutationResponse>(`/onboarding/${sessionId}`, {
-    method: "PATCH",
-    body: request,
-  });
+  const response = await apiFetch<OnboardingMutationResponse>(
+    `/onboarding/${sessionId}`,
+    {
+      method: "PATCH",
+      body: request,
+    },
+  );
+  const currentDetail = getStoredOnboardingDetail(sessionId);
+
+  if (currentDetail) {
+    setStoredOnboardingDetail(
+      createMockOnboardingDetailFromUpdateRequest(sessionId, request),
+    );
+  }
+
+  return response;
 }
 
 /**
@@ -172,11 +224,20 @@ export async function updateOnboardingSetup(
 export async function searchStations(
   request: StationSearchRequest,
 ): Promise<StationSearchResponse> {
-  if (!hasApiBaseUrl()) {
-    return createMockStationSearchResponse(request.keyword);
+  const normalizedKeyword = request.keyword.trim();
+
+  if (!normalizedKeyword) {
+    return {
+      keyword: request.keyword,
+      stations: [],
+    };
   }
 
-  const searchParams = new URLSearchParams({ keyword: request.keyword });
+  if (!hasApiBaseUrl()) {
+    return createMockStationSearchResponse(normalizedKeyword);
+  }
+
+  const searchParams = new URLSearchParams({ keyword: normalizedKeyword });
 
   if (request.lat !== undefined) {
     searchParams.set("lat", String(request.lat));
@@ -259,7 +320,7 @@ function createMockOnboardingDetailFromUpdateRequest(
   request: OnboardingUpdateRequest,
 ): OnboardingDetailResponse {
   const currentDetail =
-    getMockOnboardingDetail(sessionId) ?? createMockOnboardingDetail(sessionId);
+    getStoredOnboardingDetail(sessionId) ?? createMockOnboardingDetail(sessionId);
 
   return {
     ...currentDetail,
@@ -304,15 +365,15 @@ function createMockStationFromRequest(
 }
 
 /**
- * @function getMockOnboardingDetail
+ * @function getStoredOnboardingDetail
  *
  * @param {string} sessionId - 조회할 비로그인 사용자 세션 ID입니다.
  * @returns {OnboardingDetailResponse | null} - sessionStorage에 저장된 mock 상세값입니다.
- * @example getMockOnboardingDetail(sessionId)
- * @note 개발 단계에서 같은 브라우저 세션의 /setup 입력값을 유지합니다.
+ * @example getStoredOnboardingDetail(sessionId)
+ * @note 같은 브라우저 세션의 /setup 입력값을 유지하고 기준역 설정 여부를 빠르게 판별합니다.
  * @author 목소연
  */
-function getMockOnboardingDetail(
+export function getStoredOnboardingDetail(
   sessionId: string,
 ): OnboardingDetailResponse | null {
   if (!canUseSessionStorage()) {
@@ -331,15 +392,15 @@ function getMockOnboardingDetail(
 }
 
 /**
- * @function setMockOnboardingDetail
+ * @function setStoredOnboardingDetail
  *
  * @param {OnboardingDetailResponse} detail - 저장할 온보딩 상세 mock입니다.
  * @returns {void}
- * @example setMockOnboardingDetail(detail)
- * @note API 서버가 없을 때만 /setup과 /setup/edit의 데모 상태 공유에 사용합니다.
+ * @example setStoredOnboardingDetail(detail)
+ * @note /setup 이후 기준역 여부를 다른 페이지에서 재사용할 수 있게 sessionStorage에 저장합니다.
  * @author 목소연
  */
-function setMockOnboardingDetail(detail: OnboardingDetailResponse): void {
+function setStoredOnboardingDetail(detail: OnboardingDetailResponse): void {
   if (!canUseSessionStorage()) {
     return;
   }

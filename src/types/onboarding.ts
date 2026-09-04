@@ -1,5 +1,3 @@
-import type { StationLine } from "@/components/common/StationTag";
-
 export interface OnboardingSaveRequest {
   session_id: string;
   deposit_budget?: number;
@@ -27,7 +25,7 @@ export interface OnboardingMutationResponse {
 export interface OnboardingStation {
   station_id: string;
   station_name: string;
-  lines: StationLine[];
+  lines: string[];
 }
 
 export interface OnboardingDetailResponse {
@@ -48,7 +46,7 @@ export interface StationSearchRequest {
 }
 
 export interface StationSearchResult extends OnboardingStation {
-  distance_km?: number;
+  distance_km?: number | null;
 }
 
 export interface StationSearchResponse {

@@ -2,14 +2,14 @@ import type { ComponentPropsWithoutRef } from "react";
 
 import IcNext from "@/src/assets/icon/ic_next.svg";
 
-import StationTag, { type StationLine } from "./StationTag";
+import StationTag from "./StationTag";
 
 interface DetailCardProps extends Omit<
   ComponentPropsWithoutRef<"div">,
   "children"
 > {
   stationName: string;
-  lines: StationLine[];
+  lines: string[];
   label?: string;
   showNextButton?: boolean;
   nextButtonLabel?: string;

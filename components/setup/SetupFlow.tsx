@@ -733,7 +733,7 @@ function DesktopStationSection({
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="flex -space-x-0.5">
-                      {station.lines.slice(0, 2).map((line) => (
+                      {station.lines.map((line) => (
                         <StationTag
                           className="border-[1.5px] border-[var(--setup-bg)]"
                           key={`${station.station_id}-${line}`}
@@ -745,7 +745,7 @@ function DesktopStationSection({
                       {station.station_name}
                     </span>
                   </span>
-                  {station.distance_km !== undefined && (
+                  {station.distance_km != null && (
                     <span className="shrink-0 typo-body1-r-15">
                       {station.distance_km.toFixed(1)} km
                     </span>
@@ -1042,7 +1042,7 @@ function SummaryValue({ isActive, step, values }: SummaryValueProps) {
         )}
       >
         <span className="flex -space-x-0.5">
-          {values.targetStation.lines.slice(0, 2).map((line) => (
+          {values.targetStation.lines.map((line) => (
             <StationTag
               className="border-[1.5px] border-[var(--setup-summary-bg)]"
               key={`${values.targetStation?.station_id}-${line}`}
@@ -1299,7 +1299,7 @@ function StationSetupInput({
           >
             <span className="flex min-w-0 items-center gap-2">
               <span className="flex -space-x-0.5">
-                {station.lines.slice(0, 2).map((line) => (
+                {station.lines.map((line) => (
                   <StationTag
                     className="border-[1.5px] border-[var(--setup-sheet-bg)]"
                     key={`${station.station_id}-${line}`}
@@ -1311,7 +1311,7 @@ function StationSetupInput({
                 {station.station_name}
               </span>
             </span>
-            {station.distance_km !== undefined && (
+            {station.distance_km != null && (
               <span className="shrink-0 typo-body3-r-13 text-[var(--setup-muted)]">
                 {station.distance_km.toFixed(1)} km
               </span>
@@ -1592,13 +1592,28 @@ function createOnboardingSaveRequest(
 ): OnboardingSaveRequest {
   return {
     session_id: sessionId,
-    deposit_budget: values.depositBudget ?? undefined,
-    monthly_budget: values.monthlyBudget ?? undefined,
-    residence_period_months: values.residencePeriod ?? undefined,
+    deposit_budget: getPositiveNumberOrUndefined(values.depositBudget),
+    monthly_budget: getPositiveNumberOrUndefined(values.monthlyBudget),
+    residence_period_months: getPositiveNumberOrUndefined(
+      values.residencePeriod,
+    ),
     target_station_id: values.targetStation?.station_id,
     target_station_name: values.targetStation?.station_name,
     max_commute_minutes: values.hasNoCommuteLimit
-      ? null
-      : values.maxCommuteMinutes,
+      ? undefined
+      : getPositiveNumberOrUndefined(values.maxCommuteMinutes),
   };
+}
+
+/**
+ * @function getPositiveNumberOrUndefined
+ *
+ * @param {number | null} value - 셋업 숫자 입력값입니다.
+ * @returns {number | undefined} - 1 이상 값만 API 요청값으로 반환합니다.
+ * @example getPositiveNumberOrUndefined(0)
+ * @note 숫자 step의 상관 없음은 내부적으로 0이므로 optional 필드로 생략합니다.
+ * @author 목소연
+ */
+function getPositiveNumberOrUndefined(value: number | null): number | undefined {
+  return typeof value === "number" && value > 0 ? value : undefined;
 }
