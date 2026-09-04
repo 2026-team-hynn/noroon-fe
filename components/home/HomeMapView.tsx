@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import BottomSheet from "@/components/common/BottomSheet";
-import { ROUTES } from "@/src/lib/routes";
+import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 
 interface MapRegion {
   averageRent: string;
@@ -17,6 +17,7 @@ interface MapRegion {
   destinationLabel: string;
   districtName: string;
   eggScore: number;
+  regionCode: string;
   regionName: string;
   travelTime: string;
 }
@@ -32,6 +33,7 @@ const MAP_REGIONS: Record<string, MapRegion> = {
     destinationLabel: "강남역까지",
     districtName: "중구",
     eggScore: 82,
+    regionCode: "1114016600",
     regionName: "명동",
     travelTime: "52분",
   },
@@ -41,6 +43,7 @@ const MAP_REGIONS: Record<string, MapRegion> = {
     destinationLabel: "강남역까지",
     districtName: "강북구",
     eggScore: 82,
+    regionCode: "1130510300",
     regionName: "수유동",
     travelTime: "91분",
   },
@@ -50,6 +53,7 @@ const MAP_REGIONS: Record<string, MapRegion> = {
     destinationLabel: "강남역까지",
     districtName: "용산구",
     eggScore: 82,
+    regionCode: "1117013000",
     regionName: "이태원동",
     travelTime: "23분",
   },
@@ -98,7 +102,9 @@ export default function HomeMapView({
           defaultSheetState="default"
           isOpen
           onClose={() => router.replace(ROUTES.home)}
-          onDetailClick={() => router.push(ROUTES.regionDetail)}
+          onDetailClick={() =>
+            router.push(createRegionDetailRoute(selectedRegion.regionCode))
+          }
           region={selectedRegion}
           variant="map"
         />

@@ -8,14 +8,14 @@ type EggScoreBaseProps = Omit<ComponentPropsWithoutRef<"div">, "children"> & {
 
 type EggScoreProps = EggScoreBaseProps &
   (
-    | {
-        size?: "small";
-        topPercent?: never;
-      }
-    | {
-        size: "large";
-        topPercent: number;
-      }
+     | {
+         size?: "small";
+         topPercent?: never;
+       }
+     | {
+         size: "large";
+         topPercent?: number | null;
+       }
   );
 
 /**
@@ -53,7 +53,7 @@ export default function EggScore({
           {score}점
         </span>
       </div>
-      {isLarge && (
+      {isLarge && typeof topPercent === "number" && (
         <span className="typo-caption1-r-11 whitespace-nowrap text-secon-100">
           상위 {topPercent}%
         </span>

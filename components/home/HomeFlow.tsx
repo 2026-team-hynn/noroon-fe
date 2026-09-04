@@ -22,7 +22,7 @@ import FloatingActionButton from "@/components/common/FloatingActionButton";
 import MenuBar from "@/components/common/MenuBar";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
-import StationTag, { type StationLine } from "@/components/common/StationTag";
+import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
 import MobileHomeSideMenu from "@/components/home/MobileHomeSideMenu";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
@@ -44,12 +44,15 @@ import {
   createRegionSheetData,
   getHomeMapRegions,
   getRegionAnalysis,
+  getRegionDetail,
 } from "@/src/lib/regions";
 import { MEDIA_QUERIES } from "@/src/lib/responsive";
-import { ROUTES } from "@/src/lib/routes";
+import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { clearStoredSession, getStoredSession } from "@/src/lib/session";
 import type {
   MapRegionFeature,
+  RegionDetailResponse,
+  RegionNearbyStation,
   RegionRentByHousingType,
 } from "@/src/types/region";
 
@@ -64,11 +67,6 @@ interface HomeFlowProps {
   requestedRegionCode?: string;
   shouldFocusRequestedRegion?: boolean;
 }
-
-const DEMO_NEARBY_STATION = {
-  name: "잠실역",
-  lines: ["2", "8"] satisfies StationLine[],
-};
 
 const COMPARE_LIMIT_TOAST_DURATION_MS = 3000;
 const CUSTOM_SETUP_EDIT_ROUTE = `${ROUTES.setupEdit}?next=${encodeURIComponent(
@@ -97,13 +95,18 @@ type HousingType = (typeof HOUSING_TYPES)[number];
 
 interface HomeRentDistribution {
   housingType: HousingType;
-  neighborhoodAverage: number;
-  cityAverage: number;
+  neighborhoodAverage: number | null;
+  cityAverage: number | null;
 }
 
 interface HomeRentByHousingState {
   regionCode: string;
   items: RegionRentByHousingType[];
+}
+
+interface HomeRegionDetailState {
+  regionCode: string;
+  detail: RegionDetailResponse | null;
 }
 
 /**
@@ -179,6 +182,33 @@ function formatCommuteTime(minutes: number | null): string {
   }
 
   return `${hours}시간 ${remainingMinutes}분`;
+}
+
+/**
+ * @function getFiniteNumber
+ *
+ * @param {number | null | undefined} value - API 또는 mock에서 받은 숫자 값입니다.
+ * @param {number} fallback - 값이 없거나 숫자가 아닐 때 사용할 대체값입니다.
+ * @returns {number} - 화면 표시와 계산에 사용할 안전한 숫자입니다.
+ * @example getFiniteNumber(region.score, 0)
+ * @note 백엔드 응답 전환 중 null 값이 그대로 UI에 노출되지 않도록 방어합니다.
+ * @author 목소연
+ */
+function getFiniteNumber(value: number | null | undefined, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+}
+
+/**
+ * @function getNullableFiniteNumber
+ *
+ * @param {number | null | undefined} value - API 또는 mock에서 받은 숫자 값입니다.
+ * @returns {number | null} - 유효한 숫자 또는 null입니다.
+ * @example getNullableFiniteNumber(region.average_monthly_rent)
+ * @note 월세가 없는 지역을 0만 원으로 표시하지 않기 위해 사용합니다.
+ * @author 목소연
+ */
+function getNullableFiniteNumber(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 /**
@@ -341,7 +371,7 @@ export default function HomeFlow({
       return;
     }
 
-    router.push(`/regions/${selectedRegion.region_code}`);
+    router.push(createRegionDetailRoute(selectedRegion.region_code));
   };
 
   const handleMobileMenuRouteClick = (href: string) => {
@@ -720,7 +750,7 @@ function DesktopMapOverlay({
       )}
 
       <FloatingActionButton
-        className="absolute right-5 bottom-11 z-30"
+        className="flex size-11 items-center justify-center absolute right-5 bottom-5 z-30"
         onClick={onCurrentLocationClick}
         variant="location"
       />
@@ -794,7 +824,7 @@ interface HomeSidePanelContentProps {
  * @param {HomeSidePanelContentProps} props - 선택 지역과 사이드패널 액션입니다.
  * @returns {JSX.Element} - 홈 데스크탑 사이드패널의 검색바와 지역 요약 정보입니다.
  * @example <HomeSidePanelContent selectedRegion={region} onSearchClick={goToSearch} />
- * @note 지역 상세 API 연결 전까지 지도 조회 응답과 데모 역 정보를 함께 표시합니다.
+ * @note 선택 지역 상세 API 응답을 우선 사용하고, 없으면 지도 조회 응답으로 표시합니다.
  * @author 목소연
  */
 function HomeSidePanelContent({
@@ -877,12 +907,67 @@ function HomeSidePanelRegionSummary({
     useState<HousingType>("연립다세대");
   const [rentByHousingState, setRentByHousingState] =
     useState<HomeRentByHousingState | null>(null);
-  const rentByHousingType =
-    rentByHousingState?.regionCode === region.region_code
-      ? rentByHousingState.items
+  const [regionDetailState, setRegionDetailState] =
+    useState<HomeRegionDetailState | null>(null);
+  const regionDetail =
+    regionDetailState?.regionCode === region.region_code
+      ? regionDetailState.detail
       : null;
-  const rentDistributions = getHomeRentDistributions(region, rentByHousingType);
+  const rentByHousingType =
+    regionDetail?.rent_by_housing_type ??
+    (rentByHousingState?.regionCode === region.region_code
+      ? rentByHousingState.items
+      : null);
+  const regionScore = getFiniteNumber(regionDetail?.score ?? region.score, 0);
+  const regionAverageMonthlyRent = getNullableFiniteNumber(
+    regionDetail?.average_monthly_rent ?? region.average_monthly_rent,
+  );
+  const commuteMinutes = regionDetail?.commute
+    ? regionDetail.commute.minutes
+    : region.commute_minutes;
+  const commuteStationName =
+    regionDetail?.commute?.target_station_name ?? "설정한 역";
+  const nearbyStation = regionDetail?.nearby_stations[0] ?? null;
+  const rentDistributions = getHomeRentDistributions(
+    regionAverageMonthlyRent,
+    rentByHousingType,
+  );
   const selectedRentDistribution = rentDistributions[selectedHousingType];
+
+  useEffect(() => {
+    let shouldIgnore = false;
+
+    const loadRegionDetail = async () => {
+      const storedSession = getStoredSession();
+
+      try {
+        const response = await getRegionDetail(
+          region.region_code,
+          storedSession?.sessionId,
+        );
+
+        if (!shouldIgnore) {
+          setRegionDetailState({
+            regionCode: region.region_code,
+            detail: response,
+          });
+        }
+      } catch {
+        if (!shouldIgnore) {
+          setRegionDetailState({
+            regionCode: region.region_code,
+            detail: null,
+          });
+        }
+      }
+    };
+
+    void loadRegionDetail();
+
+    return () => {
+      shouldIgnore = true;
+    };
+  }, [region.region_code]);
 
   useEffect(() => {
     let shouldIgnore = false;
@@ -921,42 +1006,25 @@ function HomeSidePanelRegionSummary({
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-2 pb-5">
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-baseline gap-2">
-              <h2 className="truncate typo-head1-sb-24">
-                {region.region_name}
-              </h2>
-              <span className="shrink-0 text-gray-900 typo-body1-r-15">
-                {region.sigungu_name}
-              </span>
-            </div>
-            <EggScore className="shrink-0" score={Math.round(region.score)} />
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-baseline gap-2">
+                <h2 className="truncate typo-head1-sb-24">
+                  {regionDetail?.region_name ?? region.region_name}
+                </h2>
+                <span className="shrink-0 text-gray-900 typo-body1-r-15">
+                  {regionDetail?.sigungu_name ?? region.sigungu_name}
+                </span>
+              </div>
+            <EggScore className="shrink-0" score={Math.round(regionScore)} />
           </div>
 
           <div className="flex flex-col gap-1">
             <SidePanelInfoRow label="근처 지하철 역">
-              <span className="flex h-8 items-center justify-center rounded bg-gray-100 px-2 py-1 text-black">
-                <span className="flex h-[22px] w-[93px] shrink-0 items-center gap-2">
-                  <span className="flex shrink-0 items-center">
-                    {DEMO_NEARBY_STATION.lines.map((line, index) => (
-                      <StationTag
-                        className={`border-[1.5px] border-gray-100 ${
-                          index === 0 ? "-mr-0.5" : ""
-                        }`}
-                        key={line}
-                        line={line}
-                      />
-                    ))}
-                  </span>
-                  <span className="shrink-0 typo-body1-r-15">
-                    {DEMO_NEARBY_STATION.name}
-                  </span>
-                </span>
-              </span>
+              <NearbyStationPill station={nearbyStation} />
             </SidePanelInfoRow>
-            <SidePanelInfoRow label="강남역까지">
+            <SidePanelInfoRow label={`${commuteStationName}까지`}>
               <span className="flex h-8 items-center justify-center rounded bg-gray-100 px-2 py-1 text-black typo-body1-r-15">
-                {formatCommuteTime(region.commute_minutes)}
+                {formatCommuteTime(commuteMinutes)}
               </span>
             </SidePanelInfoRow>
           </div>
@@ -980,10 +1048,10 @@ function HomeSidePanelRegionSummary({
             ))}
           </div>
           <div className="flex items-center gap-4 text-black typo-caption1-r-11">
-            <span className="flex items-center gap-1">
-              <span className="size-3 rounded-full bg-pri-500" />
-              {region.region_name} 평균
-            </span>
+              <span className="flex items-center gap-1">
+                <span className="size-3 rounded-full bg-pri-500" />
+              {regionDetail?.region_name ?? region.region_name} 평균
+              </span>
             <span className="flex items-center gap-1">
               <span className="size-3 rounded-full bg-gray-600" />
               서울시 평균
@@ -998,7 +1066,7 @@ function HomeSidePanelRegionSummary({
         </section>
       </div>
 
-      <div className="flex shrink-0 gap-2 bg-white px-4 pt-3 pb-10">
+      <div className="flex shrink-0 gap-2 bg-white px-4 pt-3 pb-5">
         <Button
           className="w-[122px]"
           leftIcon={null}
@@ -1035,6 +1103,50 @@ function HomeSidePanelRegionSummary({
   );
 }
 
+interface NearbyStationPillProps {
+  station: RegionNearbyStation | null;
+}
+
+/**
+ * @component NearbyStationPill
+ *
+ * @param {NearbyStationPillProps} props - 선택 지역 근처 지하철역 정보입니다.
+ * @returns {JSX.Element} - 지하철 노선 태그와 역명을 함께 표시하는 pill입니다.
+ * @example <NearbyStationPill station={station} />
+ * @note 상세 응답에 근처 역이 없으면 정보 없음 상태를 표시합니다.
+ * @author 목소연
+ */
+function NearbyStationPill({ station }: NearbyStationPillProps) {
+  if (!station) {
+    return (
+      <span className="flex h-8 items-center justify-center rounded bg-gray-100 px-2 py-1 text-black typo-body1-r-15">
+        정보 없음
+      </span>
+    );
+  }
+
+  return (
+    <span className="flex h-8 items-center justify-center rounded bg-gray-100 px-2 py-1 text-black">
+      <span className="flex h-[22px] shrink-0 items-center gap-2">
+        <span className="flex shrink-0 items-center">
+          {station.lines.map((line, index) => (
+            <StationTag
+              className={`border-[1.5px] border-gray-100 ${
+                index === 0 ? "-mr-0.5" : ""
+              }`}
+              key={`${station.station_id}-${line}`}
+              line={line}
+            />
+          ))}
+        </span>
+        <span className="shrink-0 typo-body1-r-15">
+          {station.station_name}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 interface SidePanelInfoRowProps {
   label: string;
   children: ReactNode;
@@ -1063,23 +1175,25 @@ function SidePanelInfoRow({ children, label }: SidePanelInfoRowProps) {
 /**
  * @function getHomeRentDistributions
  *
- * @param {MapRegionFeature} region - 선택된 지도 지역 데이터입니다.
+ * @param {number} averageMonthlyRent - 선택 지역 평균 월세입니다.
  * @param {RegionRentByHousingType[] | null} rentByHousingType - housing analysis API의 주거 유형별 월세입니다.
  * @returns {Record<HousingType, HomeRentDistribution>} - 주거 유형별 동네/서울 평균 월세 차트 데이터입니다.
- * @example getHomeRentDistributions(region, rentByHousingType).오피스텔
+ * @example getHomeRentDistributions(56, rentByHousingType).오피스텔
  * @note /regions/{region_code}/analysis?category=housing 응답을 우선 사용하고, 없으면 지도 월세 평균 기반 데모값을 사용합니다.
  * @author 목소연
  */
 function getHomeRentDistributions(
-  region: MapRegionFeature,
+  averageMonthlyRent: number | null,
   rentByHousingType: RegionRentByHousingType[] | null,
 ): Record<HousingType, HomeRentDistribution> {
   const distributions = HOUSING_TYPES.reduce(
     (currentDistributions, housingType) => {
-      const fallbackNeighborhoodAverage = Math.round(
-        region.average_monthly_rent *
-          FALLBACK_RENT_RATIO_BY_HOUSING[housingType],
-      );
+      const fallbackNeighborhoodAverage =
+        averageMonthlyRent === null
+          ? null
+          : Math.round(
+              averageMonthlyRent * FALLBACK_RENT_RATIO_BY_HOUSING[housingType],
+            );
 
       return {
         ...currentDistributions,
@@ -1101,9 +1215,13 @@ function getHomeRentDistributions(
     }
 
     distributions[housingType] = {
-      cityAverage: rentItem.seoul_average_monthly_rent,
+      cityAverage:
+        getNullableFiniteNumber(rentItem.seoul_average_monthly_rent) ??
+        SEOUL_AVERAGE_MONTHLY_RENT_BY_HOUSING[housingType],
       housingType,
-      neighborhoodAverage: rentItem.average_monthly_rent,
+      neighborhoodAverage: getNullableFiniteNumber(
+        rentItem.average_monthly_rent,
+      ),
     };
   });
 

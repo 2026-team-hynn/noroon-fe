@@ -586,7 +586,7 @@ export function createRegionSheetData(region: MapRegionFeature) {
   return {
     regionName: region.region_name,
     districtName: region.sigungu_name,
-    averageRent: `${region.average_monthly_rent}만 원`,
+    averageRent: formatNullableRentAmount(region.average_monthly_rent),
     destinationLabel: `${DEFAULT_TARGET_STATION_NAME}까지`,
     travelTime:
       region.commute_minutes === null
@@ -594,6 +594,21 @@ export function createRegionSheetData(region: MapRegionFeature) {
         : formatCommuteTime(region.commute_minutes),
     eggScore: Math.round(region.score),
   };
+}
+
+/**
+ * @function formatNullableRentAmount
+ *
+ * @param {number | null | undefined} value - 평균 월세 값입니다.
+ * @returns {string} - 화면에 표시할 평균 월세 문구입니다.
+ * @example formatNullableRentAmount(56)
+ * @note 월세 응답이 없을 때 0으로 대체하지 않습니다.
+ * @author 목소연
+ */
+function formatNullableRentAmount(value: number | null | undefined): string {
+  return typeof value === "number" && Number.isFinite(value)
+    ? `${Math.round(value)}만 원`
+    : "데이터 없음";
 }
 
 /**
@@ -709,29 +724,40 @@ function mergeMapRegionsAndBoundaries(
 /**
  * @function createMockRentByHousingType
  *
- * @param {number} averageMonthlyRent - 지도 조회 응답의 평균 월세입니다.
+ * @param {number | null} averageMonthlyRent - 지도 조회 응답의 평균 월세입니다.
  * @returns {RegionAnalysisResponse["rent_by_housing_type"]} - mock 주거 유형별 월세 목록입니다.
  * @example createMockRentByHousingType(56)
  * @note 서버 배포 전 사이드패널 월세 차트 데모를 위한 fallback 데이터입니다.
  * @author 목소연
  */
 function createMockRentByHousingType(
-  averageMonthlyRent: number,
+  averageMonthlyRent: number | null,
 ): RegionAnalysisResponse["rent_by_housing_type"] {
+  const fallbackAverageMonthlyRent =
+    typeof averageMonthlyRent === "number" && Number.isFinite(averageMonthlyRent)
+      ? averageMonthlyRent
+      : null;
+
   return [
     {
       housing_type: "villa",
-      average_monthly_rent: averageMonthlyRent,
+      average_monthly_rent: fallbackAverageMonthlyRent,
       seoul_average_monthly_rent: 67,
     },
     {
       housing_type: "officetel",
-      average_monthly_rent: Math.round(averageMonthlyRent * 1.2),
+      average_monthly_rent:
+        fallbackAverageMonthlyRent === null
+          ? null
+          : Math.round(fallbackAverageMonthlyRent * 1.2),
       seoul_average_monthly_rent: 74,
     },
     {
       housing_type: "apartment",
-      average_monthly_rent: Math.round(averageMonthlyRent * 1.65),
+      average_monthly_rent:
+        fallbackAverageMonthlyRent === null
+          ? null
+          : Math.round(fallbackAverageMonthlyRent * 1.65),
       seoul_average_monthly_rent: 105,
     },
   ];

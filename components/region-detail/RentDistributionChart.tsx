@@ -16,8 +16,8 @@ import { COLORS } from "@/src/lib/colors";
 type RentDistributionChartVariant = "dark" | "white";
 
 interface RentDistributionChartProps {
-  cityAverage: number;
-  neighborhoodAverage: number;
+  cityAverage: number | null;
+  neighborhoodAverage: number | null;
   housingType: string;
   variant?: RentDistributionChartVariant;
 }
@@ -30,6 +30,12 @@ interface DistributionPoint {
 
 type RentDistributionChartStyle = CSSProperties &
   Record<`--rent-chart-${string}`, string>;
+
+const RENT_CHART_GRAPH_TOP = 62;
+const RENT_CHART_GRAPH_HEIGHT = 115;
+const RENT_CHART_LABEL_OFFSET = 48;
+const RENT_CHART_LABEL_MIN_TOP = 8;
+const RENT_CHART_LABEL_MAX_TOP = 114;
 
 /**
  * @function createRentDistributionChartStyle
@@ -75,12 +81,15 @@ function gaussian(value: number, mean: number, deviation: number): number {
 function createDistributionData(
   neighborhoodPosition: number,
   cityPosition: number,
+  neighborhoodPeak: number,
+  cityPeak: number,
 ): DistributionPoint[] {
   return Array.from({ length: 101 }, (_, percentile) => {
     return {
       percentile,
-      neighborhood: gaussian(percentile, neighborhoodPosition, 16) * 0.72,
-      city: gaussian(percentile, cityPosition, 12.5) * 0.97,
+      neighborhood:
+        gaussian(percentile, neighborhoodPosition, 16) * neighborhoodPeak,
+      city: gaussian(percentile, cityPosition, 12.5) * cityPeak,
     };
   });
 }
@@ -109,9 +118,18 @@ export default function RentDistributionChart({
   const cityMarkerGradientId = `${gradientId}-city-marker`;
   const bottomFadeGradientId = `${gradientId}-bottom-fade`;
   const bottomFadeMaskId = `${gradientId}-bottom-fade-mask`;
-  const neighborhoodPosition = 43.4;
-  const cityPosition = 70.3;
-  const data = createDistributionData(neighborhoodPosition, cityPosition);
+  const neighborhoodValueText = formatRentChartValue(neighborhoodAverage);
+  const cityValueText = formatRentChartValue(cityAverage);
+  const chartMetrics = createRentChartMetrics({
+    cityAverage,
+    neighborhoodAverage,
+  });
+  const data = createDistributionData(
+    chartMetrics.neighborhoodPosition,
+    chartMetrics.cityPosition,
+    chartMetrics.neighborhoodPeak,
+    chartMetrics.cityPeak,
+  );
   const chartStyle = createRentDistributionChartStyle(variant);
   const chartAnimationKey = `${housingType}-${cityAverage}-${neighborhoodAverage}-${variant}`;
 
@@ -134,7 +152,7 @@ export default function RentDistributionChart({
 
   return (
     <figure
-      aria-label={`${housingType} 월세 분포. 수유동 평균 ${neighborhoodAverage}만 원, 서울시 평균 ${cityAverage}만 원`}
+      aria-label={`${housingType} 월세 분포. 동네 평균 ${neighborhoodValueText}, 서울시 평균 ${cityValueText}`}
       className="pointer-events-none relative h-[207px] select-none overflow-hidden rounded-xl bg-[var(--rent-chart-bg)]"
       role="img"
       style={chartStyle}
@@ -300,66 +318,83 @@ export default function RentDistributionChart({
             />
             <XAxis dataKey="percentile" domain={[0, 100]} hide type="number" />
             <YAxis domain={[0, 1]} hide type="number" />
-            <Area
-              animationBegin={120}
-              animationDuration={900}
-              animationEasing="ease-out"
-              dataKey="city"
-              fill={`url(#${cityGradientId})`}
-              fillOpacity={1}
-              isAnimationActive
-              mask={`url(#${bottomFadeMaskId})`}
-              stroke={`url(#${cityStrokeGradientId})`}
-              strokeDasharray="5 4"
-              strokeWidth={2}
-              type="natural"
-            />
-            <Area
-              animationBegin={80}
-              animationDuration={820}
-              animationEasing="ease-out"
-              dataKey="neighborhood"
-              fill={`url(#${neighborhoodGradientId})`}
-              fillOpacity={1}
-              isAnimationActive
-              mask={`url(#${bottomFadeMaskId})`}
-              stroke="none"
-              type="natural"
-            />
-            <ReferenceLine
-              segment={[
-                { x: neighborhoodPosition, y: 0.72 },
-                { x: neighborhoodPosition, y: 0.06 },
-              ]}
-              stroke={`url(#${neighborhoodMarkerGradientId})`}
-              strokeWidth={2}
-            />
-            <ReferenceLine
-              segment={[
-                { x: cityPosition, y: 0.97 },
-                { x: cityPosition, y: 0.06 },
-              ]}
-              stroke={`url(#${cityMarkerGradientId})`}
-              strokeDasharray="5 4"
-              strokeWidth={2}
-            />
+            {chartMetrics.hasCityAverage ? (
+              <Area
+                animationBegin={120}
+                animationDuration={900}
+                animationEasing="ease-out"
+                dataKey="city"
+                fill={`url(#${cityGradientId})`}
+                fillOpacity={1}
+                isAnimationActive
+                mask={`url(#${bottomFadeMaskId})`}
+                stroke={`url(#${cityStrokeGradientId})`}
+                strokeDasharray="5 4"
+                strokeWidth={2}
+                type="natural"
+              />
+            ) : null}
+            {chartMetrics.hasNeighborhoodAverage ? (
+              <Area
+                animationBegin={80}
+                animationDuration={820}
+                animationEasing="ease-out"
+                dataKey="neighborhood"
+                fill={`url(#${neighborhoodGradientId})`}
+                fillOpacity={1}
+                isAnimationActive
+                mask={`url(#${bottomFadeMaskId})`}
+                stroke="none"
+                type="natural"
+              />
+            ) : null}
+            {chartMetrics.hasNeighborhoodAverage ? (
+              <ReferenceLine
+                segment={[
+                  {
+                    x: chartMetrics.neighborhoodPosition,
+                    y: chartMetrics.neighborhoodPeak,
+                  },
+                  { x: chartMetrics.neighborhoodPosition, y: 0.06 },
+                ]}
+                stroke={`url(#${neighborhoodMarkerGradientId})`}
+                strokeWidth={2}
+              />
+            ) : null}
+            {chartMetrics.hasCityAverage ? (
+              <ReferenceLine
+                segment={[
+                  { x: chartMetrics.cityPosition, y: chartMetrics.cityPeak },
+                  { x: chartMetrics.cityPosition, y: 0.06 },
+                ]}
+                stroke={`url(#${cityMarkerGradientId})`}
+                strokeDasharray="5 4"
+                strokeWidth={2}
+              />
+            ) : null}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
 
-      <ChartValueLabel
-        className="top-[39px] bg-[var(--rent-chart-neighborhood-label-bg)] text-[var(--rent-chart-neighborhood-label-text)] after:bg-[var(--rent-chart-neighborhood-label-bg)]"
-        isAnimated={isChartAnimated}
-        position={neighborhoodPosition}
-        value={`${neighborhoodAverage}만 원`}
-      />
-      <ChartValueLabel
-        className="top-3 bg-[var(--rent-chart-city-label-bg)] text-[var(--rent-chart-city-label-text)] after:bg-[var(--rent-chart-city-label-bg)]"
-        isAnimated={isChartAnimated}
-        motionDelay={120}
-        position={cityPosition}
-        value={`${cityAverage}만 원`}
-      />
+      {chartMetrics.hasNeighborhoodAverage ? (
+        <ChartValueLabel
+          className="bg-[var(--rent-chart-neighborhood-label-bg)] text-[var(--rent-chart-neighborhood-label-text)] after:bg-[var(--rent-chart-neighborhood-label-bg)]"
+          isAnimated={isChartAnimated}
+          position={chartMetrics.neighborhoodPosition}
+          top={chartMetrics.neighborhoodLabelTop}
+          value={neighborhoodValueText}
+        />
+      ) : null}
+      {chartMetrics.hasCityAverage ? (
+        <ChartValueLabel
+          className="bg-[var(--rent-chart-city-label-bg)] text-[var(--rent-chart-city-label-text)] after:bg-[var(--rent-chart-city-label-bg)]"
+          isAnimated={isChartAnimated}
+          motionDelay={120}
+          position={chartMetrics.cityPosition}
+          top={chartMetrics.cityLabelTop}
+          value={cityValueText}
+        />
+      ) : null}
 
       <figcaption className="absolute inset-x-3 bottom-3 flex justify-between text-[var(--rent-chart-caption)] typo-caption1-r-11">
         <span>상위 100%</span>
@@ -369,17 +404,232 @@ export default function RentDistributionChart({
   );
 }
 
+interface RentChartMetrics {
+  cityPeak: number;
+  cityPosition: number;
+  cityLabelTop: number;
+  hasCityAverage: boolean;
+  hasNeighborhoodAverage: boolean;
+  neighborhoodLabelTop: number;
+  neighborhoodPeak: number;
+  neighborhoodPosition: number;
+}
+
+/**
+ * @function createRentChartMetrics
+ *
+ * @param {object} params - 서울시 평균과 선택 지역 평균 월세 값입니다.
+ * @returns {RentChartMetrics} - 월세 값에 따라 계산된 분포 그래프 위치와 높이입니다.
+ * @example createRentChartMetrics({ cityAverage: 67, neighborhoodAverage: 41 })
+ * @note 값이 클수록 오른쪽에 위치하고, 두 값 중 큰 값이 더 높은 peak를 갖습니다.
+ * @author 목소연
+ */
+function createRentChartMetrics({
+  cityAverage,
+  neighborhoodAverage,
+}: {
+  cityAverage: number | null;
+  neighborhoodAverage: number | null;
+}): RentChartMetrics {
+  const hasCityAverage = isFiniteNumber(cityAverage);
+  const hasNeighborhoodAverage = isFiniteNumber(neighborhoodAverage);
+  const validValues = [cityAverage, neighborhoodAverage].filter(
+    isFiniteNumber,
+  );
+
+  if (validValues.length === 0) {
+    return {
+      cityLabelTop: 12,
+      cityPeak: 0,
+      cityPosition: 58,
+      hasCityAverage,
+      hasNeighborhoodAverage,
+      neighborhoodLabelTop: 42,
+      neighborhoodPeak: 0,
+      neighborhoodPosition: 42,
+    };
+  }
+
+  const minValue = Math.min(...validValues);
+  const maxValue = Math.max(...validValues);
+
+  if (maxValue === minValue) {
+    const cityPeak = hasCityAverage ? 0.76 : 0;
+    const neighborhoodPeak = hasNeighborhoodAverage ? 0.76 : 0;
+
+    return {
+      cityLabelTop: hasCityAverage ? createRentChartLabelTop(cityPeak) : 12,
+      cityPeak,
+      cityPosition:
+        hasCityAverage && hasNeighborhoodAverage
+          ? 56
+          : hasCityAverage
+            ? 50
+            : 64,
+      hasCityAverage,
+      hasNeighborhoodAverage,
+      neighborhoodLabelTop: hasNeighborhoodAverage
+        ? createRentChartLabelTop(neighborhoodPeak)
+        : 42,
+      neighborhoodPeak,
+      neighborhoodPosition:
+        hasCityAverage && hasNeighborhoodAverage
+          ? 44
+          : hasNeighborhoodAverage
+            ? 50
+            : 36,
+    };
+  }
+
+  const valueRange = Math.max(1, maxValue - minValue);
+  const cityPeak = createRentChartPeak(cityAverage, minValue, valueRange);
+  const cityPosition = createRentChartPosition(
+    cityAverage,
+    minValue,
+    valueRange,
+  );
+  const neighborhoodPeak = createRentChartPeak(
+    neighborhoodAverage,
+    minValue,
+    valueRange,
+  );
+  const neighborhoodPosition = createRentChartPosition(
+    neighborhoodAverage,
+    minValue,
+    valueRange,
+  );
+
+  return {
+    cityLabelTop: hasCityAverage ? createRentChartLabelTop(cityPeak) : 12,
+    cityPeak,
+    cityPosition,
+    hasCityAverage,
+    hasNeighborhoodAverage,
+    neighborhoodLabelTop: hasNeighborhoodAverage
+      ? createRentChartLabelTop(neighborhoodPeak)
+      : 42,
+    neighborhoodPeak,
+    neighborhoodPosition,
+  };
+}
+
+/**
+ * @function createRentChartPosition
+ *
+ * @param {number | null} value - 월세 평균값입니다.
+ * @param {number} minValue - 비교 대상 중 가장 낮은 월세입니다.
+ * @param {number} valueRange - 비교 대상 월세 범위입니다.
+ * @returns {number} - 차트 x축에 사용할 0~100 위치입니다.
+ * @example createRentChartPosition(56, 48, 20)
+ * @author 목소연
+ */
+function createRentChartPosition(
+  value: number | null,
+  minValue: number,
+  valueRange: number,
+): number {
+  if (!isFiniteNumber(value)) {
+    return 50;
+  }
+
+  return 28 + ((value - minValue) / valueRange) * 44;
+}
+
+/**
+ * @function createRentChartPeak
+ *
+ * @param {number | null} value - 월세 평균값입니다.
+ * @param {number} minValue - 비교 대상 중 가장 낮은 월세입니다.
+ * @param {number} valueRange - 비교 대상 월세 범위입니다.
+ * @returns {number} - 차트 y축에 사용할 peak 높이입니다.
+ * @example createRentChartPeak(67, 41, 26)
+ * @author 목소연
+ */
+function createRentChartPeak(
+  value: number | null,
+  minValue: number,
+  valueRange: number,
+): number {
+  if (!isFiniteNumber(value)) {
+    return 0;
+  }
+
+  return 0.54 + ((value - minValue) / valueRange) * 0.43;
+}
+
+/**
+ * @function createRentChartLabelTop
+ *
+ * @param {number} peak - 차트 y축에 사용하는 peak 높이입니다.
+ * @returns {number} - 말풍선 라벨의 top 픽셀 위치입니다.
+ * @example createRentChartLabelTop(0.76)
+ * @note 그래프 높이가 달라질 때 말풍선도 peak 지점에 맞춰 함께 이동합니다.
+ * @author 목소연
+ */
+function createRentChartLabelTop(peak: number): number {
+  const peakY = RENT_CHART_GRAPH_TOP + (1 - peak) * RENT_CHART_GRAPH_HEIGHT;
+
+  return clamp(
+    peakY - RENT_CHART_LABEL_OFFSET,
+    RENT_CHART_LABEL_MIN_TOP,
+    RENT_CHART_LABEL_MAX_TOP,
+  );
+}
+
+/**
+ * @function clamp
+ *
+ * @param {number} value - 제한할 숫자입니다.
+ * @param {number} min - 최소값입니다.
+ * @param {number} max - 최대값입니다.
+ * @returns {number} - 최소/최대 범위 안으로 보정된 숫자입니다.
+ * @example clamp(120, 8, 114)
+ * @author 목소연
+ */
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
+/**
+ * @function isFiniteNumber
+ *
+ * @param {unknown} value - 검사할 값입니다.
+ * @returns {value is number} - 유한한 숫자 여부입니다.
+ * @example isFiniteNumber(56)
+ * @author 목소연
+ */
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/**
+ * @function formatRentChartValue
+ *
+ * @param {number | null} value - API에서 받은 월세 평균값입니다.
+ * @returns {string} - 차트 말풍선에 표시할 월세 문구입니다.
+ * @example formatRentChartValue(56)
+ * @note 값이 없을 때 0으로 대체하지 않고 데이터 없음 상태를 표시합니다.
+ * @author 목소연
+ */
+function formatRentChartValue(value: number | null): string {
+  return typeof value === "number" && Number.isFinite(value)
+    ? `${Math.round(value)}만 원`
+    : "데이터 없음";
+}
+
 function ChartValueLabel({
   className,
   isAnimated,
   motionDelay = 0,
   position,
+  top,
   value,
 }: {
   className: string;
   isAnimated: boolean;
   motionDelay?: number;
   position: number;
+  top: number;
   value: string;
 }) {
   return (
@@ -389,6 +639,7 @@ function ChartValueLabel({
       } ${className}`}
       style={{
         left: `calc(12px + (100% - 24px) * ${position / 100})`,
+        top,
         transitionDelay: `${motionDelay}ms`,
       }}
     >

@@ -20,15 +20,15 @@ export interface MapRegion {
   center_lat: number;
   center_lng: number;
   score: number;
-  average_monthly_rent: number;
+  average_monthly_rent: number | null;
   commute_minutes: number | null;
   is_compared: boolean;
 }
 
 export interface RegionRentByHousingType {
   housing_type: "villa" | "officetel" | "apartment" | string;
-  average_monthly_rent: number;
-  seoul_average_monthly_rent: number;
+  average_monthly_rent: number | null;
+  seoul_average_monthly_rent: number | null;
 }
 
 export interface RegionRankPercentile {
@@ -76,7 +76,7 @@ export interface RegionSimilarItem {
   region_name: string;
   sigungu_name: string;
   score: number;
-  average_monthly_rent: number;
+  average_monthly_rent: number | null;
   commute_minutes: number | null;
   scores: RegionCategoryScores;
 }
@@ -98,8 +98,8 @@ export interface RegionDetailResponse {
   center_lng: number;
   data_version: string;
   score: number;
-  rank_percentile: RegionRankPercentile;
-  average_monthly_rent: number;
+  rank_percentile: RegionRankPercentile | null;
+  average_monthly_rent: number | null;
   commute: RegionCommute | null;
   summary: RegionSummary;
   scores: RegionScores;
@@ -132,7 +132,7 @@ export interface RegionAnalysisMetric {
   name: string;
   unit: string;
   value: number;
-  percentile: RegionRankPercentile;
+  percentile: RegionRankPercentile | null;
   tooltip_key: string;
   description: string;
 }
