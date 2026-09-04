@@ -41,7 +41,7 @@ const MENU_LABEL: Record<MenuItem, string> = {
 
 const MENU_ROUTE: Record<MenuItem, string> = {
   home: ROUTES.home,
-  recommend: ROUTES.customSettings,
+  recommend: createSetupEditNextRoute(ROUTES.customSettings),
   compare: ROUTES.compare,
   ranking: ROUTES.rankings,
 };
@@ -84,6 +84,19 @@ function getActiveMenuItem(pathname: string): MenuItem | null {
   }
 
   return null;
+}
+
+/**
+ * @function createSetupEditNextRoute
+ *
+ * @param {string} nextRoute - 셋업 수정 완료 후 이동할 내부 경로입니다.
+ * @returns {string} - next query가 포함된 셋업 수정 페이지 경로입니다.
+ * @example createSetupEditNextRoute("/custom/settings")
+ * @note 추천 진입 시 사용자 조건을 먼저 확인한 뒤 가중치 설정으로 이동시키기 위해 사용합니다.
+ * @author 목소연
+ */
+function createSetupEditNextRoute(nextRoute: string): string {
+  return `${ROUTES.setupEdit}?next=${encodeURIComponent(nextRoute)}`;
 }
 
 /**

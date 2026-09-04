@@ -71,6 +71,9 @@ const DEMO_NEARBY_STATION = {
 };
 
 const COMPARE_LIMIT_TOAST_DURATION_MS = 3000;
+const CUSTOM_SETUP_EDIT_ROUTE = `${ROUTES.setupEdit}?next=${encodeURIComponent(
+  ROUTES.customSettings,
+)}`;
 const DESKTOP_SIDE_PANEL_WIDTH = 436;
 const DESKTOP_INITIAL_MAP_PAN_OFFSET_X = -(DESKTOP_SIDE_PANEL_WIDTH / 2);
 const HOUSING_TYPES = ["연립다세대", "오피스텔", "아파트"] as const;
@@ -380,7 +383,7 @@ export default function HomeFlow({
             onCompareClick={() => handleMobileMenuRouteClick(ROUTES.compare)}
             onCurrentLocationClick={moveToCurrentLocation}
             onCustomClick={() =>
-              handleMobileMenuRouteClick(ROUTES.customSettings)
+              handleMobileMenuRouteClick(CUSTOM_SETUP_EDIT_ROUTE)
             }
             onDetailClick={goToSelectedRegionDetail}
             onMenuClick={() => setIsMobileSideMenuOpen(true)}
@@ -568,6 +571,7 @@ function MobileHomeOverlay({
       <div className="absolute inset-x-0 top-5 z-30">
         <AppHeader
           className="bg-transparent"
+          onEggClick={onCustomClick}
           onHomeMenuClick={onMenuClick}
           onHomeSearchClick={onSearchClick}
           variant="home"

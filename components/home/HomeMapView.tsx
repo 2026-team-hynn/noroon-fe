@@ -21,6 +21,10 @@ interface MapRegion {
   travelTime: string;
 }
 
+const CUSTOM_SETUP_EDIT_ROUTE = `${ROUTES.setupEdit}?next=${encodeURIComponent(
+  ROUTES.customSettings,
+)}`;
+
 const MAP_REGIONS: Record<string, MapRegion> = {
   myeongdong: {
     averageRent: "100만 원",
@@ -82,7 +86,7 @@ export default function HomeMapView({
           </Link>
           <Link
             className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white shadow-sm"
-            href={ROUTES.customSettings}
+            href={CUSTOM_SETUP_EDIT_ROUTE}
           >
             맞춤 추천
           </Link>

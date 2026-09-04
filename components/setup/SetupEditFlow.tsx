@@ -131,6 +131,8 @@ const DEFAULT_VALUES: SetupEditValues = {
   hasNoCommuteLimit: true,
 };
 
+const SETUP_EDIT_NEXT_ROUTES = new Set<string>([ROUTES.customSettings]);
+
 const DEPOSIT_PRESETS: NumericStepPreset[] = [
   { label: "+ 100만", amount: 100 },
   { label: "+ 500만", amount: 500 },
@@ -296,7 +298,7 @@ export default function SetupEditFlow() {
       sessionId,
       createOnboardingUpdateRequest(values),
     );
-    router.push(ROUTES.home);
+    router.push(resolveSetupEditNextRoute(getSetupEditNextParam()));
   };
 
   const handleNoMatter = () => {
@@ -1288,6 +1290,37 @@ function createSetupEditValues(
     maxCommuteMinutes: setup.max_commute_minutes ?? null,
     hasNoCommuteLimit: setup.max_commute_minutes === null,
   };
+}
+
+/**
+ * @function getSetupEditNextParam
+ *
+ * @returns {string | null} - 현재 URL의 next query 값입니다.
+ * @example getSetupEditNextParam()
+ * @note 저장 버튼 클릭 시점에만 읽어 Next.js prerender Suspense 요구를 피합니다.
+ * @author 목소연
+ */
+function getSetupEditNextParam(): string | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  return new URLSearchParams(window.location.search).get("next");
+}
+
+/**
+ * @function resolveSetupEditNextRoute
+ *
+ * @param {string | null} nextRoute - query string으로 전달된 저장 후 이동 경로입니다.
+ * @returns {string} - 허용된 내부 경로 또는 기본 홈 경로입니다.
+ * @example resolveSetupEditNextRoute("/custom/settings")
+ * @note 추천 진입 플로우에서만 셋업 수정 후 가중치 설정 페이지로 이어지게 합니다.
+ * @author 목소연
+ */
+function resolveSetupEditNextRoute(nextRoute: string | null): string {
+  return nextRoute && SETUP_EDIT_NEXT_ROUTES.has(nextRoute)
+    ? nextRoute
+    : ROUTES.home;
 }
 
 /**
