@@ -8,25 +8,16 @@ set -euo pipefail
 
 registry="${IMAGE_URI%%/*}"
 migration_command="${MIGRATION_COMMAND:-}"
+login_command="aws ecr get-login-password --region ${AWS_REGION} | docker login --username AWS --password-stdin ${registry}"
+image_command="sed -i 's|^IMAGE_URI=.*|IMAGE_URI=${IMAGE_URI}|' .env.production"
+health_command="for attempt in \$(seq 1 36); do status=\$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' ${SERVICE_NAME} 2>/dev/null || true); if [ \"\$status\" = healthy ]; then echo container_health=healthy; exit 0; fi; sleep 5; done; docker logs --tail 100 ${SERVICE_NAME}; exit 1"
 
-parameters="$({
-  jq -nc \
-    --arg region "$AWS_REGION" \
-    --arg registry "$registry" \
-    --arg image "$IMAGE_URI" \
-    --arg service "$SERVICE_NAME" \
-    --arg migration "$migration_command" \
-    '{commands: ([
-      "set -eu",
-      ("aws ecr get-login-password --region " + $region + " | docker login --username AWS --password-stdin " + $registry),
-      "cd /opt/noroon",
-      ("sed -i \\"s|^IMAGE_URI=.*|IMAGE_URI=" + $image + "|\\" .env.production"),
-      "docker compose --env-file .env.production -f compose.prod.yml pull"
-    ] + (if $migration == "" then [] else [$migration] end) + [
-      "docker compose --env-file .env.production -f compose.prod.yml up -d --remove-orphans",
-      ("for attempt in $(seq 1 36); do status=$(docker inspect --format=\\"{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}\\" " + $service + " 2>/dev/null || true); if [ \\"$status\\" = healthy ]; then echo container_health=healthy; exit 0; fi; sleep 5; done; docker logs --tail 100 " + $service + "; exit 1")
-    ])}'
-} )"
+parameters="$(jq -nc \
+  --arg login "$login_command" \
+  --arg image "$image_command" \
+  --arg migration "$migration_command" \
+  --arg health "$health_command" \
+  '{commands: (["set -eu", $login, "cd /opt/noroon", $image, "docker compose --env-file .env.production -f compose.prod.yml pull"] + (if $migration == "" then [] else [$migration] end) + ["docker compose --env-file .env.production -f compose.prod.yml up -d --remove-orphans", $health])}')"
 
 command_id="$(aws ssm send-command \
   --region "$AWS_REGION" \
