@@ -19,110 +19,135 @@ export const TYPOGRAPHY = {
   caption1R11: "typo-caption1-r-11",
 } as const;
 
+export const TYPOGRAPHY_FONT_FAMILY =
+  "var(--font-pretendard-local), var(--font-pretendard), sans-serif";
+
+const TYPOGRAPHY_BASE_TOKEN = {
+  fontFamily: TYPOGRAPHY_FONT_FAMILY,
+} as const;
+
 export const TYPOGRAPHY_TOKENS = {
   display1Sb36: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 36,
     fontWeight: 600,
     lineHeight: "150%",
     letterSpacing: "-0.03em",
   },
   display2Sb32: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 32,
     fontWeight: 600,
     lineHeight: "150%",
     letterSpacing: "-0.03em",
   },
   display2M32: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 32,
     fontWeight: 500,
     lineHeight: "150%",
     letterSpacing: "-0.03em",
   },
   display3M28: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 28,
     fontWeight: 500,
     lineHeight: "150%",
     letterSpacing: "-0.03em",
   },
   head1Sb24: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 24,
     fontWeight: 600,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   head1M24: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 24,
     fontWeight: 500,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   head2Sb20: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 20,
     fontWeight: 600,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   head2M20: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 20,
     fontWeight: 500,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   head3M18: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 18,
     fontWeight: 500,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   head3R18: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 18,
     fontWeight: 400,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   body1B15: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 15,
     fontWeight: 700,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   body1Sb15: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 15,
     fontWeight: 600,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   body1M15: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 15,
     fontWeight: 500,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   body1R15: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 15,
     fontWeight: 400,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   body3M13: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 13,
     fontWeight: 500,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   body3R13: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 13,
     fontWeight: 400,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   caption1M11: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 11,
     fontWeight: 500,
     lineHeight: "140%",
     letterSpacing: "-0.03em",
   },
   caption1R11: {
+    ...TYPOGRAPHY_BASE_TOKEN,
     fontSize: 11,
     fontWeight: 400,
     lineHeight: "140%",

@@ -7,13 +7,26 @@ export const ROUTES = {
   setupEdit: "/setup/edit",
   home: "/home",
   search: "/search",
-  regionDetail: "/regions/sample-region",
+  regionDetail: "/regions/[regionId]",
   compare: "/compare",
   rankings: "/rankings",
   customSettings: "/custom/settings",
   customLoading: "/custom/loading",
   customResults: "/custom/results",
 } as const;
+
+/**
+ * @function createRegionDetailRoute
+ *
+ * @param {string} regionId - 상세 페이지로 이동할 법정동 코드입니다.
+ * @returns {string} - 실제 라우팅에 사용할 지역 상세 경로입니다.
+ * @example createRegionDetailRoute("1174010700")
+ * @note ROUTES.regionDetail은 동적 라우트 패턴으로 유지하고, 이동 시에는 이 helper를 사용합니다.
+ * @author 목소연
+ */
+export function createRegionDetailRoute(regionId: string): string {
+  return `/regions/${encodeURIComponent(regionId)}`;
+}
 
 export const ROUTE_DETAILS: RouteDetail[] = [
   {

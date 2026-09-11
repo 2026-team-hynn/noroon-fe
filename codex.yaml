@@ -1,0 +1,5 @@
+plugins:
+  - name: figma
+    type: mcp
+    config:
+      access_token: "${FIGMA_ACCESS_TOKEN}"

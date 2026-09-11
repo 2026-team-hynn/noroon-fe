@@ -1,0 +1,194 @@
+import type { ComponentPropsWithoutRef } from "react";
+
+export type StationLine =
+  | "1"
+  | "2"
+  | "3"
+  | "4"
+  | "5"
+  | "6"
+  | "7"
+  | "8"
+  | "9"
+  | "gj"
+  | "sb1"
+  | "sb2"
+  | "gc"
+  | "gh"
+  | "us"
+  | "sl"
+  | "gtx"
+  | "sh"
+  | "gp"
+  | "ic1"
+  | "uj"
+  | "ic2"
+  | "ye"
+  | "gg"
+  | "gn"
+  | "bn";
+
+interface StationTagProps extends Omit<
+  ComponentPropsWithoutRef<"span">,
+  "children"
+> {
+  line: StationLine | string;
+  label?: string;
+}
+
+interface StationLineConfig {
+  backgroundClassName: string;
+  label: string;
+}
+
+const STATION_LINE_CONFIG: Record<StationLine, StationLineConfig> = {
+  "1": { backgroundClassName: "bg-[#014b81]", label: "1" },
+  "2": { backgroundClassName: "bg-[#02a13f]", label: "2" },
+  "3": { backgroundClassName: "bg-[#ed6d10]", label: "3" },
+  "4": { backgroundClassName: "bg-[#009bcc]", label: "4" },
+  "5": { backgroundClassName: "bg-[#76459f]", label: "5" },
+  "6": { backgroundClassName: "bg-[#7b4833]", label: "6" },
+  "7": { backgroundClassName: "bg-[#696e2e]", label: "7" },
+  "8": { backgroundClassName: "bg-[#d72272]", label: "8" },
+  "9": { backgroundClassName: "bg-[#a49e88]", label: "9" },
+  gj: { backgroundClassName: "bg-[#6cc3b6]", label: "경의중앙" },
+  sb1: { backgroundClassName: "bg-[#eca203]", label: "수인분당" },
+  sb2: { backgroundClassName: "bg-[#b91e30]", label: "신분당" },
+  gc: { backgroundClassName: "bg-[#007a60]", label: "경춘" },
+  gh: { backgroundClassName: "bg-[#006090]", label: "공항철도" },
+  us: { backgroundClassName: "bg-[#b9cb05]", label: "우이신설" },
+  sl: { backgroundClassName: "bg-[#6875b9]", label: "신림" },
+  gtx: { backgroundClassName: "bg-[#905888]", label: "GTX-A" },
+  sh: { backgroundClassName: "bg-[#23ac40]", label: "서해" },
+  gp: { backgroundClassName: "bg-[#ae8707]", label: "김포" },
+  ic1: { backgroundClassName: "bg-[#84b0df]", label: "인천 1" },
+  uj: { backgroundClassName: "bg-[#dd7009]", label: "의정부" },
+  ic2: { backgroundClassName: "bg-[#f5a663]", label: "인천 2" },
+  ye: { backgroundClassName: "bg-[#70b42b]", label: "용인에버" },
+  gg: { backgroundClassName: "bg-[#1d2a54]", label: "경강" },
+  gn: { backgroundClassName: "bg-[#0054a6]", label: "경원" },
+  bn: { backgroundClassName: "bg-[#d4003b]", label: "별내" },
+};
+
+const DEFAULT_STATION_LINE_CONFIG: StationLineConfig = {
+  backgroundClassName: "bg-gray-400",
+  label: "",
+};
+
+const STATION_LINE_ALIAS: Record<string, StationLine> = {
+  "1호선": "1",
+  "2호선": "2",
+  "3호선": "3",
+  "4호선": "4",
+  "5호선": "5",
+  "6호선": "6",
+  "7호선": "7",
+  "7호선(인천)": "7",
+  "8호선": "8",
+  "9호선": "9",
+  "9호선(연장)": "9",
+  "GTX-A": "gtx",
+  GTXA: "gtx",
+  경강: "gg",
+  경강선: "gg",
+  경부선: "1",
+  경원선: "gn",
+  경의중앙: "gj",
+  경의중앙선: "gj",
+  경인선: "1",
+  경춘: "gc",
+  경춘선: "gc",
+  공항철도: "gh",
+  공항철도1호선: "gh",
+  과천선: "4",
+  김포: "gp",
+  김포골드라인: "gp",
+  별내선: "bn",
+  분당선: "sb1",
+  서해: "sh",
+  서해선: "sh",
+  "수도권 광역급행철도": "gtx",
+  수도권광역급행철도: "gtx",
+  수인선: "sb1",
+  수인분당: "sb1",
+  수인분당선: "sb1",
+  신림: "sl",
+  신림선: "sl",
+  신분당: "sb2",
+  신분당선: "sb2",
+  "신분당선(연장)": "sb2",
+  "신분당선(연장2)": "sb2",
+  안산선: "4",
+  에버라인선: "ye",
+  용인에버: "ye",
+  용인에버라인: "ye",
+  우이신설: "us",
+  우이신설선: "us",
+  의정부: "uj",
+  의정부선: "uj",
+  의정부경전철: "uj",
+  "인천 1": "ic1",
+  인천1: "ic1",
+  인천1호선: "ic1",
+  "인천 2": "ic2",
+  인천2: "ic2",
+  인천2호선: "ic2",
+  일산선: "3",
+  장항선: "1",
+  중앙선: "gj",
+  진접선: "4",
+};
+
+/**
+ * @component StationTag
+ *
+ * @param {StationTagProps} props - 노선과 선택적인 표시 문구입니다.
+ * @returns {JSX.Element} - 지하철 노선을 나타내는 텍스트 태그입니다.
+ * @example <StationTag line="2" />
+ * @note 노선명은 caption1_r_11 텍스트로 표시합니다.
+ * @author 목소연
+ */
+export default function StationTag({
+  className = "",
+  label,
+  line,
+  ...props
+}: StationTagProps) {
+  const normalizedLine = normalizeStationLine(line);
+  const config = normalizedLine
+    ? STATION_LINE_CONFIG[normalizedLine]
+    : {
+        ...DEFAULT_STATION_LINE_CONFIG,
+        label: line,
+      };
+  const isNumberLine = normalizedLine ? /^[1-9]$/.test(normalizedLine) : false;
+
+  return (
+    <span
+      {...props}
+      className={`typo-caption1-r-11 inline-flex h-5 min-w-5 items-center justify-center rounded-[10px] text-white whitespace-nowrap ${
+        isNumberLine ? "px-1" : "px-1.5"
+      } ${config.backgroundClassName} ${className}`}
+    >
+      {label ?? config.label}
+    </span>
+  );
+}
+
+function normalizeStationLine(line: string): StationLine | null {
+  if (isStationLine(line)) {
+    return line;
+  }
+
+  const compactLine = line.replaceAll(" ", "");
+
+  if (isStationLine(compactLine)) {
+    return compactLine;
+  }
+
+  return STATION_LINE_ALIAS[line] ?? STATION_LINE_ALIAS[compactLine] ?? null;
+}
+
+function isStationLine(line: string): line is StationLine {
+  return Object.prototype.hasOwnProperty.call(STATION_LINE_CONFIG, line);
+}
