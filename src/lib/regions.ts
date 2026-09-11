@@ -322,6 +322,22 @@ const MOCK_REGION_DETAILS: Record<string, RegionDetailResponse> =
       createMockRegionDetail(region),
     ]),
   );
+const HOME_MAP_REGIONS_CACHE_TTL_MS = 60_000;
+const homeMapRegionsCache = new Map<
+  string,
+  {
+    expiresAt: number;
+    regions: MapRegionFeature[];
+  }
+>();
+const homeMapRegionsInFlight = new Map<string, Promise<MapRegionFeature[]>>();
+
+function createHomeMapRegionsCacheKey(request: MapRegionsRequest): string {
+  return createQueryString({
+    session_id: request.session_id,
+    bounds: request.bounds,
+  });
+}
 
 /**
  * @function getMapRegions
@@ -552,6 +568,38 @@ export async function getRegionAnalysis({
  * @author 목소연
  */
 export async function getHomeMapRegions(
+  request: MapRegionsRequest = {},
+): Promise<MapRegionFeature[]> {
+  const cacheKey = createHomeMapRegionsCacheKey(request);
+  const cachedRegions = homeMapRegionsCache.get(cacheKey);
+
+  if (cachedRegions && cachedRegions.expiresAt > Date.now()) {
+    return cachedRegions.regions;
+  }
+
+  const inFlightRequest = homeMapRegionsInFlight.get(cacheKey);
+
+  if (inFlightRequest) {
+    return inFlightRequest;
+  }
+
+  const requestPromise = loadHomeMapRegions(request).finally(() => {
+    homeMapRegionsInFlight.delete(cacheKey);
+  });
+
+  homeMapRegionsInFlight.set(cacheKey, requestPromise);
+
+  const regions = await requestPromise;
+
+  homeMapRegionsCache.set(cacheKey, {
+    expiresAt: Date.now() + HOME_MAP_REGIONS_CACHE_TTL_MS,
+    regions,
+  });
+
+  return regions;
+}
+
+async function loadHomeMapRegions(
   request: MapRegionsRequest = {},
 ): Promise<MapRegionFeature[]> {
   const regionsResponse = await getMapRegions(request);

@@ -7,6 +7,53 @@ const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(
 const DEFAULT_HEADERS = {
   "Content-Type": "application/json",
 } as const;
+const GET_CACHE_TTL_MS = 60_000;
+
+interface ApiCacheEntry {
+  expiresAt: number;
+  value: unknown;
+}
+
+const getResponseCache = new Map<string, ApiCacheEntry>();
+const getInFlightRequests = new Map<string, Promise<unknown>>();
+
+function getRequestMethod(options: ApiFetchOptions): string {
+  return (options.method ?? "GET").toUpperCase();
+}
+
+function shouldReuseGetResponse(
+  method: string,
+  options: ApiFetchOptions,
+  requestUrl: string,
+): boolean {
+  return (
+    method === "GET" &&
+    options.cache !== "no-store" &&
+    isCacheableGetRequest(requestUrl)
+  );
+}
+
+function isCacheableGetRequest(requestUrl: string): boolean {
+  const pathname = getRequestPathname(requestUrl);
+
+  return [
+    "/map/",
+    "/regions",
+    "/search/",
+    "/rankings",
+    "/recommendations/",
+    "/comparisons/",
+    "/stations",
+  ].some((prefix) => pathname.startsWith(prefix));
+}
+
+function getRequestPathname(requestUrl: string): string {
+  try {
+    return new URL(requestUrl).pathname;
+  } catch {
+    return requestUrl.split("?")[0] ?? requestUrl;
+  }
+}
 
 /**
  * @function apiFetch
@@ -24,24 +71,67 @@ export async function apiFetch<TResponse>(
 ): Promise<TResponse> {
   const { body, headers, ...fetchOptions } = options;
   const requestUrl = path.startsWith("http") ? path : `${API_BASE_URL}${path}`;
+  const method = getRequestMethod(fetchOptions);
+  const shouldReuseResponse = shouldReuseGetResponse(
+    method,
+    fetchOptions,
+    requestUrl,
+  );
+  const cacheKey = `${method}:${requestUrl}`;
+
+  if (shouldReuseResponse) {
+    const cachedResponse = getResponseCache.get(cacheKey);
+
+    if (cachedResponse && cachedResponse.expiresAt > Date.now()) {
+      return cachedResponse.value as TResponse;
+    }
+
+    const inFlightRequest = getInFlightRequests.get(cacheKey);
+
+    if (inFlightRequest) {
+      return inFlightRequest as Promise<TResponse>;
+    }
+  }
+
   const requestBody =
     body && typeof body === "object" && !(body instanceof FormData)
       ? JSON.stringify(body)
       : body;
-  const response = await fetch(requestUrl, {
+  const requestPromise = fetch(requestUrl, {
     ...fetchOptions,
     body: requestBody,
     headers: {
       ...DEFAULT_HEADERS,
       ...headers,
     },
-  });
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        throw await createApiError(response);
+      }
 
-  if (!response.ok) {
-    throw await createApiError(response);
+      const responseData = (await response.json()) as TResponse;
+
+      if (shouldReuseResponse) {
+        getResponseCache.set(cacheKey, {
+          expiresAt: Date.now() + GET_CACHE_TTL_MS,
+          value: responseData,
+        });
+      }
+
+      return responseData;
+    })
+    .finally(() => {
+      if (shouldReuseResponse) {
+        getInFlightRequests.delete(cacheKey);
+      }
+    });
+
+  if (shouldReuseResponse) {
+    getInFlightRequests.set(cacheKey, requestPromise);
   }
 
-  return (await response.json()) as TResponse;
+  return requestPromise;
 }
 
 /**

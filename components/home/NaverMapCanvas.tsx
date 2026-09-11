@@ -5,7 +5,9 @@ import {
   useEffect,
   useRef,
   useState,
+  type Dispatch,
   type MutableRefObject,
+  type SetStateAction,
 } from "react";
 
 import { COLORS } from "@/src/lib/colors";
@@ -60,6 +62,9 @@ const SIGUNGU_LABEL_MARKER_Z_INDEX = 5;
 const REGION_BOUNDARY_Z_INDEX = 2;
 const REGION_LABEL_MIN_ZOOM = 16;
 const SIGUNGU_BOUNDARY_MAX_ZOOM = REGION_LABEL_MIN_ZOOM - 1;
+const MAP_CENTER_EPSILON = 0.00005;
+const REGION_RENDER_BOUNDS_PADDING_RATIO = 0.35;
+const MAX_RENDERED_REGION_OVERLAYS = 120;
 
 let naverMapScriptPromise: Promise<void> | null = null;
 
@@ -140,8 +145,17 @@ export default function NaverMapCanvas({
   const sigunguListenersRef = useRef<NaverMapListener[]>([]);
   const viewportListenersRef = useRef<NaverMapListener[]>([]);
   const onViewportChangeRef = useRef(onViewportChange);
+  const viewportAnimationFrameRef = useRef<number | null>(null);
+  const lastViewportRef = useRef<{ center: MapCenter; zoom: number } | null>(
+    null,
+  );
+  const regionsRef = useRef(regions);
+  const selectedRegionCodeRef = useRef(selectedRegionCode);
   const [isMapReady, setIsMapReady] = useState(false);
   const [mapErrorMessage, setMapErrorMessage] = useState<string | null>(null);
+  const [renderableRegionCodes, setRenderableRegionCodes] = useState<
+    Set<string>
+  >(new Set());
   const [sigunguBoundaries, setSigunguBoundaries] = useState<
     MapSigunguBoundaryFeature[]
   >([]);
@@ -153,6 +167,14 @@ export default function NaverMapCanvas({
   useEffect(() => {
     zoomRef.current = zoom;
   }, [zoom]);
+
+  useEffect(() => {
+    regionsRef.current = regions;
+  }, [regions]);
+
+  useEffect(() => {
+    selectedRegionCodeRef.current = selectedRegionCode;
+  }, [selectedRegionCode]);
 
   const clearRegionOverlays = useCallback(() => {
     const maps = getNaverMaps();
@@ -209,23 +231,29 @@ export default function NaverMapCanvas({
         center: mapCenter,
         zoom: zoomRef.current,
         minZoom: 12,
+        tileTransition: true,
+        tileDuration: 250,
+        tileSpare: 1,
         zoomControl: false,
         scaleControl: false,
         logoControl: false,
         mapDataControl: false,
       });
       const idleListener = maps.Event.addListener(map, "idle", () => {
-        const currentCenter = map.getCenter();
-
-        onViewportChangeRef.current?.({
-          center: {
-            lat: currentCenter.lat(),
-            lng: currentCenter.lng(),
-          },
-          zoom: map.getZoom(),
-        });
+        scheduleViewportChange(
+          map,
+          viewportAnimationFrameRef,
+          lastViewportRef,
+          onViewportChangeRef,
+        );
         updateRegionLabelMarkerVisibility(map, regionMarkersRef.current);
         updateSigunguBoundaryVisibility(map, sigunguOverlaysRef.current);
+        updateRenderableRegionCodes(
+          map,
+          regionsRef.current,
+          selectedRegionCodeRef.current,
+          setRenderableRegionCodes,
+        );
       });
 
       mapRef.current = map;
@@ -241,6 +269,12 @@ export default function NaverMapCanvas({
 
         map.refresh();
         setIsMapReady(true);
+        updateRenderableRegionCodes(
+          map,
+          regionsRef.current,
+          selectedRegionCodeRef.current,
+          setRenderableRegionCodes,
+        );
       });
     };
 
@@ -255,6 +289,11 @@ export default function NaverMapCanvas({
         viewportListenersRef.current.forEach((listener) =>
           maps.Event.removeListener(listener),
         );
+      }
+
+      if (viewportAnimationFrameRef.current !== null) {
+        window.cancelAnimationFrame(viewportAnimationFrameRef.current);
+        viewportAnimationFrameRef.current = null;
       }
 
       viewportListenersRef.current = [];
@@ -423,6 +462,19 @@ export default function NaverMapCanvas({
   }, [isMapReady, sigunguBoundaries]);
 
   useEffect(() => {
+    if (!isMapReady || !mapRef.current) {
+      return;
+    }
+
+    updateRenderableRegionCodes(
+      mapRef.current,
+      regions,
+      selectedRegionCode,
+      setRenderableRegionCodes,
+    );
+  }, [isMapReady, regions, selectedRegionCode]);
+
+  useEffect(() => {
     const maps = getNaverMaps();
 
     if (!isMapReady || !maps || !mapRef.current) {
@@ -431,7 +483,11 @@ export default function NaverMapCanvas({
 
     clearRegionOverlays();
 
-    regions.forEach((region) => {
+    const renderableRegions = regions.filter((region) =>
+      renderableRegionCodes.has(region.region_code),
+    );
+
+    renderableRegions.forEach((region) => {
       if (!mapRef.current) {
         return;
       }
@@ -509,6 +565,7 @@ export default function NaverMapCanvas({
     clearRegionOverlays,
     isMapReady,
     onRegionSelect,
+    renderableRegionCodes,
     regions,
     selectedRegionCode,
   ]);
@@ -810,6 +867,172 @@ function updateSigunguBoundaryOverlayStyle(
       ? SELECTED_STROKE_WEIGHT
       : DEFAULT_STROKE_WEIGHT,
   });
+}
+
+function updateRenderableRegionCodes(
+  map: NaverMap,
+  regions: MapRegionFeature[],
+  selectedRegionCode: string | undefined,
+  setRenderableRegionCodes: Dispatch<SetStateAction<Set<string>>>,
+): void {
+  const nextRegionCodes = getRenderableRegionCodes(
+    map,
+    regions,
+    selectedRegionCode,
+  );
+
+  setRenderableRegionCodes((previousRegionCodes) => {
+    if (isSameStringSet(previousRegionCodes, nextRegionCodes)) {
+      return previousRegionCodes;
+    }
+
+    return nextRegionCodes;
+  });
+}
+
+function getRenderableRegionCodes(
+  map: NaverMap,
+  regions: MapRegionFeature[],
+  selectedRegionCode: string | undefined,
+): Set<string> {
+  const selectedRegionCodes = selectedRegionCode
+    ? new Set([selectedRegionCode])
+    : new Set<string>();
+
+  if (map.getZoom() < REGION_LABEL_MIN_ZOOM) {
+    return selectedRegionCodes;
+  }
+
+  const center = map.getCenter();
+  const paddedBounds = getPaddedMapBounds(map);
+  const visibleRegions = regions
+    .filter((region) => isRegionCenterInBounds(region, paddedBounds))
+    .map((region) => ({
+      distance: getSquaredDistance(region.center_lat, region.center_lng, center),
+      region,
+    }))
+    .sort((previousRegion, nextRegion) => {
+      if (previousRegion.region.region_code === selectedRegionCode) {
+        return -1;
+      }
+
+      if (nextRegion.region.region_code === selectedRegionCode) {
+        return 1;
+      }
+
+      return previousRegion.distance - nextRegion.distance;
+    })
+    .slice(0, MAX_RENDERED_REGION_OVERLAYS);
+
+  visibleRegions.forEach(({ region }) => {
+    selectedRegionCodes.add(region.region_code);
+  });
+
+  return selectedRegionCodes;
+}
+
+function getPaddedMapBounds(map: NaverMap) {
+  const bounds = map.getBounds();
+  const southWest = bounds.getSW();
+  const northEast = bounds.getNE();
+  const latPadding =
+    Math.abs(northEast.lat() - southWest.lat()) *
+    REGION_RENDER_BOUNDS_PADDING_RATIO;
+  const lngPadding =
+    Math.abs(northEast.lng() - southWest.lng()) *
+    REGION_RENDER_BOUNDS_PADDING_RATIO;
+
+  return {
+    maxLat: northEast.lat() + latPadding,
+    maxLng: northEast.lng() + lngPadding,
+    minLat: southWest.lat() - latPadding,
+    minLng: southWest.lng() - lngPadding,
+  };
+}
+
+function isRegionCenterInBounds(
+  region: MapRegionFeature,
+  bounds: ReturnType<typeof getPaddedMapBounds>,
+): boolean {
+  return (
+    region.center_lat >= bounds.minLat &&
+    region.center_lat <= bounds.maxLat &&
+    region.center_lng >= bounds.minLng &&
+    region.center_lng <= bounds.maxLng
+  );
+}
+
+function getSquaredDistance(
+  lat: number,
+  lng: number,
+  center: NaverMapLatLng,
+): number {
+  return (lat - center.lat()) ** 2 + (lng - center.lng()) ** 2;
+}
+
+function isSameStringSet(
+  previousSet: Set<string>,
+  nextSet: Set<string>,
+): boolean {
+  if (previousSet.size !== nextSet.size) {
+    return false;
+  }
+
+  for (const value of previousSet) {
+    if (!nextSet.has(value)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function scheduleViewportChange(
+  map: NaverMap,
+  animationFrameRef: MutableRefObject<number | null>,
+  lastViewportRef: MutableRefObject<{ center: MapCenter; zoom: number } | null>,
+  onViewportChangeRef: MutableRefObject<
+    NaverMapCanvasProps["onViewportChange"] | undefined
+  >,
+): void {
+  if (animationFrameRef.current !== null) {
+    window.cancelAnimationFrame(animationFrameRef.current);
+  }
+
+  animationFrameRef.current = window.requestAnimationFrame(() => {
+    const currentCenter = map.getCenter();
+    const nextViewport = {
+      center: {
+        lat: currentCenter.lat(),
+        lng: currentCenter.lng(),
+      },
+      zoom: map.getZoom(),
+    };
+    const lastViewport = lastViewportRef.current;
+
+    animationFrameRef.current = null;
+
+    if (
+      lastViewport &&
+      lastViewport.zoom === nextViewport.zoom &&
+      isSameMapCenter(lastViewport.center, nextViewport.center)
+    ) {
+      return;
+    }
+
+    lastViewportRef.current = nextViewport;
+    onViewportChangeRef.current?.(nextViewport);
+  });
+}
+
+function isSameMapCenter(
+  previousCenter: MapCenter,
+  nextCenter: MapCenter,
+): boolean {
+  return (
+    Math.abs(previousCenter.lat - nextCenter.lat) < MAP_CENTER_EPSILON &&
+    Math.abs(previousCenter.lng - nextCenter.lng) < MAP_CENTER_EPSILON
+  );
 }
 
 /**
