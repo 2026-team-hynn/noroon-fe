@@ -3,7 +3,13 @@ export interface NaverMapLatLng {
   lng(): number;
 }
 
+export interface NaverMapBounds {
+  getNE(): NaverMapLatLng;
+  getSW(): NaverMapLatLng;
+}
+
 export interface NaverMap {
+  getBounds(): NaverMapBounds;
   getCenter(): NaverMapLatLng;
   getZoom(): number;
   morph?(
@@ -64,6 +70,9 @@ export interface NaverMapOptions {
   center: NaverMapLatLng;
   zoom: number;
   minZoom?: number;
+  tileDuration?: number;
+  tileSpare?: number;
+  tileTransition?: boolean;
   zoomControl?: boolean;
   scaleControl?: boolean;
   logoControl?: boolean;

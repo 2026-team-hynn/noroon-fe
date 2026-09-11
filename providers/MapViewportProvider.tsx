@@ -39,7 +39,7 @@ export const DEFAULT_MAP_CENTER: MapCenter = {
 export const DEFAULT_MAP_ZOOM = 10;
 
 const MapViewportContext = createContext<MapViewportContextValue | null>(null);
-const MAP_CENTER_EPSILON = 0.000001;
+const MAP_CENTER_EPSILON = 0.00005;
 
 /**
  * @function isSameMapCenter
