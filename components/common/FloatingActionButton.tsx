@@ -3,6 +3,7 @@
 import type { ComponentPropsWithoutRef } from "react";
 
 import IcCrosshair from "@/src/assets/icon/ic_crosshair.svg";
+import IcCrosshairDesktop from "@/src/assets/icon/ic_crosshair_desktop.svg";
 import IcUp from "@/src/assets/icon/ic_up.svg";
 
 type FloatingActionButtonVariant = "up" | "location";
@@ -12,6 +13,7 @@ interface FloatingActionButtonProps extends Omit<
   "children"
 > {
   variant?: FloatingActionButtonVariant;
+  size?: "s" | "l";
   "aria-label"?: string;
 }
 
@@ -37,26 +39,28 @@ const VARIANT_LABELS: Record<FloatingActionButtonVariant, string> = {
 export default function FloatingActionButton({
   "aria-label": ariaLabel,
   className = "",
+  size = "s",
   type = "button",
   variant = "up",
   ...props
 }: FloatingActionButtonProps) {
-  const Icon = variant === "up" ? IcUp : IcCrosshair;
+  const Icon =
+    variant === "up" ? IcUp : size === "l" ? IcCrosshairDesktop : IcCrosshair;
   const iconColor = variant === "up" ? "stroke-white" : "stroke-black";
 
   return (
     <button
       aria-label={ariaLabel ?? VARIANT_LABELS[variant]}
-      className={`flex size-11 items-center justify-center ${className}`}
+      className={`flex shrink-0 items-center justify-center ${size === "l" ? "size-[52px]" : "size-11"} ${className}`}
       type={type}
       {...props}
     >
       <span
-        className={`flex size-10 items-center justify-center rounded-full shadow-[2px_4px_4px_rgb(0_0_0/10%)] ${VARIANT_STYLES[variant]}`}
+        className={`flex ${size === "l" ? "size-12" : "size-10"} items-center justify-center rounded-full shadow-[2px_4px_4px_rgb(0_0_0/10%)] ${VARIANT_STYLES[variant]}`}
       >
         <Icon
           aria-hidden="true"
-          className={`size-6 ${iconColor}`}
+          className={`${size === "l" && variant === "location" ? "size-[26px]" : "size-6"} ${iconColor}`}
           focusable="false"
         />
       </span>

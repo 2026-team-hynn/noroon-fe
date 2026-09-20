@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -621,45 +622,35 @@ function MobileHomeOverlay({
         onSetupEditClick={onSetupEditClick}
       />
 
-      <FloatingActionButton
-        className="absolute right-4 bottom-6 z-30"
-        onClick={onCurrentLocationClick}
-        variant="location"
-      />
-
-      {selectedRegion ? (
-        <>
-          <div className="absolute left-1/2 bottom-[276px] z-50 w-[328px] max-w-[calc(100%-32px)] -translate-x-1/2">
+      <div
+        className={`pointer-events-none absolute inset-x-4 z-50 flex flex-col items-end gap-2 ${selectedRegion ? "bottom-[276px]" : "bottom-6"}`}
+      >
+        <FloatingActionButton className="pointer-events-auto" onClick={onCurrentLocationClick} variant="location" />
+        {compareItems.length > 0 && (
+          <div className="pointer-events-auto relative w-full">
             {isCompareLimitToastVisible && (
               <CompareLimitToast className="absolute left-1/2 bottom-[55px] -translate-x-1/2" />
             )}
             <CompareBar
+              className="max-w-none"
               items={compareItems}
               onCompareClick={onCompareClick}
               onRemoveItem={onRemoveCompareItem}
             />
           </div>
-          <BottomSheet
-            compareButtonLabel="비교함에 담기"
-            onClose={onSheetClose}
-            onCompareAddClick={onCompareAdd}
-            onDetailClick={onDetailClick}
-            presentation="contained"
-            region={createRegionSheetData(selectedRegion)}
-            variant="map"
-          />
-        </>
-      ) : (
-        <div className="absolute left-1/2 bottom-6 z-30 w-[328px] max-w-[calc(100%-32px)] -translate-x-1/2">
-          {isCompareLimitToastVisible && (
-            <CompareLimitToast className="absolute left-1/2 bottom-[55px] -translate-x-1/2" />
-          )}
-          <CompareBar
-            items={compareItems}
-            onCompareClick={onCompareClick}
-            onRemoveItem={onRemoveCompareItem}
-          />
-        </div>
+        )}
+      </div>
+
+      {selectedRegion && (
+        <BottomSheet
+          compareButtonLabel="비교함에 담기"
+          onClose={onSheetClose}
+          onCompareAddClick={onCompareAdd}
+          onDetailClick={onDetailClick}
+          presentation="contained"
+          region={createRegionSheetData(selectedRegion)}
+          variant="map"
+        />
       )}
     </>
   );
@@ -703,6 +694,53 @@ function DesktopMapOverlay({
   onSidePanelOpenChange,
   selectedRegion,
 }: DesktopMapOverlayProps) {
+  const compareBarRef = useRef<HTMLDivElement>(null);
+  const locationFabRef = useRef<HTMLDivElement>(null);
+  const [isLocationFabRaised, setIsLocationFabRaised] = useState(false);
+  const hasCompareItems = compareItems.length > 0;
+
+  useLayoutEffect(() => {
+    const compareBar = compareBarRef.current;
+    const fab = locationFabRef.current;
+    const container = compareBar?.parentElement;
+    if (!compareBar || !fab || !container) return;
+
+    let frame = 0;
+    const updatePosition = () => {
+      const gap = fab.getBoundingClientRect().left - compareBar.getBoundingClientRect().right;
+      setIsLocationFabRaised(hasCompareItems && gap <= 10);
+    };
+    // Follow the comparison bar while its side-panel transition is running.
+    const followTransition = () => {
+      updatePosition();
+      frame = requestAnimationFrame(followTransition);
+    };
+    const startTransition = () => {
+      cancelAnimationFrame(frame);
+      followTransition();
+    };
+    const endTransition = () => {
+      cancelAnimationFrame(frame);
+      updatePosition();
+    };
+    const observer = new ResizeObserver(updatePosition);
+    observer.observe(container);
+    observer.observe(compareBar);
+    observer.observe(fab);
+    compareBar.addEventListener("transitionrun", startTransition);
+    compareBar.addEventListener("transitionend", endTransition);
+    compareBar.addEventListener("transitioncancel", endTransition);
+    updatePosition();
+
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      compareBar.removeEventListener("transitionrun", startTransition);
+      compareBar.removeEventListener("transitionend", endTransition);
+      compareBar.removeEventListener("transitioncancel", endTransition);
+    };
+  }, [hasCompareItems, isSidePanelOpen]);
+
   return (
     <>
       <SidePanel
@@ -727,14 +765,20 @@ function DesktopMapOverlay({
         />
       )}
 
-      <FloatingActionButton
-        className="flex size-11 items-center justify-center absolute right-5 bottom-5 z-30"
-        onClick={onCurrentLocationClick}
-        variant="location"
-      />
+      <div
+        ref={locationFabRef}
+        className={`absolute right-5 z-30 ${isLocationFabRaised ? "bottom-20" : "bottom-5"}`}
+      >
+        <FloatingActionButton
+          onClick={onCurrentLocationClick}
+          size="l"
+          variant="location"
+        />
+      </div>
 
       <div
-        className={`absolute bottom-10 z-30 w-[328px] -translate-x-1/2 transition-[left] duration-300 ease-out ${
+        ref={compareBarRef}
+        className={`absolute bottom-5 z-30 w-[328px] -translate-x-1/2 transition-[left] duration-300 ease-out ${
           isSidePanelOpen ? "left-[calc(50%+218px)]" : "left-1/2"
         }`}
       >
