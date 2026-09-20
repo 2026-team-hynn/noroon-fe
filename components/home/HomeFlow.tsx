@@ -246,6 +246,7 @@ export default function HomeFlow({
   const addStoredCompareItem = useCompareItems((state) => state.addItem);
   const removeCompareItem = useCompareItems((state) => state.removeItem);
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
+  const [isMobileRegionSheetOpen, setIsMobileRegionSheetOpen] = useState(true);
   const [isMobileSideMenuOpen, setIsMobileSideMenuOpen] = useState(false);
   const [isCompareLimitToastVisible, setIsCompareLimitToastVisible] =
     useState(false);
@@ -335,9 +336,16 @@ export default function HomeFlow({
 
   const handleRegionSelect = useCallback((region: MapRegionFeature) => {
     setSelectedMapRegion(region);
+    setIsMobileRegionSheetOpen(true);
     setIgnoredRequestedRegionCode(null);
     setIsSidePanelOpen(true);
   }, []);
+
+  const handleMapBackgroundClick = useCallback(() => {
+    setSelectedMapRegion(null);
+    setIgnoredRequestedRegionCode(requestedRegionCode ?? null);
+    setIsMobileRegionSheetOpen(false);
+  }, [requestedRegionCode]);
 
   const handleSidePanelOpenChange = (open: boolean) => {
     setIsSidePanelOpen(open);
@@ -395,6 +403,7 @@ export default function HomeFlow({
             centerUpdateKey={centerUpdateKey}
             currentLocation={currentLocation}
             isInitialLocationReady={isInitialLocationReady}
+            onBackgroundClick={handleMapBackgroundClick}
             onRegionSelect={handleRegionSelect}
             onViewportChange={updateViewport}
             regions={regions}
@@ -405,6 +414,7 @@ export default function HomeFlow({
             compareItems={compareItems}
             isCompareLimitToastVisible={isCompareLimitToastVisible}
             isSideMenuOpen={isMobileSideMenuOpen}
+            isRegionSheetOpen={isMobileRegionSheetOpen}
             isTooltipVisible={isTooltipVisible}
             onCompareAdd={addCompareItem}
             onCompareClick={() => handleMobileMenuRouteClick(ROUTES.compare)}
@@ -422,10 +432,7 @@ export default function HomeFlow({
             onSearchClick={() => router.push(ROUTES.search)}
             onSideMenuClose={() => setIsMobileSideMenuOpen(false)}
             onCacheClearClick={handleMobileCacheClearClick}
-            onSheetClose={() => {
-              setSelectedMapRegion(null);
-              setIgnoredRequestedRegionCode(requestedRegionCode ?? null);
-            }}
+            onSheetClose={() => setIsMobileRegionSheetOpen(false)}
             selectedRegion={selectedRegion}
           />
         </section>
@@ -481,6 +488,7 @@ interface MapLayerProps {
   selectedRegionCode?: string;
   onViewportChange: (viewport: { center: MapCenter; zoom: number }) => void;
   onRegionSelect: (region: MapRegionFeature) => void;
+  onBackgroundClick?: () => void;
 }
 
 /**
@@ -493,6 +501,7 @@ interface MapLayerProps {
  * @author 목소연
  */
 function MapLayer({
+  onBackgroundClick,
   center,
   centerUpdateKey,
   currentLocation,
@@ -517,6 +526,7 @@ function MapLayer({
         currentLocation={currentLocation}
         initialCenter={initialCenter}
         initialPanOffsetX={initialPanOffsetX}
+        onBackgroundClick={onBackgroundClick}
         onRegionSelect={onRegionSelect}
         onViewportChange={onViewportChange}
         regions={regions}
@@ -544,6 +554,7 @@ function HomeMapLoading() {
 }
 
 interface MobileHomeOverlayProps {
+  isRegionSheetOpen: boolean;
   compareItems: CompareBarItem[];
   isCompareLimitToastVisible: boolean;
   isSideMenuOpen: boolean;
@@ -574,6 +585,7 @@ interface MobileHomeOverlayProps {
  * @author 목소연
  */
 function MobileHomeOverlay({
+  isRegionSheetOpen,
   compareItems,
   isCompareLimitToastVisible,
   isSideMenuOpen,
@@ -593,6 +605,8 @@ function MobileHomeOverlay({
   onSheetClose,
   selectedRegion,
 }: MobileHomeOverlayProps) {
+  const shouldShowRegionSheet = isRegionSheetOpen && selectedRegion !== null;
+
   return (
     <>
       <div className="absolute inset-x-0 top-5 z-30">
@@ -623,7 +637,7 @@ function MobileHomeOverlay({
       />
 
       <div
-        className={`pointer-events-none absolute inset-x-4 z-50 flex flex-col items-end gap-2 ${selectedRegion ? "bottom-[276px]" : "bottom-6"}`}
+        className={`pointer-events-none absolute inset-x-4 z-50 flex flex-col items-end gap-2 ${shouldShowRegionSheet ? "bottom-[276px]" : "bottom-6"}`}
       >
         <FloatingActionButton className="pointer-events-auto" onClick={onCurrentLocationClick} variant="location" />
         {compareItems.length > 0 && (
@@ -641,7 +655,7 @@ function MobileHomeOverlay({
         )}
       </div>
 
-      {selectedRegion && (
+      {shouldShowRegionSheet && selectedRegion && (
         <BottomSheet
           compareButtonLabel="비교함에 담기"
           onClose={onSheetClose}

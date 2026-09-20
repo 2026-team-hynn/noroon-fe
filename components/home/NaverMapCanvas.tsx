@@ -42,6 +42,7 @@ interface NaverMapCanvasProps {
   zoom?: number;
   onViewportChange?: (viewport: { center: MapCenter; zoom: number }) => void;
   onRegionSelect: (region: MapRegionFeature) => void;
+  onBackgroundClick?: () => void;
 }
 
 const NAVER_MAP_SCRIPT_ID = "naver-map-sdk";
@@ -126,6 +127,7 @@ export default function NaverMapCanvas({
   currentLocation,
   initialCenter,
   initialPanOffsetX = 0,
+  onBackgroundClick,
   onRegionSelect,
   onViewportChange,
   regions,
@@ -144,6 +146,7 @@ export default function NaverMapCanvas({
   const listenersRef = useRef<NaverMapListener[]>([]);
   const sigunguListenersRef = useRef<NaverMapListener[]>([]);
   const viewportListenersRef = useRef<NaverMapListener[]>([]);
+  const onBackgroundClickRef = useRef(onBackgroundClick);
   const onViewportChangeRef = useRef(onViewportChange);
   const viewportAnimationFrameRef = useRef<number | null>(null);
   const lastViewportRef = useRef<{ center: MapCenter; zoom: number } | null>(
@@ -159,6 +162,10 @@ export default function NaverMapCanvas({
   const [sigunguBoundaries, setSigunguBoundaries] = useState<
     MapSigunguBoundaryFeature[]
   >([]);
+
+  useEffect(() => {
+    onBackgroundClickRef.current = onBackgroundClick;
+  }, [onBackgroundClick]);
 
   useEffect(() => {
     onViewportChangeRef.current = onViewportChange;
@@ -257,7 +264,10 @@ export default function NaverMapCanvas({
       });
 
       mapRef.current = map;
-      viewportListenersRef.current = [idleListener];
+      const backgroundClickListener = maps.Event.addListener(map, "click", () => {
+        onBackgroundClickRef.current?.();
+      });
+      viewportListenersRef.current = [idleListener, backgroundClickListener];
       window.requestAnimationFrame(() => {
         if (shouldIgnore) {
           return;
@@ -412,7 +422,11 @@ export default function NaverMapCanvas({
           updateSigunguBoundaryOverlayStyle(overlay);
         },
       );
+      const polygonClickListener = maps.Event.addListener(polygon, "click", () => {
+        onBackgroundClickRef.current?.();
+      });
       const clickListener = maps.Event.addListener(marker, "click", () => {
+        onBackgroundClickRef.current?.();
         if (!mapRef.current) {
           return;
         }
@@ -444,7 +458,7 @@ export default function NaverMapCanvas({
       sigunguListenersRef.current.push(mouseoutListener);
       sigunguListenersRef.current.push(polygonMouseoverListener);
       sigunguListenersRef.current.push(polygonMouseoutListener);
-      sigunguListenersRef.current.push(clickListener);
+      sigunguListenersRef.current.push(clickListener, polygonClickListener);
     });
 
     updateSigunguBoundaryVisibility(
