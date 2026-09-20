@@ -2,7 +2,7 @@
 
 import type { CSSProperties, InputHTMLAttributes } from "react";
 
-import IcMenu from "@/src/assets/icon/ic_menu_5x4.svg";
+import IcMenu from "@/src/assets/icon/ic_menu_search.svg";
 import IcSearch from "@/src/assets/icon/ic_search.svg";
 import IcX from "@/src/assets/icon/ic_x.svg";
 import { COLORS } from "@/src/lib/colors";
@@ -39,7 +39,6 @@ interface SearchColorTokens {
 
 type SearchColorStyle = CSSProperties & Record<`--search-${string}`, string>;
 
-const MENU_ICON_STROKE_WIDTH = 1.5;
 const SEARCH_ICON_STROKE_WIDTH = 1.5;
 const CLEAR_ICON_STROKE_WIDTH = 1.2;
 const SEARCH_STATE_CLASS: Record<SearchState, string> = {
@@ -180,13 +179,10 @@ export default function Search({
         >
           <IcMenu
             aria-hidden="true"
-            className="h-3 w-4"
-            height={12}
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={MENU_ICON_STROKE_WIDTH}
-            width={16}
+            className="size-5"
+            height={20}
+            width={20}
+            focusable="false"
           />
         </button>
         <button
@@ -219,13 +215,10 @@ export default function Search({
         <span className="flex h-10 w-11 shrink-0 items-center justify-center text-[var(--search-icon)]">
           <IcMenu
             aria-hidden="true"
-            className="h-3 w-4"
-            height={12}
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={MENU_ICON_STROKE_WIDTH}
-            width={16}
+            className="size-5"
+            height={20}
+            width={20}
+            focusable="false"
           />
         </span>
       )}

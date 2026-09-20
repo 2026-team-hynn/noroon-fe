@@ -29,7 +29,7 @@ const ICON_STROKE_WIDTH = 2;
 const HEADER_VARIANT_CLASS: Record<AppHeaderVariant, string> = {
   none: "items-center px-1",
   skip: "items-center justify-end px-4",
-  home: "items-center justify-center gap-2 px-4 py-1",
+  home: "items-center justify-center gap-2 px-4",
   search: "items-center px-1 py-0.5",
 };
 
@@ -148,6 +148,7 @@ export default function AppHeader({
         <>
           <Search
             className="min-w-0 max-w-none flex-1 shadow-[2px_4px_4px_var(--app-header-shadow)]"
+            style={{ height: 48 }}
             onMenuClick={onHomeMenuClick}
             onSearchClick={onHomeSearchClick}
             placeholder={searchPlaceholder}
@@ -157,15 +158,15 @@ export default function AppHeader({
           />
           <button
             aria-label="노른 홈"
-            className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--app-header-egg-bg)] transition-colors hover:bg-[var(--app-header-egg-active)] active:bg-[var(--app-header-egg-active)]"
+            className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-[var(--app-header-egg-bg)] shadow-[2px_4px_4px_var(--app-header-shadow)] transition-colors hover:bg-[var(--app-header-egg-active)] active:bg-[var(--app-header-egg-active)]"
             onClick={onEggClick}
             type="button"
           >
             <IcEgg
               aria-hidden="true"
-              className="size-6"
-              height={24}
-              width={24}
+              className="size-5"
+              height={20}
+              width={20}
             />
           </button>
         </>
