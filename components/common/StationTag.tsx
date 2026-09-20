@@ -145,7 +145,7 @@ const STATION_LINE_ALIAS: Record<string, StationLine> = {
  * @param {StationTagProps} props - 노선과 선택적인 표시 문구입니다.
  * @returns {JSX.Element} - 지하철 노선을 나타내는 텍스트 태그입니다.
  * @example <StationTag line="2" />
- * @note 노선명은 caption1_r_11 텍스트로 표시합니다.
+ * @note 바깥 테두리는 --station-tag-surface를 따릅니다. 호버 배경이 바뀌는 부모는 이 변수도 함께 갱신합니다.
  * @author 목소연
  */
 export default function StationTag({
@@ -166,7 +166,7 @@ export default function StationTag({
   return (
     <span
       {...props}
-      className={`typo-caption1-r-11 inline-flex h-5 min-w-5 items-center justify-center rounded-[10px] text-white whitespace-nowrap ${
+      className={`typo-caption1-r-11 relative inline-flex h-5 min-w-5 shrink-0 ring-[1.5px] ring-[var(--station-tag-surface,var(--color-white))] transition-shadow items-center justify-center rounded-[10px] text-white whitespace-nowrap ${
         isNumberLine ? "px-1" : "px-1.5"
       } ${config.backgroundClassName} ${className}`}
     >

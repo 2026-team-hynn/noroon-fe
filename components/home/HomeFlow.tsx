@@ -1131,7 +1131,7 @@ function NearbyStationPill({ station }: NearbyStationPillProps) {
         <span className="flex shrink-0 items-center">
           {station.lines.map((line, index) => (
             <StationTag
-              className={`border-[1.5px] border-gray-100 ${
+              className={`[--station-tag-surface:var(--color-gray-100)] ${
                 index === 0 ? "-mr-0.5" : ""
               }`}
               key={`${station.station_id}-${line}`}

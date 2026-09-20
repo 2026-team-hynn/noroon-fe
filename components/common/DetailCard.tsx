@@ -49,7 +49,7 @@ export default function DetailCard({
           <span className="flex items-center [&>*+*]:-ml-0.5">
             {lines.map((line, index) => (
               <StationTag
-                className="border-[1.5px] border-gray-700"
+                className="[--station-tag-surface:var(--color-gray-700)]"
                 key={`${line}-${index}`}
                 line={line}
               />

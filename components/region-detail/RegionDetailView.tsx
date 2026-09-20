@@ -609,7 +609,7 @@ function MobileRegionSummary({
           <span className="flex gap-0">
             {nearbyStationLines.map((line) => (
               <StationTag
-                className="border-[1.5px] border-gray-700"
+                className="[--station-tag-surface:var(--color-gray-700)]"
                 key={line}
                 line={line}
               />
