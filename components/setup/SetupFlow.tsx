@@ -17,8 +17,8 @@ import Input from "@/components/common/Input";
 import StationSearchResults from "@/components/setup/StationSearchResults";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
+import { TooltipBubble } from "@/components/common/Tooltip";
 import IcChipDivider from "@/src/assets/icon/ic_chip_divider.svg";
-import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
 import { saveOnboardingSetup, searchStations } from "@/src/lib/onboarding";
 import { COLORS } from "@/src/lib/colors";
 import { ROUTES } from "@/src/lib/routes";
@@ -65,7 +65,6 @@ interface SetupColorStyle extends CSSProperties {
   "--setup-summary-bg": string;
   "--setup-dim": string;
   "--setup-sheet-bg": string;
-  "--setup-tooltip-bg": string;
 }
 
 interface BottomSheetSetupStyle extends CSSProperties {
@@ -221,7 +220,6 @@ function createSetupColorStyle(): SetupColorStyle {
     "--setup-summary-bg": COLORS.gray[100],
     "--setup-dim": createAlphaColor(COLORS.common.black, 0.6),
     "--setup-sheet-bg": COLORS.gray[50],
-    "--setup-tooltip-bg": COLORS.gray[700],
   };
 }
 
@@ -380,6 +378,7 @@ export default function SetupFlow() {
                 }));
               }}
               onValuesChange={setValues}
+              onDirectInputInteract={() => setIsDirectInputTooltipVisible(false)}
               shouldShowDirectInputTooltip={
                 activeStepKey === "depositBudget" && isDirectInputTooltipVisible
               }
@@ -956,7 +955,7 @@ function SetupSummary({
       ))}
 
       {isComplete && (
-        <div className="absolute right-4 top-[236px]">
+        <div className="absolute right-4 top-[calc(100%-1px)]">
           <SetupEditCallout content="항목을 터치해서 수정할 수 있어요." />
         </div>
       )}
@@ -1021,6 +1020,7 @@ interface SetupStepPanelProps {
   stationResults: StationSearchResult[];
   submitLabel?: string;
   shouldShowDirectInputTooltip?: boolean;
+  onDirectInputInteract?: () => void;
   onNext: () => void;
   onNoMatter: () => void;
   onStationKeywordChange: (keyword: string) => void;
@@ -1038,6 +1038,7 @@ interface SetupStepPanelProps {
  * @author 목소연
  */
 function SetupStepPanel({
+  onDirectInputInteract,
   activeStepKey,
   onNext,
   onNoMatter,
@@ -1064,6 +1065,7 @@ function SetupStepPanel({
 
       {numericStep && (
         <NumericSetupInput
+          onDirectInputInteract={onDirectInputInteract}
           onPresetClick={(amount) =>
             onValuesChange((currentValues) =>
               setNumericValue(
@@ -1124,6 +1126,7 @@ function SetupStepPanel({
 interface NumericSetupInputProps {
   presets: NumericStepPreset[];
   shouldShowDirectInputTooltip?: boolean;
+  onDirectInputInteract?: () => void;
   suffix: string;
   value: number;
   onPresetClick: (amount: number) => void;
@@ -1140,6 +1143,7 @@ interface NumericSetupInputProps {
  * @author 목소연
  */
 function NumericSetupInput({
+  onDirectInputInteract,
   onPresetClick,
   onValueChange,
   presets,
@@ -1160,8 +1164,9 @@ function NumericSetupInput({
           />
         ))}
       </div>
-      <div className="relative w-full">
+      <div className="relative w-full" onPointerDown={onDirectInputInteract}>
         <Input
+          onFocus={onDirectInputInteract}
           idleIcon="none"
           inputMode="numeric"
           onChange={(event) =>
@@ -1184,25 +1189,18 @@ function NumericSetupInput({
  *
  * @returns {JSX.Element} - 첫 번째 셋업 step에서 직접 입력 가능함을 안내하는 말풍선입니다.
  * @example <SetupDirectInputTooltip />
- * @note 3초 자동 숨김은 부모 상태에서 제어하고, 이 컴포넌트는 동동 모션과 Tooltip 시각 규칙만 담당합니다.
+ * @note 3초 자동 숨김은 부모 상태에서 제어하고, 이 컴포넌트는 Tooltip 시각 규칙만 담당합니다.
  * @author 목소연
  */
 function SetupDirectInputTooltip() {
   return (
-    <div
+    <TooltipBubble
       aria-live="polite"
-      className="pointer-events-none absolute top-full left-1/2 z-50 flex -translate-x-1/2 animate-[setup-direct-input-tooltip_1.4s_ease-in-out_infinite] flex-col items-center"
+      className="pointer-events-none absolute top-[calc(100%-9px)] left-1/2 z-50 -translate-x-1/2"
+      content="키보드로 직접 입력할 수도 있어요."
       role="tooltip"
-    >
-      <IcTooltipTail
-        aria-hidden="true"
-        className="h-[13px] w-[15px] text-[var(--setup-tooltip-bg)]"
-        focusable="false"
-      />
-      <div className="rounded-lg bg-[var(--setup-tooltip-bg)] p-3 text-white typo-body3-r-13 whitespace-nowrap">
-        직접 입력할 수도 있어요.
-      </div>
-    </div>
+      textClassName="typo-body3-r-13 whitespace-nowrap"
+    />
   );
 }
 
@@ -1313,12 +1311,10 @@ interface SetupEditCalloutProps {
  */
 function SetupEditCallout({ content }: SetupEditCalloutProps) {
   return (
-    <div className="flex flex-col items-end">
-      <span className="mr-9 h-0 w-0 border-x-[7px] border-b-[12px] border-x-transparent border-b-[var(--setup-tooltip-bg)]" />
-      <div className="rounded-lg bg-[var(--setup-tooltip-bg)] p-3 text-white typo-body3-r-13">
-        {content}
-      </div>
-    </div>
+    <TooltipBubble
+      arrowClassName="flex h-[15px] w-[39px] shrink-0 self-end items-end justify-center"
+      content={content}
+    />
   );
 }
 

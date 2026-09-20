@@ -24,14 +24,12 @@ import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
+import { TooltipBubble } from "@/components/common/Tooltip";
 import MobileHomeSideMenu from "@/components/home/MobileHomeSideMenu";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
 import RentDistributionChart from "@/components/region-detail/RentDistributionChart";
-import IcEgg from "@/src/assets/icon/ic_egg.svg";
 import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
 import IcRight from "@/src/assets/icon/ic_right.svg";
-import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
-import IcTooltipTailShort from "@/src/assets/icon/ic_tooltip_tail_short.svg";
 import IcX from "@/src/assets/icon/ic_x.svg";
 import {
   DEFAULT_MAP_CENTER,
@@ -58,7 +56,6 @@ import type {
 
 interface HomeColorStyle extends CSSProperties {
   "--home-bg": string;
-  "--home-tooltip-bg": string;
   "--home-location-bg": string;
   "--home-location-dot": string;
 }
@@ -150,7 +147,6 @@ function useIsDesktopViewport(): boolean | null {
 function createHomeColorStyle(): HomeColorStyle {
   return {
     "--home-bg": COLORS.common.white,
-    "--home-tooltip-bg": COLORS.gray[700],
     "--home-location-bg": "rgb(255 112 0 / 20%)",
     "--home-location-dot": COLORS.pri[900],
   };
@@ -606,6 +602,13 @@ function MobileHomeOverlay({
           onHomeSearchClick={onSearchClick}
           variant="home"
         />
+        {isTooltipVisible && (
+          <TooltipBubble
+            className="absolute right-4 top-full z-20 max-w-[calc(100%-32px)]"
+            arrowClassName="flex h-[15px] w-[39px] shrink-0 self-end items-end justify-center"
+            content="내 취향에 딱 맞는 노른자 동네를 추천 받을 수 있어요!"
+          />
+        )}
       </div>
 
       <MobileHomeSideMenu
@@ -617,18 +620,6 @@ function MobileHomeOverlay({
         onRankingsClick={onRankingsClick}
         onSetupEditClick={onSetupEditClick}
       />
-
-      {isTooltipVisible && (
-        <div className="absolute right-4 top-[100px] z-20 w-fit max-w-[calc(100%-32px)] animate-[setup-direct-input-tooltip_1.4s_ease-in-out_infinite] rounded-lg bg-[var(--home-tooltip-bg)] px-5 py-4 text-white typo-body3-r-13">
-          내 취향에 딱 맞는 노른자 동네를 추천 받을 수 있어요!
-          <IcTooltipTailShort
-            aria-hidden="true"
-            className="absolute -top-[15px] right-0 h-[15px] w-[39px]"
-            height={15}
-            width={39}
-          />
-        </div>
-      )}
 
       <FloatingActionButton
         className="absolute right-4 bottom-6 z-30"
@@ -728,25 +719,12 @@ function DesktopMapOverlay({
       </SidePanel>
 
       {isTooltipVisible && (
-        <div className="pointer-events-none absolute left-0 top-[160px] z-40 flex animate-[setup-direct-input-tooltip_1.4s_ease-in-out_infinite] items-center">
-          <IcTooltipTail
-            aria-hidden="true"
-            className="-mr-px h-[13px] w-[15px] -rotate-90 text-[var(--home-tooltip-bg)]"
-            height={13}
-            width={15}
-          />
-          <div className="flex items-center gap-1 rounded-lg bg-[var(--home-tooltip-bg)] p-3 text-white typo-body1-r-15">
-            <IcEgg
-              aria-hidden="true"
-              className="size-6 shrink-0"
-              height={24}
-              width={24}
-            />
-            <span className="whitespace-nowrap">
-              내 취향에 딱 맞는 노른자 동네를 추천 받을 수 있어요!
-            </span>
-          </div>
-        </div>
+        <TooltipBubble
+          className="pointer-events-none absolute left-0 top-[160px] z-40"
+          content="내 취향에 딱 맞는 노른자 동네를 추천 받을 수 있어요!"
+          textClassName="typo-body1-r-15 whitespace-nowrap"
+          variant="dark-left"
+        />
       )}
 
       <FloatingActionButton

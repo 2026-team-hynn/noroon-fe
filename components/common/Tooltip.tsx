@@ -12,9 +12,9 @@ import {
 } from "react";
 
 import IcEgg from "@/src/assets/icon/ic_egg.svg";
-import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
 
 import InfoButton from "./InfoButton";
+import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
 
 type TooltipVariant = "dark" | "light" | "dark-left";
 type TooltipArrowAlign = "start" | "center" | "end";
@@ -39,7 +39,9 @@ interface TooltipBubbleProps extends Omit<
   "children"
 > {
   content: string;
-  variant?: "dark" | "light";
+  variant?: TooltipVariant;
+  arrowClassName?: string;
+  bodyClassName?: string;
   showArrow?: boolean;
   positionedArrow?: boolean;
   className?: string;
@@ -92,48 +94,65 @@ const TOOLTIP_VIEWPORT_GAP = 8;
  * @note Tooltip과 상시 노출 안내 영역이 동일한 시각 스타일을 공유할 때 사용합니다.
  * @author 송은지
  */
-function TooltipBubble({
+export function TooltipBubble({
+  arrowClassName,
+  bodyClassName = "p-3",
   className = "",
   content,
   positionedArrow = false,
   showArrow = true,
-  textClassName = "",
+  textClassName = "typo-body3-r-13",
   variant = "dark",
   ...props
 }: TooltipBubbleProps) {
   const isLight = variant === "light";
+  const isLeft = variant === "dark-left";
 
   return (
     <div
       {...props}
       className={`${
-        positionedArrow ? "relative pt-[14px]" : "flex flex-col items-center"
+        positionedArrow
+          ? "relative pt-[14px]"
+          : isLeft
+            ? "flex w-max max-w-full items-center"
+            : "flex w-max max-w-full flex-col items-center"
       } ${className}`}
     >
       {showArrow && (
         <span
           aria-hidden="true"
           className={
-            positionedArrow
+            arrowClassName ??
+            (positionedArrow
               ? "absolute top-0 left-[var(--tooltip-arrow-left)] flex h-[15px] w-[87px] items-end justify-center"
-              : "flex h-[15px] w-[87px] shrink-0 items-end justify-center"
+              : isLeft
+                ? "-mr-px flex shrink-0 items-center"
+                : "flex h-[15px] w-[87px] shrink-0 items-end justify-center")
           }
         >
+          {/* Overlap the body by 1px to prevent SVG and subpixel seams. */}
           <IcTooltipTail
-            className={`h-[13px] w-[15px] ${
-              positionedArrow ? "" : "translate-y-px"
-            } ${isLight ? "text-gray-200" : "text-gray-700"}`}
+            aria-hidden="true"
             focusable="false"
+            className={`block h-[13px] w-[15px] shrink-0 ${isLeft ? "translate-x-px -rotate-90" : "translate-y-px"} ${isLight ? "text-gray-200" : "text-gray-700"}`}
           />
         </span>
       )}
       <div
-        className={`flex w-full min-w-0 items-center rounded-lg p-3 ${
+        className={`flex w-full min-w-0 items-center gap-1 rounded-lg ${bodyClassName} ${
           isLight ? "bg-gray-200 text-black" : "bg-gray-700 text-white"
         }`}
       >
+        {isLeft && (
+          <IcEgg
+            aria-hidden="true"
+            focusable="false"
+            className="size-6 shrink-0"
+          />
+        )}
         <span
-          className={`min-w-0 typo-body3-r-13 whitespace-pre-line [word-break:keep-all] [overflow-wrap:normal] ${textClassName}`}
+          className={`min-w-0 whitespace-pre-line [word-break:keep-all] [overflow-wrap:normal] ${textClassName}`}
         >
           {content}
         </span>
@@ -310,8 +329,6 @@ export default function Tooltip({
     };
   }, [isInline, isLeft, isOpen]);
 
-  const backgroundClass = isLight ? "bg-gray-200" : "bg-gray-700";
-  const textClass = isLight ? "text-black" : "text-white";
   const tooltipPositionStyle: TooltipPositionStyle = isLeft
     ? {
         "--tooltip-left": `${leftPosition ?? 0}px`,
@@ -333,7 +350,7 @@ export default function Tooltip({
         className={className}
         content={content}
         role="tooltip"
-        textClassName={textAlign === "center" ? "w-full text-center" : ""}
+        textClassName={`typo-body3-r-13 ${textAlign === "center" ? "w-full text-center" : ""}`}
         variant={isLight ? "light" : "dark"}
       />
     );
@@ -369,8 +386,9 @@ export default function Tooltip({
                 className={`absolute left-0 flex size-[15px] items-end ${LEFT_ARROW_POSITION_CLASS[arrowAlign]}`}
               >
                 <IcTooltipTail
-                  className="h-[13px] w-[15px] translate-x-px -rotate-90 text-gray-700"
+                  aria-hidden="true"
                   focusable="false"
+                  className="block h-[13px] w-[15px] shrink-0 translate-x-px -rotate-90 text-gray-700"
                 />
               </span>
             ) : (
@@ -383,18 +401,12 @@ export default function Tooltip({
             )}
 
             {isLeft && (
-              <div
-                className={`flex w-max max-w-[calc(100vw-32px)] items-center gap-1 rounded-lg p-3 ${backgroundClass} ${textClass}`}
-              >
-                <IcEgg
-                  aria-hidden="true"
-                  className="size-6 shrink-0"
-                  focusable="false"
-                />
-                <span className="min-w-0 typo-body3-r-13 whitespace-pre-line [word-break:keep-all] [overflow-wrap:normal]">
-                  {content}
-                </span>
-              </div>
+              <TooltipBubble
+                className="w-max max-w-[calc(100vw-32px)]"
+                content={content}
+                showArrow={false}
+                variant="dark-left"
+              />
             )}
           </div>
         )}
