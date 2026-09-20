@@ -209,7 +209,11 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   }
 
   const canCompare = status.state === "success" && regions.length > 1;
-  const slotCount = regionCount === 2 ? 2 : EMPTY_SLOT_COUNT;
+  const slotCount = canCompare
+    ? regions.length
+    : regionCount === 2
+      ? 2
+      : EMPTY_SLOT_COUNT;
 
   return (
     <div className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]">
