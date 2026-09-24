@@ -28,7 +28,7 @@ const ICON_STROKE_WIDTH = 2;
 
 const HEADER_VARIANT_CLASS: Record<AppHeaderVariant, string> = {
   none: "items-center px-1",
-  skip: "items-center justify-end px-4",
+  skip: "items-center justify-end px-4 desktop:px-[14px]",
   home: "items-center justify-center gap-2 px-4",
   search: "items-center px-1 py-0.5",
 };
@@ -84,6 +84,7 @@ function createAppHeaderColorStyle(): AppHeaderColorStyle {
     "--app-header-text": COLORS.common.black,
     "--app-header-muted": COLORS.gray[400],
     "--app-header-muted-hover": COLORS.gray[500],
+    "--app-header-skip-hover-bg": COLORS.gray[100],
     "--app-header-muted-active": COLORS.gray[600],
     "--app-header-caret": COLORS.pri[500],
     "--app-header-search-bg": COLORS.gray[50],
@@ -136,7 +137,7 @@ export default function AppHeader({
 
       {variant === "skip" && (
         <button
-          className="flex h-11 items-center justify-center text-[var(--app-header-muted)] transition-colors hover:text-[var(--app-header-muted-hover)] active:text-[var(--app-header-muted-active)] typo-body1-r-15"
+          className="flex h-11 items-center justify-center text-[var(--app-header-muted)] transition-colors hover:text-[var(--app-header-muted-hover)] active:text-[var(--app-header-muted-active)] desktop:h-auto desktop:rounded desktop:px-4 desktop:py-2 desktop:hover:bg-[var(--app-header-skip-hover-bg)] desktop:hover:text-[var(--app-header-muted)] typo-body1-r-15"
           onClick={onCtaClick}
           type="button"
         >
