@@ -1,6 +1,11 @@
 "use client";
 
-import type { CSSProperties, InputHTMLAttributes } from "react";
+import {
+  useState,
+  type CSSProperties,
+  type InputHTMLAttributes,
+  type MouseEvent,
+} from "react";
 
 import IcSearch from "@/src/assets/icon/ic_search.svg";
 import IcX from "@/src/assets/icon/ic_x.svg";
@@ -124,8 +129,10 @@ export default function Input({
   disabled = false,
   idleIcon = "search",
   inputClassName,
+  onBlur,
   onChange,
   onClear,
+  onFocus,
   placeholder = "수유",
   state = "default",
   style,
@@ -135,6 +142,7 @@ export default function Input({
   wrapperClassName,
   ...inputProps
 }: InputProps) {
+  const [isFocused, setIsFocused] = useState(false);
   const inputColorStyle = createInputColorStyle(getInputColorTokens());
   const shouldShowClearButton =
     !disabled && (state === "focus" || state === "fill");
@@ -144,11 +152,29 @@ export default function Input({
   const inputValueText = String(resolvedValue ?? "");
   const placeholderText = String(placeholder ?? "");
   const inputSizingText =
-    inputValueText || (isPlaceholderState ? placeholderText : "") || " ";
+    inputValueText ||
+    (isPlaceholderState && !isFocused ? placeholderText : "") ||
+    " ";
   const inputSize = Math.max(Array.from(inputSizingText).length, 1);
 
   const handleClear = () => {
     onClear?.();
+  };
+
+  const moveCaretToEnd = (input: HTMLInputElement) => {
+    if (input.selectionStart === null) return;
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+  };
+
+  const handleWrapperClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (disabled || !(event.target instanceof Element)) return;
+    // Keep native caret placement and the clear button's own action intact.
+    if (event.target.closest("input, button")) return;
+    const input = event.currentTarget.querySelector("input");
+    if (!input) return;
+    input.focus();
+    moveCaretToEnd(input);
   };
 
   return (
@@ -156,10 +182,11 @@ export default function Input({
       className={joinClassNames(
         "flex h-[52px] w-full items-center justify-between rounded-lg border-[1.5px] border-solid border-[var(--input-border)] py-1 transition-colors hover:bg-[var(--input-hover-bg)] focus-within:bg-[var(--input-focus-bg)]",
         INPUT_STATE_CLASS[state],
-        disabled && "cursor-not-allowed opacity-60",
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-text",
         className,
         wrapperClassName,
       )}
+      onClick={handleWrapperClick}
       style={{ ...inputColorStyle, ...style }}
     >
       <span aria-hidden="true" className="size-11 shrink-0" />
@@ -167,14 +194,27 @@ export default function Input({
         <input
           {...inputProps}
           className={joinClassNames(
-            "w-auto min-w-[1ch] bg-transparent px-px text-center text-[var(--input-text)] outline-none caret-[var(--input-caret)] placeholder:text-[var(--input-placeholder)] [field-sizing:content] typo-head3-r-18",
+            "w-auto min-w-[1ch] bg-transparent px-px text-center text-[var(--input-text)] outline-none caret-[var(--input-caret)] placeholder:text-[var(--input-placeholder)] focus:text-right [field-sizing:content] typo-head3-r-18",
             isPlaceholderState && "text-[var(--input-placeholder)]",
             disabled && "cursor-not-allowed",
             inputClassName,
           )}
           disabled={disabled}
+          onBlur={(event) => {
+            setIsFocused(false);
+            onBlur?.(event);
+          }}
           onChange={onChange}
-          placeholder={placeholder}
+          onFocus={(event) => {
+            const input = event.currentTarget;
+            setIsFocused(true);
+            onFocus?.(event);
+            // Apply after the browser positions the caret for the initial click.
+            requestAnimationFrame(() => {
+              if (document.activeElement === input) moveCaretToEnd(input);
+            });
+          }}
+          placeholder={isFocused ? "" : placeholder}
           size={inputSize}
           type={type}
           value={resolvedValue}

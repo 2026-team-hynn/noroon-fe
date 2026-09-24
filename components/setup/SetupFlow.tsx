@@ -140,8 +140,6 @@ const COMMUTE_PRESETS: NumericStepPreset[] = [
   { label: "+ 60분", amount: 60 },
 ];
 
-const DIRECT_INPUT_TOOLTIP_DURATION = 3000;
-
 const STEP_INDEX_BY_KEY = SETUP_STEPS.reduce<Record<SetupStepKey, number>>(
   (accumulator, step, index) => ({
     ...accumulator,
@@ -243,6 +241,7 @@ export default function SetupFlow() {
   );
   const [isComplete, setIsComplete] = useState(false);
   const [isEditingAfterComplete, setIsEditingAfterComplete] = useState(false);
+  const [hasOpenedEditSheet, setHasOpenedEditSheet] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDirectInputTooltipVisible, setIsDirectInputTooltipVisible] =
     useState(true);
@@ -271,16 +270,9 @@ export default function SetupFlow() {
     };
   }, [stationKeyword]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setIsDirectInputTooltipVisible(false);
-    }, DIRECT_INPUT_TOOLTIP_DURATION);
-
-    return () => window.clearTimeout(timer);
-  }, []);
-
   const goToStep = (stepKey: SetupStepKey) => {
     if (isComplete) {
+      setHasOpenedEditSheet(true);
       setIsEditingAfterComplete(true);
     }
 
@@ -336,12 +328,18 @@ export default function SetupFlow() {
             isComplete={isComplete}
             maxReachedIndex={maxReachedIndex}
             onSummaryClick={goToStep}
+            showEditTooltip={!hasOpenedEditSheet}
             values={values}
           />
         </section>
 
         {isEditingAfterComplete && (
-          <div className="absolute inset-0 z-20 bg-[var(--setup-dim)]" />
+          <button
+            aria-label="수정 바텀시트 닫기"
+            className="absolute inset-0 z-20 bg-[var(--setup-dim)]"
+            onClick={() => setIsEditingAfterComplete(false)}
+            type="button"
+          />
         )}
 
         {!isComplete && (
@@ -652,7 +650,11 @@ function DesktopNumericSection({
   value,
 }: DesktopNumericSectionProps) {
   return (
-    <section className="flex flex-col gap-6">
+    <section
+      className="flex scroll-mt-10 flex-col gap-6"
+      id={`setup-question-${step.key}`}
+      tabIndex={-1}
+    >
       <DesktopQuestionHeader step={step} />
       <div className="flex flex-col gap-3">
         <DesktopPresetRow
@@ -707,7 +709,11 @@ function DesktopStationSection({
   step,
 }: DesktopStationSectionProps) {
   return (
-    <section className="flex flex-col gap-6">
+    <section
+      className="flex scroll-mt-10 flex-col gap-6"
+      id={`setup-question-${step.key}`}
+      tabIndex={-1}
+    >
       <DesktopQuestionHeader step={step} />
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
@@ -760,7 +766,7 @@ interface DesktopQuestionHeaderProps {
 function DesktopQuestionHeader({ step }: DesktopQuestionHeaderProps) {
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="typo-head1-m-24">{step.title}</h1>
+      <h1 className="typo-head2-m-20">{step.title}</h1>
       <p className="typo-body1-r-15 text-[var(--setup-muted)]">
         {step.description}
       </p>
@@ -857,7 +863,18 @@ function DesktopSummaryPanel({
             key={step.key}
           >
             <span className="shrink-0">{step.label}</span>
-            <SummaryValue isActive={false} step={step} values={values} />
+            <button
+              aria-label={`${step.label} 질문으로 이동`}
+              className="flex h-11 items-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pri-500"
+              onClick={() => {
+                const question = document.getElementById(`setup-question-${step.key}`);
+                question?.focus({ preventScroll: true });
+                question?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              type="button"
+            >
+              <SummaryValue isActive={false} step={step} values={values} />
+            </button>
           </div>
         ))}
       </div>
@@ -906,6 +923,7 @@ function SetupProgressBar({ maxReachedIndex }: SetupProgressBarProps) {
 }
 
 interface SetupSummaryProps {
+  showEditTooltip: boolean;
   activeStepKey: SetupStepKey;
   isComplete: boolean;
   maxReachedIndex: number;
@@ -923,6 +941,7 @@ interface SetupSummaryProps {
  * @author 목소연
  */
 function SetupSummary({
+  showEditTooltip,
   activeStepKey,
   isComplete,
   maxReachedIndex,
@@ -954,7 +973,7 @@ function SetupSummary({
         </button>
       ))}
 
-      {isComplete && (
+      {isComplete && showEditTooltip && (
         <div className="absolute right-4 top-[calc(100%-1px)]">
           <SetupEditCallout content="항목을 터치해서 수정할 수 있어요." />
         </div>
@@ -1164,7 +1183,11 @@ function NumericSetupInput({
           />
         ))}
       </div>
-      <div className="relative w-full" onPointerDown={onDirectInputInteract}>
+      <div
+        className="relative w-full"
+        onPointerDownCapture={onDirectInputInteract}
+        onClickCapture={onDirectInputInteract}
+      >
         <Input
           onFocus={onDirectInputInteract}
           idleIcon="none"
@@ -1189,7 +1212,7 @@ function NumericSetupInput({
  *
  * @returns {JSX.Element} - 첫 번째 셋업 step에서 직접 입력 가능함을 안내하는 말풍선입니다.
  * @example <SetupDirectInputTooltip />
- * @note 3초 자동 숨김은 부모 상태에서 제어하고, 이 컴포넌트는 Tooltip 시각 규칙만 담당합니다.
+ * @note 인풋 조작 시 숨김은 부모 상태에서 제어하고, 이 컴포넌트는 Tooltip 시각 규칙만 담당합니다.
  * @author 목소연
  */
 function SetupDirectInputTooltip() {

@@ -71,29 +71,33 @@ export default function StationSearchResults({
           {results.map((station) => (
             <button
               aria-pressed={station.station_id === selectedStationId}
-              className={`flex h-11 shrink-0 items-center gap-2 text-left text-black transition-colors hover:bg-gray-100 hover:[--station-tag-surface:var(--color-gray-100)] ${
+              className={`flex h-11 shrink-0 items-center text-left text-black transition-colors hover:bg-gray-100 hover:[--station-tag-surface:var(--color-gray-100)] ${
                 variant === "desktop"
                   ? "rounded-xl px-3 [--station-tag-surface:var(--color-white)]"
                   : "rounded-md [--station-tag-surface:var(--bottom-sheet-bg)]"
-              } ${
-                selectedStationId && station.station_id !== selectedStationId
-                  ? "opacity-20"
-                  : "opacity-100"
               }`}
               key={station.station_id}
               onClick={() => onStationSelect(station)}
               type="button"
             >
-              <span className="flex shrink-0 -space-x-[2px]">
-                {station.lines.map((line) => (
-                  <StationTag
-                    key={`${station.station_id}-${line}`}
-                    line={line}
-                  />
-                ))}
-              </span>
-              <span className="truncate typo-body1-r-15">
-                {station.station_name}
+              <span
+                className={`flex min-w-0 flex-1 items-center gap-2 ${
+                  selectedStationId && station.station_id !== selectedStationId
+                    ? "opacity-20"
+                    : "opacity-100"
+                }`}
+              >
+                <span className="flex shrink-0 -space-x-[2px]">
+                  {station.lines.map((line) => (
+                    <StationTag
+                      key={`${station.station_id}-${line}`}
+                      line={line}
+                    />
+                  ))}
+                </span>
+                <span className="truncate typo-body1-r-15">
+                  {station.station_name}
+                </span>
               </span>
             </button>
           ))}
