@@ -711,9 +711,15 @@ function RentPanel({
           <IcNext aria-hidden="true" className="size-5 stroke-current" />
         </button>
       </div>
-      <div className="mb-4 flex gap-4 typo-caption1-r-11 desktop:typo-body3-r-13">
-        <span className="text-pri-500">● {regionDetail.region_name} 평균</span>
-        <span className="text-gray-100">● 서울시 평균</span>
+      <div className="mb-4 flex items-center gap-4 typo-body1-r-15 desktop:typo-body3-r-13">
+        <span className="flex items-center gap-1 whitespace-nowrap text-pri-500">
+          <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-pri-500" />
+          {regionDetail.region_name} 평균
+        </span>
+        <span className="flex items-center gap-1 whitespace-nowrap text-gray-100">
+          <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-gray-100" />
+          서울시 평균
+        </span>
       </div>
       <RentDistributionChart
         cityAverage={selectedRent.cityAverage}
