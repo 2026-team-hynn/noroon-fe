@@ -11,6 +11,7 @@ import { ROUTES } from "@/src/lib/routes";
 interface CustomLoadingViewProps {
   activeMenuItem?: "recommend" | "compare";
   message?: string;
+  mobileMessage?: string;
   redirectToResults?: boolean;
 }
 
@@ -19,12 +20,13 @@ interface CustomLoadingViewProps {
  *
  * @param {CustomLoadingViewProps} props - 로딩 화면의 메뉴 상태와 결과 페이지 자동 이동 여부입니다.
  * @returns {JSX.Element} - 맞춤 동네를 계산하는 로딩 화면입니다.
- * @example <CustomLoadingView message="노른자 동네를 꼼꼼히 비교 중이에요." redirectToResults={false} activeMenuItem="compare" />
+ * @example <CustomLoadingView message="노른자 동네를 꼼꼼히 비교 중이에요" redirectToResults={false} activeMenuItem="compare" />
  * @author 송은지
  */
 export default function CustomLoadingView({
   activeMenuItem = "recommend",
   message = "딱 맞는 노른자 동네를 찾는 중이에요.",
+  mobileMessage,
   redirectToResults = true,
 }: CustomLoadingViewProps) {
   const router = useRouter();
@@ -61,7 +63,7 @@ export default function CustomLoadingView({
             />
           </button>
         </header>
-        <LoadingContent message={message} mobile />
+        <LoadingContent message={mobileMessage ?? message} mobile />
       </div>
 
       <div className="hidden h-dvh desktop:flex">
@@ -120,7 +122,9 @@ function formatLoadingMessage(message: string, mobile: boolean) {
     return message;
   }
 
-  return message.replace(" ", "\n").split("\n").map((line, index, lines) => (
+  const lines = message.includes("\n") ? message : message.replace(" ", "\n");
+
+  return lines.split("\n").map((line, index, lines) => (
     <span key={`${line}-${index}`}>
       {line}
       {index < lines.length - 1 && <br />}

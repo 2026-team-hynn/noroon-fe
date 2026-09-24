@@ -20,7 +20,7 @@ import { getOnboardingSetup } from "@/src/lib/onboarding";
 import {
   COMPARISON_METRICS,
   EMPTY_SLOT_COUNT,
-  getBestComparisonRegionId,
+  getBestComparisonRegionIds,
 } from "@/src/lib/comparison";
 import { downloadElementAsImage } from "@/src/lib/downloadElementAsImage";
 import { ROUTES } from "@/src/lib/routes";
@@ -190,7 +190,8 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
     return (
       <CustomLoadingView
         activeMenuItem="compare"
-        message="노른자 동네를 꼼꼼히 비교 중이에요."
+        message="노른자 동네를 꼼꼼히 비교 중이에요"
+        mobileMessage={"노른자 동네를\n꼼꼼히 비교 중이에요"}
         redirectToResults={false}
       />
     );
@@ -332,7 +333,7 @@ interface ComparisonRowProps {
 }
 
 function ComparisonRow({ metric, regions, slotCount }: ComparisonRowProps) {
-  const highlightedRegionCode = getBestComparisonRegionId(regions, metric);
+  const highlightedRegionCodes = getBestComparisonRegionIds(regions, metric);
 
   return (
     <div className="grid gap-1">
@@ -345,7 +346,7 @@ function ComparisonRow({ metric, regions, slotCount }: ComparisonRowProps) {
         {Array.from({ length: slotCount }, (_, index) => {
           const region = regions[index];
           const value = region?.[metric.key];
-          const isBest = region?.region_code === highlightedRegionCode;
+          const isBest = region !== undefined && highlightedRegionCodes.includes(region.region_code);
           const valueClassName =
             value === undefined
               ? "typo-body1-sb-15 text-white"
@@ -370,6 +371,8 @@ interface CategorySummaryProps {
 }
 
 function CategorySummary({ data }: CategorySummaryProps) {
+  const [openCategory, setOpenCategory] = useState<ComparisonCategory["key"] | null>(null);
+
   return (
     <section aria-labelledby="category-summary-title">
       <h2 className="mb-4 typo-head2-m-20" id="category-summary-title">
@@ -386,6 +389,12 @@ function CategorySummary({ data }: CategorySummaryProps) {
               <Tooltip
                 autoHideDuration={null}
                 content={category.description}
+                open={openCategory === category.key}
+                onOpenChange={(isOpen) => {
+                  setOpenCategory((current) =>
+                    isOpen ? category.key : current === category.key ? null : current,
+                  );
+                }}
                 triggerLabel={`${category.label} 설명 보기`}
                 variant="light"
               />
