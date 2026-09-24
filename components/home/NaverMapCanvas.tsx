@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -48,7 +49,8 @@ interface NaverMapCanvasProps {
 const NAVER_MAP_SCRIPT_ID = "naver-map-sdk";
 const NAVER_MAP_CALLBACK_NAME = "noroonNaverMapReady";
 const DEFAULT_ZOOM = 10;
-const SELECTED_FILL_OPACITY = 0.32;
+const SELECTED_FILL_OPACITY = 0.3;
+const HOVER_FILL_OPACITY = 0.32;
 const DEFAULT_FILL_OPACITY = 0;
 const DEFAULT_STROKE_OPACITY = 0;
 const SELECTED_STROKE_WEIGHT = 2;
@@ -130,10 +132,23 @@ export default function NaverMapCanvas({
   onBackgroundClick,
   onRegionSelect,
   onViewportChange,
-  regions,
+  regions: sourceRegions,
   selectedRegionCode,
   zoom = DEFAULT_ZOOM,
 }: NaverMapCanvasProps) {
+  // 행정동별 응답이 같은 법정동 경계를 공유하므로 지도에서는 한 번만 그립니다.
+  const regions = useMemo(() => {
+    const seenRegionCodes = new Set<string>();
+
+    return sourceRegions.filter((region) => {
+      if (seenRegionCodes.has(region.region_code)) {
+        return false;
+      }
+
+      seenRegionCodes.add(region.region_code);
+      return true;
+    });
+  }, [sourceRegions]);
   const mapElementRef = useRef<HTMLDivElement | null>(null);
   const initialCenterRef = useRef(initialCenter ?? center);
   const lastAppliedCenterUpdateKeyRef = useRef(centerUpdateKey);
@@ -509,7 +524,7 @@ export default function NaverMapCanvas({
       const isSelected = region.region_code === selectedRegionCode;
       const polygon = new maps.Polygon({
         clickable: true,
-        fillColor: COLORS.pri[300],
+        fillColor: isSelected ? COLORS.pri[500] : COLORS.pri[300],
         fillOpacity: isSelected ? SELECTED_FILL_OPACITY : DEFAULT_FILL_OPACITY,
         map: mapRef.current,
         paths: createNaverPolygonPaths(region.geometry, maps),
@@ -823,7 +838,12 @@ function updateRegionBoundaryOverlayStyle(overlay: RegionLabelMarker): void {
   const shouldHighlight = overlay.isSelected || overlay.isHovered;
 
   overlay.polygon.setOptions({
-    fillOpacity: shouldHighlight ? SELECTED_FILL_OPACITY : DEFAULT_FILL_OPACITY,
+    fillColor: overlay.isSelected ? COLORS.pri[500] : COLORS.pri[300],
+    fillOpacity: overlay.isSelected
+      ? SELECTED_FILL_OPACITY
+      : overlay.isHovered
+        ? HOVER_FILL_OPACITY
+        : DEFAULT_FILL_OPACITY,
     strokeOpacity: shouldHighlight ? 1 : DEFAULT_STROKE_OPACITY,
     strokeWeight: shouldHighlight
       ? SELECTED_STROKE_WEIGHT
@@ -866,7 +886,7 @@ function updateSigunguBoundaryVisibility(
  * @param {SigunguBoundaryOverlay} overlay - 스타일을 갱신할 시군구 경계 overlay입니다.
  * @returns {void}
  * @example updateSigunguBoundaryOverlayStyle(overlay)
- * @note hover된 시군구만 법정동 선택 경계와 같은 stroke/fill 스타일로 강조합니다.
+ * @note hover된 시군구만 호버 경계 스타일로 강조합니다.
  * @author 목소연
  */
 function updateSigunguBoundaryOverlayStyle(
@@ -874,7 +894,7 @@ function updateSigunguBoundaryOverlayStyle(
 ): void {
   overlay.polygon.setOptions({
     fillOpacity: overlay.isHovered
-      ? SELECTED_FILL_OPACITY
+      ? HOVER_FILL_OPACITY
       : DEFAULT_FILL_OPACITY,
     strokeOpacity: overlay.isHovered ? 1 : DEFAULT_STROKE_OPACITY,
     strokeWeight: overlay.isHovered
