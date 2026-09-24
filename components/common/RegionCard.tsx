@@ -60,6 +60,7 @@ type RegionCardProps =
     });
 
 interface RegionCardContentProps extends RegionCardData {
+  layout: "mobile" | "desktop";
   theme: "dark" | "light";
   eggScore?: number;
 }
@@ -118,6 +119,7 @@ export default function RegionCard({
   ...props
 }: RegionCardProps) {
   const contentProps: RegionCardContentProps = {
+    layout,
     averageRent,
     categoryScores,
     destinationLabel,
@@ -195,6 +197,7 @@ export default function RegionCard({
 }
 
 function RegionCardContent({
+  layout,
   averageRent,
   categoryScores,
   destinationLabel,
@@ -225,7 +228,7 @@ function RegionCardContent({
             {districtName}
           </span>
         </div>
-        {eggScore !== undefined && <EggScore score={eggScore} />}
+        {eggScore !== undefined && <EggScore score={eggScore} variant={layout} />}
       </div>
 
       <div className="flex h-16 w-full gap-2">

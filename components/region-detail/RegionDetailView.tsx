@@ -26,7 +26,7 @@ import TabBar from "@/components/common/TabBar";
 import TagButton from "@/components/common/TagButton";
 import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcNext from "@/src/assets/icon/ic_next.svg";
-import { getOnboardingSetup } from "@/src/lib/onboarding";
+import { getOnboardingSetup, getStoredOnboardingDetail } from "@/src/lib/onboarding";
 import {
   getMapRegionBoundary,
   getRegionAnalysis,
@@ -175,6 +175,8 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   const [housingAnalysis, setHousingAnalysis] =
     useState<RegionAnalysisResponse | null>(null);
   const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
   const footerRef = useRef<HTMLElement>(null);
   const tabBarRef = useRef<HTMLDivElement>(null);
   const previousActiveTabRef = useRef<DetailTab>("rent");
@@ -265,7 +267,8 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
             region_code: regionId,
           }).catch(() => null),
           storedSession
-            ? getOnboardingSetup(storedSession.sessionId).catch(() => null)
+            ? (getStoredOnboardingDetail(storedSession.sessionId) ??
+              getOnboardingSetup(storedSession.sessionId).catch(() => null))
             : Promise.resolve(null),
           getMapRegionBoundary({
             include_score: true,
@@ -320,7 +323,17 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
     resizeObserver.observe(footer);
 
     return () => resizeObserver.disconnect();
-  }, []);
+  }, [regionDetail]);
+
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const updateHeight = () => setHeaderHeight(header.getBoundingClientRect().height);
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [regionDetail]);
 
   useLayoutEffect(() => {
     if (previousActiveTabRef.current === activeTab) {
@@ -355,22 +368,34 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
 
   const nearbyStation = regionDetail.nearby_stations[0];
   const nearbyStationLines = getStationLines(nearbyStation?.lines ?? []);
-  const commuteTargetName =
-    regionDetail.commute?.target_station_name ?? "기준 역";
-  const commuteText = formatCommuteTime(regionDetail.commute?.minutes ?? null);
+  const selectedStationName = onboardingSetup?.target_station?.station_name?.trim();
+  const targetStationName = selectedStationName && !/^상관\s*없음$/.test(selectedStationName)
+    ? selectedStationName
+    : "강남역";
+  const commuteTargetName = targetStationName.endsWith("역")
+    ? targetStationName
+    : `${targetStationName}역`;
+  const responseStationName = regionDetail.commute?.target_station_name?.trim();
+  const isCommuteTargetMatched = Boolean(responseStationName) &&
+    responseStationName!.replace(/역$/, "") === commuteTargetName.replace(/역$/, "");
+  const commuteText = formatCommuteTime(
+    isCommuteTargetMatched ? regionDetail.commute?.minutes ?? null : null,
+  );
   const estateDepositText = formatBudgetAmount(onboardingSetup?.deposit_budget);
   const estatePeriodText = formatResidencePeriod(
     onboardingSetup?.residence_period_months,
   );
 
   return (
-    <main className="flex min-h-dvh bg-gray-800 text-white">
+    <main className="flex min-h-dvh bg-gray-800 text-white" style={{ "--detail-header-height": `${headerHeight}px` } as CSSProperties}>
       <MenuBar
         className="sticky top-0 hidden h-dvh self-start desktop:flex"
         theme="dark"
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <div className="contents desktop:mx-auto desktop:flex desktop:w-full desktop:max-w-[940px] desktop:flex-col desktop:gap-10 desktop:px-4 desktop:pt-10 desktop:pb-5">
+          <div className="contents desktop:flex desktop:min-w-0 desktop:flex-col desktop:gap-[50px]">
         <div className="sticky top-0 z-40 flex h-12 w-full items-center bg-gray-800 px-1 desktop:hidden">
           <button
             aria-label="뒤로가기"
@@ -388,7 +413,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
             />
           </button>
         </div>
-        <header className="sticky top-12 z-30 mx-auto flex w-full max-w-[940px] items-center justify-between bg-gray-800 px-2 pb-4 pt-0 desktop:top-0 desktop:py-4">
+        <header ref={headerRef} className="sticky top-12 z-30 mx-auto flex w-full max-w-[940px] items-center justify-between bg-gray-800 px-4 pt-2 desktop:top-0 desktop:px-0 desktop:pt-0">
           <div className="flex items-baseline gap-2">
             <h1 className="typo-display3-m-28 desktop:typo-display1-sb-36">
               {regionDetail.region_name}
@@ -397,14 +422,15 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
               {regionDetail.sigungu_name}
             </span>
           </div>
+          <EggScore className="shrink-0 desktop:hidden" score={Math.round(regionDetail.score)} />
           <EggScore
+            className="hidden shrink-0 desktop:flex"
             score={Math.round(regionDetail.score)}
-            size="large"
-            topPercent={regionDetail.rank_percentile?.percent}
+            variant="desktop"
           />
         </header>
-        <section className="mx-auto flex w-full max-w-[940px] flex-1 flex-col px-4 pb-6 pt-2 [overflow-anchor:none] desktop:px-4 desktop:pt-0">
-          <div className="mt-5 grid gap-4 desktop:mt-[50px] desktop:grid-cols-[minmax(0,488px)_404px]">
+        <section className="mx-auto flex w-full max-w-[940px] flex-1 flex-col px-4 pb-6 [overflow-anchor:none] desktop:contents">
+          <div className="mt-5 grid gap-4 desktop:mt-0 desktop:grid-cols-[minmax(0,488px)_404px]">
             <div className="relative aspect-[328/246] overflow-hidden rounded-lg desktop:h-[252px] desktop:aspect-auto">
               <StaticRegionMap
                 boundary={regionBoundary}
@@ -435,13 +461,13 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
             />
           </div>
 
-          <div className="-mx-4 mt-8 border-t-[12px] border-gray-700 px-4 pt-8 desktop:mx-0 desktop:mt-[50px] desktop:border-0 desktop:px-0 desktop:pt-0">
+          <div className="-mx-4 mt-8 border-t-[12px] border-gray-700 px-4 pt-8 desktop:mx-0 desktop:mt-0 desktop:border-0 desktop:px-0 desktop:pt-0">
             <div
               aria-hidden="true"
-              className="h-0 scroll-mt-[121px] desktop:scroll-mt-[89px]"
+              className="h-0 scroll-mt-[98px] desktop:scroll-mt-[var(--detail-header-height)]"
               ref={tabBarRef}
             />
-            <div className="sticky top-[121px] z-20 w-full bg-gray-800 desktop:top-[89px]">
+            <div className="sticky top-[98px] z-20 w-full bg-gray-800 desktop:top-[var(--detail-header-height)]">
               <TabBar
                 activeValue={activeTab}
                 className="w-full"
@@ -452,7 +478,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
               />
             </div>
             <div
-              className="min-h-[calc(100dvh_-_185px_-_var(--footer-height))] desktop:min-h-[calc(100dvh_-_153px_-_var(--footer-height))]"
+              className="min-h-[calc(100dvh_-_162px_-_var(--footer-height))] desktop:min-h-0"
               style={
                 {
                   "--footer-height": `${footerHeight}px`,
@@ -474,11 +500,16 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                 />
               )}
               {activeTab === "similar" && (
-                <SimilarPanel regionDetail={regionDetail} />
+                <SimilarPanel
+                  regionDetail={regionDetail}
+                  commuteTargetName={commuteTargetName}
+                  isCommuteTargetMatched={isCommuteTargetMatched}
+                />
               )}
             </div>
           </div>
         </section>
+          </div>
 
         <div
           aria-hidden="true"
@@ -487,7 +518,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
         />
 
         <footer
-          className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 [overflow-anchor:none] desktop:left-[84px] desktop:bg-gray-800/95 desktop:pb-5 desktop:pt-3 desktop:backdrop-blur"
+          className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 [overflow-anchor:none] desktop:left-[84px] desktop:pb-5 desktop:pt-5"
           ref={footerRef}
         >
           <div className="mx-auto w-full max-w-[572px]">
@@ -557,6 +588,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
             </div>
           </div>
         </footer>
+        </div>
       </div>
       <PopupModal
         departureStation={regionDetail.region_name}
@@ -606,6 +638,7 @@ function MobileRegionSummary({
       <div className="flex h-11 items-center justify-between">
         <dt className="typo-body1-r-15">근처 지하철 역</dt>
         <dd className="flex h-8 items-center gap-2 rounded bg-gray-700 px-2 typo-body1-r-15">
+          {nearbyStationLines.length > 0 && (
           <span className="flex gap-0">
             {nearbyStationLines.map((line) => (
               <StationTag
@@ -615,6 +648,7 @@ function MobileRegionSummary({
               />
             ))}
           </span>
+          )}
           {nearbyStationName}
         </dd>
       </div>
@@ -686,10 +720,10 @@ function RentPanel({
     <div className="relative grid gap-0">
       <div
         aria-hidden="true"
-        className="absolute top-0 h-0 scroll-mt-[161px] desktop:scroll-mt-[129px]"
+        className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[calc(var(--detail-header-height)+40px)]"
         ref={chipAnchorRef}
       />
-      <div className="flex items-center justify-between gap-3 bg-gray-800 py-6 desktop:sticky desktop:top-[129px] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800">
+      <div className="flex items-center justify-between gap-3 bg-gray-800 py-6 desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800">
         <div className="flex gap-2 overflow-x-auto">
           {housingTypes.map((label) => (
             <TagButton
@@ -782,10 +816,10 @@ function ScorePanel({
     <div className="relative grid gap-0">
       <div
         aria-hidden="true"
-        className="absolute top-0 h-0 scroll-mt-[161px] desktop:scroll-mt-[129px]"
+        className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[calc(var(--detail-header-height)+40px)]"
         ref={chipAnchorRef}
       />
-      <div className="flex gap-2 overflow-x-auto bg-gray-800 py-6 desktop:sticky desktop:top-[129px] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800">
+      <div className="flex gap-2 overflow-x-auto bg-gray-800 py-6 desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800">
         {categories.map((label) => (
           <TagButton
             aria-pressed={selectedCategory === label}
@@ -1026,8 +1060,12 @@ function formatRatio(ratio: number): string {
 
 function SimilarPanel({
   regionDetail,
+  commuteTargetName,
+  isCommuteTargetMatched,
 }: {
   regionDetail: RegionDetailResponse;
+  commuteTargetName: string;
+  isCommuteTargetMatched: boolean;
 }) {
   const router = useRouter();
   const [selectedCriterion, setSelectedCriterion] = useState("노른 점수");
@@ -1084,10 +1122,10 @@ function SimilarPanel({
     <div className="relative flex flex-col gap-6">
       <div
         aria-hidden="true"
-        className="absolute top-0 h-0 scroll-mt-[161px] desktop:scroll-mt-[129px]"
+        className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[calc(var(--detail-header-height)+40px)]"
         ref={chipAnchorRef}
       />
-      <div className="flex gap-2 overflow-x-auto bg-gray-800 pt-6 [scrollbar-width:none] desktop:sticky desktop:top-[129px] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800 [&::-webkit-scrollbar]:hidden">
+      <div className="flex gap-2 overflow-x-auto bg-gray-800 pt-6 [scrollbar-width:none] desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800 [&::-webkit-scrollbar]:hidden">
         {criteria.map((label) => (
           <TagButton
             aria-pressed={selectedCriterion === label}
@@ -1121,7 +1159,7 @@ function SimilarPanel({
               averageRent={formatRentAmount(region.average_monthly_rent)}
               categoryScores={region.scores}
               className="w-full max-w-none"
-              destinationLabel={`${regionDetail.commute?.target_station_name ?? "기준 역"}까지`}
+              destinationLabel={`${commuteTargetName}까지`}
               districtName={region.sigungu_name}
               eggScore={Math.round(region.score)}
               layout="mobile"
@@ -1131,7 +1169,7 @@ function SimilarPanel({
               onMapClick={() => moveToRegionMap(region.region_code)}
               rank={index + 1}
               regionName={region.region_name}
-              travelTime={formatCommuteTime(region.commute_minutes)}
+              travelTime={formatCommuteTime(isCommuteTargetMatched ? region.commute_minutes : null)}
               variant="map"
             />
           </div>
@@ -1143,7 +1181,7 @@ function SimilarPanel({
           <RegionCard
             averageRent={formatRentAmount(region.average_monthly_rent)}
             categoryScores={region.scores}
-            destinationLabel={`${regionDetail.commute?.target_station_name ?? "기준 역"}까지`}
+            destinationLabel={`${commuteTargetName}까지`}
             districtName={region.sigungu_name}
             eggScore={Math.round(region.score)}
             key={region.region_code}
@@ -1154,7 +1192,7 @@ function SimilarPanel({
             onMapClick={() => moveToRegionMap(region.region_code)}
             rank={index + 1}
             regionName={region.region_name}
-            travelTime={formatCommuteTime(region.commute_minutes)}
+            travelTime={formatCommuteTime(isCommuteTargetMatched ? region.commute_minutes : null)}
             variant="map"
           />
         ))}
@@ -1525,12 +1563,12 @@ function formatResidencePeriod(months: number | undefined): string {
  * @param {number | null} minutes - 이동 시간 분 단위 값입니다.
  * @returns {string} - 화면에 표시할 이동 시간 문구입니다.
  * @example formatCommuteTime(100)
- * @note 값이 없으면 상관 없음 문구로 표시합니다.
+ * @note 해당 목적지의 이동 시간이 없으면 정보 없음으로 표시합니다.
  * @author 목소연
  */
 function formatCommuteTime(minutes: number | null): string {
-  if (minutes === null) {
-    return "상관 없음";
+  if (minutes === null || !Number.isFinite(minutes) || minutes < 0) {
+    return "정보 없음";
   }
 
   if (minutes < 60) {

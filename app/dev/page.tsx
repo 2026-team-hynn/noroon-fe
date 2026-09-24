@@ -631,11 +631,11 @@ export default function DevPage() {
             <ButtonStateRow title="EggScore">
               <div className="grid justify-items-center gap-2">
                 <EggScore score={82} />
-                <span className="typo-caption1-r-11 text-gray-500">small</span>
+                <span className="typo-caption1-r-11 text-gray-500">mobile</span>
               </div>
               <div className="grid justify-items-center gap-2">
-                <EggScore size="large" score={82} topPercent={28} />
-                <span className="typo-caption1-r-11 text-gray-500">large</span>
+                <EggScore variant="desktop" score={82} />
+                <span className="typo-caption1-r-11 text-gray-500">desktop</span>
               </div>
             </ButtonStateRow>
 

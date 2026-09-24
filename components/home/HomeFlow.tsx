@@ -39,6 +39,8 @@ import {
 } from "@/providers/MapViewportProvider";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
 import { COLORS } from "@/src/lib/colors";
+import { getOnboardingSetup, getStoredOnboardingDetail } from "@/src/lib/onboarding";
+import type { OnboardingDetailResponse } from "@/src/types/onboarding";
 import {
   createRegionSheetData,
   getHomeMapRegions,
@@ -105,6 +107,7 @@ interface HomeRentByHousingState {
 interface HomeRegionDetailState {
   regionCode: string;
   detail: RegionDetailResponse | null;
+  setup: OnboardingDetailResponse | null;
 }
 
 /**
@@ -159,12 +162,12 @@ function createHomeColorStyle(): HomeColorStyle {
  * @param {number | null} minutes - 분 단위 이동 시간입니다.
  * @returns {string} - Figma 표시 규칙에 맞춘 이동 시간 문구입니다.
  * @example formatCommuteTime(100)
- * @note 온보딩 기준 역이 없을 때는 상관없음으로 표시합니다.
+ * @note 해당 목적지의 이동 시간이 없으면 정보 없음으로 표시합니다.
  * @author 목소연
  */
 function formatCommuteTime(minutes: number | null): string {
-  if (minutes === null) {
-    return "상관없음";
+  if (minutes === null || !Number.isFinite(minutes) || minutes < 0) {
+    return "정보 없음";
   }
 
   if (minutes < 60) {
@@ -179,6 +182,57 @@ function formatCommuteTime(minutes: number | null): string {
   }
 
   return `${hours}시간 ${remainingMinutes}분`;
+}
+
+function getHomeCommuteDisplay(
+  setup: OnboardingDetailResponse | null,
+  detail: RegionDetailResponse | null,
+) {
+  const stationName = setup?.target_station?.station_name?.trim();
+  const targetName = stationName && !/^상관\s*없음$/.test(stationName)
+    ? stationName
+    : "강남역";
+  const commuteStationName = targetName.endsWith("역") ? targetName : `${targetName}역`;
+  const responseStationName = detail?.commute?.target_station_name?.trim();
+  const isSameStation = Boolean(responseStationName) &&
+    responseStationName!.replace(/역$/, "") === commuteStationName.replace(/역$/, "");
+
+  return {
+    commuteStationName,
+    // 목적지가 확인되지 않은 지도 목록의 시간은 다른 역의 시간일 수 있으므로 쓰지 않습니다.
+    commuteMinutes: isSameStation ? detail?.commute?.minutes ?? null : null,
+  };
+}
+
+function useHomeRegionDetail(regionCode: string | undefined) {
+  const [state, setState] = useState<HomeRegionDetailState | null>(null);
+
+  useEffect(() => {
+    if (!regionCode) return;
+    let shouldIgnore = false;
+    const sessionId = getStoredSession()?.sessionId;
+    const storedSetup = sessionId ? getStoredOnboardingDetail(sessionId) : null;
+    const setupRequest = storedSetup
+      ? Promise.resolve(storedSetup)
+      : sessionId
+        ? getOnboardingSetup(sessionId).catch(() => null)
+        : Promise.resolve(null);
+
+    void Promise.all([
+      getRegionDetail(regionCode, sessionId).catch(() => null),
+      setupRequest,
+    ]).then(([detail, setup]) => {
+      if (!shouldIgnore) setState({ regionCode, detail, setup });
+    });
+
+    return () => { shouldIgnore = true; };
+  }, [regionCode]);
+
+  const current = state?.regionCode === regionCode ? state : null;
+  return {
+    regionDetail: current?.detail ?? null,
+    ...getHomeCommuteDisplay(current?.setup ?? null, current?.detail ?? null),
+  };
 }
 
 /**
@@ -606,6 +660,7 @@ function MobileHomeOverlay({
   selectedRegion,
 }: MobileHomeOverlayProps) {
   const shouldShowRegionSheet = isRegionSheetOpen && selectedRegion !== null;
+  const { commuteStationName, commuteMinutes } = useHomeRegionDetail(selectedRegion?.region_code);
 
   return (
     <>
@@ -662,7 +717,11 @@ function MobileHomeOverlay({
           onCompareAddClick={onCompareAdd}
           onDetailClick={onDetailClick}
           presentation="contained"
-          region={createRegionSheetData(selectedRegion)}
+          region={{
+            ...createRegionSheetData(selectedRegion),
+            destinationLabel: `${commuteStationName}까지`,
+            travelTime: formatCommuteTime(commuteMinutes),
+          }}
           variant="map"
         />
       )}
@@ -934,12 +993,7 @@ function HomeSidePanelRegionSummary({
     useState<HousingType>("연립다세대");
   const [rentByHousingState, setRentByHousingState] =
     useState<HomeRentByHousingState | null>(null);
-  const [regionDetailState, setRegionDetailState] =
-    useState<HomeRegionDetailState | null>(null);
-  const regionDetail =
-    regionDetailState?.regionCode === region.region_code
-      ? regionDetailState.detail
-      : null;
+  const { regionDetail, commuteStationName, commuteMinutes } = useHomeRegionDetail(region.region_code);
   const rentByHousingType =
     regionDetail?.rent_by_housing_type ??
     (rentByHousingState?.regionCode === region.region_code
@@ -949,52 +1003,12 @@ function HomeSidePanelRegionSummary({
   const regionAverageMonthlyRent = getNullableFiniteNumber(
     regionDetail?.average_monthly_rent ?? region.average_monthly_rent,
   );
-  const commuteMinutes = regionDetail?.commute
-    ? regionDetail.commute.minutes
-    : region.commute_minutes;
-  const commuteStationName =
-    regionDetail?.commute?.target_station_name ?? "설정한 역";
   const nearbyStation = regionDetail?.nearby_stations[0] ?? null;
   const rentDistributions = getHomeRentDistributions(
     regionAverageMonthlyRent,
     rentByHousingType,
   );
   const selectedRentDistribution = rentDistributions[selectedHousingType];
-
-  useEffect(() => {
-    let shouldIgnore = false;
-
-    const loadRegionDetail = async () => {
-      const storedSession = getStoredSession();
-
-      try {
-        const response = await getRegionDetail(
-          region.region_code,
-          storedSession?.sessionId,
-        );
-
-        if (!shouldIgnore) {
-          setRegionDetailState({
-            regionCode: region.region_code,
-            detail: response,
-          });
-        }
-      } catch {
-        if (!shouldIgnore) {
-          setRegionDetailState({
-            regionCode: region.region_code,
-            detail: null,
-          });
-        }
-      }
-    };
-
-    void loadRegionDetail();
-
-    return () => {
-      shouldIgnore = true;
-    };
-  }, [region.region_code]);
 
   useEffect(() => {
     let shouldIgnore = false;
@@ -1042,7 +1056,7 @@ function HomeSidePanelRegionSummary({
                   {regionDetail?.sigungu_name ?? region.sigungu_name}
                 </span>
               </div>
-            <EggScore className="shrink-0" score={Math.round(regionScore)} />
+            <EggScore className="shrink-0" score={Math.round(regionScore)} variant="desktop" />
           </div>
 
           <div className="flex flex-col gap-1">
