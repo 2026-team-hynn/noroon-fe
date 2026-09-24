@@ -12,6 +12,7 @@ interface TagButtonProps extends Omit<
   label: string;
   size?: TagButtonSize;
   state?: TagButtonState;
+  appearance?: "default" | "filled";
 }
 
 const SIZE_CLASS: Record<TagButtonSize, string> = {
@@ -49,6 +50,13 @@ const COLOR_CLASS: Record<
   },
 };
 
+const FILLED_COLOR_CLASS: Record<TagButtonState, string> = {
+  on: "bg-gray-600 text-white hover:bg-gray-700 active:bg-gray-800",
+  off: "bg-gray-100 text-black hover:bg-gray-200 active:bg-gray-300",
+  hover: "bg-gray-700 text-white",
+  press: "bg-gray-800 text-white",
+};
+
 function getColorClass(size: TagButtonSize, state: TagButtonState): string {
   return COLOR_CLASS[size][state] ?? COLOR_CLASS[size].on!;
 }
@@ -67,6 +75,7 @@ export default function TagButton({
   label,
   size = "l",
   state = "on",
+  appearance = "default",
   type = "button",
   ...props
 }: TagButtonProps) {
@@ -77,7 +86,7 @@ export default function TagButton({
       type={type}
     >
       <span
-        className={`typo-body1-r-15 flex items-center justify-center rounded-[44px] whitespace-nowrap ${SIZE_CLASS[size]} ${getColorClass(size, state)}`}
+        className={`typo-body1-r-15 flex items-center justify-center rounded-[44px] whitespace-nowrap ${SIZE_CLASS[size]} ${appearance === "filled" ? FILLED_COLOR_CLASS[state] : getColorClass(size, state)}`}
       >
         {label}
       </span>

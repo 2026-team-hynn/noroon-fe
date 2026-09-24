@@ -1065,16 +1065,16 @@ function HomeSidePanelRegionSummary({
             {HOUSING_TYPES.map((housingType) => (
               <TagButton
                 aria-pressed={selectedHousingType === housingType}
-                className="h-8"
+                appearance="filled"
                 key={housingType}
                 label={housingType}
                 onClick={() => setSelectedHousingType(housingType)}
-                size="s"
+                size="l"
                 state={selectedHousingType === housingType ? "on" : "off"}
               />
             ))}
           </div>
-          <div className="flex items-center gap-4 text-black typo-caption1-r-11">
+          <div className="flex items-center gap-4 text-black typo-body1-r-15">
               <span className="flex items-center gap-1">
                 <span className="size-3 rounded-full bg-pri-500" />
               {regionDetail?.region_name ?? region.region_name} 평균
