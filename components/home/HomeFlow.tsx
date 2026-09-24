@@ -30,8 +30,8 @@ import MobileHomeSideMenu from "@/components/home/MobileHomeSideMenu";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
 import RentDistributionChart from "@/components/region-detail/RentDistributionChart";
 import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
-import IcRight from "@/src/assets/icon/ic_right.svg";
-import IcX from "@/src/assets/icon/ic_x.svg";
+import IcRight16 from "@/src/assets/icon/ic_right_16.svg";
+import IcCompareLimit from "@/src/assets/icon/ic_compare_limit.svg";
 import {
   DEFAULT_MAP_CENTER,
   useMapViewport,
@@ -643,7 +643,7 @@ function MobileHomeOverlay({
         {compareItems.length > 0 && (
           <div className="pointer-events-auto relative w-full">
             {isCompareLimitToastVisible && (
-              <CompareLimitToast className="absolute left-1/2 bottom-[55px] -translate-x-1/2" />
+              <CompareLimitToast className="absolute left-1/2 bottom-[60px] -translate-x-1/2" />
             )}
             <CompareBar
               className="max-w-none"
@@ -797,7 +797,7 @@ function DesktopMapOverlay({
         }`}
       >
         {isCompareLimitToastVisible && (
-          <CompareLimitToast className="absolute left-1/2 bottom-[55px] -translate-x-1/2" />
+          <CompareLimitToast className="absolute left-1/2 bottom-[60px] -translate-x-1/2" />
         )}
         <CompareBar
           className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_4px_rgb(0_0_0/10%)]"
@@ -820,7 +820,7 @@ interface CompareLimitToastProps {
  * @param {CompareLimitToastProps} props - 토스트 위치 조정을 위한 className입니다.
  * @returns {JSX.Element} - 비교함 최대 개수 초과 안내 토스트입니다.
  * @example <CompareLimitToast />
- * @note CompareBar보다 3px 위에 잠시 표시되는 홈 전용 안내입니다.
+ * @note CompareBar보다 8px 위에 잠시 표시되는 홈 전용 안내입니다.
  * @author 목소연
  */
 function CompareLimitToast({ className = "" }: CompareLimitToastProps) {
@@ -831,16 +831,7 @@ function CompareLimitToast({ className = "" }: CompareLimitToastProps) {
       role="status"
     >
       <span className="flex size-4 shrink-0 items-center justify-center">
-        <IcX
-          aria-hidden="true"
-          className="size-3 text-red-500"
-          height={12}
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={1.2}
-          width={12}
-        />
+        <IcCompareLimit aria-hidden="true" />
       </span>
       <span className="whitespace-nowrap">최대 3개까지만 비교 가능해요</span>
     </div>
@@ -1118,16 +1109,7 @@ function HomeSidePanelRegionSummary({
           leftIcon={null}
           onClick={onDetailClick}
           rightIcon={
-            <IcRight
-              aria-hidden="true"
-              className="size-4"
-              height={16}
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={1.2}
-              width={16}
-            />
+            <IcRight16 aria-hidden="true" className="shrink-0" />
           }
           size="l"
           variant="pri"

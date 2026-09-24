@@ -9,8 +9,7 @@ import type {
 import { useLayoutEffect, useRef, useState } from "react";
 
 import Button from "@/components/common/Button";
-import IcDownload from "@/src/assets/icon/ic_download.svg";
-import IcRight from "@/src/assets/icon/ic_right.svg";
+import IcRight16 from "@/src/assets/icon/ic_right_16.svg";
 import { COLORS } from "@/src/lib/colors";
 
 import EggScore from "./EggScore";
@@ -79,7 +78,6 @@ type BottomSheetRuntimeStyle = BottomSheetColorStyle & {
 };
 
 const DRAG_THRESHOLD = 30;
-const ICON_STROKE_WIDTH = 1.2;
 const COLLAPSED_VISIBLE_HEIGHT = 32;
 const ONBOARDING_DEFAULT_HEIGHT = 411;
 const ONBOARDING_LONG_HEIGHT = 619;
@@ -607,21 +605,10 @@ function MapBottomSheetContent({
 
       <div className="flex h-12 gap-2">
         <Button
-          className="w-[116px]"
+          className="min-w-[116px]"
           leftIcon={null}
           onClick={onCompareAddClick ?? onMapClick}
-          rightIcon={
-            <IcDownload
-              aria-hidden="true"
-              className="size-4"
-              height={16}
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={ICON_STROKE_WIDTH}
-              width={16}
-            />
-          }
+          rightIcon={null}
           size="l"
           variant="outline"
         >
@@ -632,16 +619,7 @@ function MapBottomSheetContent({
           leftIcon={null}
           onClick={onDetailClick}
           rightIcon={
-            <IcRight
-              aria-hidden="true"
-              className="size-4"
-              height={16}
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={ICON_STROKE_WIDTH}
-              width={16}
-            />
+            <IcRight16 aria-hidden="true" className="shrink-0" />
           }
           size="l"
           variant="pri"
