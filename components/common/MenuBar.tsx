@@ -140,15 +140,16 @@ export default function MenuBar({
   };
 
   const handleCacheClearClick = () => {
-    clearStoredSession();
+    clearStoredSession(false);
     setIsProfileMenuOpen(false);
+    router.replace(ROUTES.splash);
   };
 
   return (
     <nav
       {...props}
       aria-label={ariaLabel}
-      className={`relative flex min-h-dvh w-[84px] shrink-0 flex-col items-center gap-8 px-2 py-5 ${
+      className={`relative z-[100] flex min-h-dvh w-[84px] shrink-0 flex-col items-center gap-8 px-2 py-5 ${
         isDark ? "bg-gray-700" : "bg-gray-100"
       } ${className}`}
     >
@@ -191,7 +192,7 @@ export default function MenuBar({
 
         {isProfileMenuOpen && (
           <div
-            className="absolute bottom-0 left-[60px] z-50 flex flex-col gap-1 rounded-xl bg-white p-2 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
+            className="absolute bottom-0 left-[60px] z-[110] flex flex-col gap-1 rounded-xl bg-white p-2 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
             role="tablist"
           >
             <ModalTab label="내 정보 수정하기" onClick={handleSetupEditClick} />
