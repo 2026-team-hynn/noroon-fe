@@ -926,15 +926,9 @@ function SetupRequiredEmptyState({
  * @param {RegionSearchItem} region - 표시할 지역 검색 결과입니다.
  * @returns {string} - 검색 결과 행에 표시할 문자열입니다.
  * @example formatRegionSearchResult(region)
- * @note 역명 매칭 결과가 있으면 Figma처럼 "역명 지역명" 순서로 우선 표시합니다.
+ * @note 검색어 종류와 관계없이 "시군구명 지역명" 형식으로 표시합니다.
  * @author 목소연
  */
 function formatRegionSearchResult(region: RegionSearchItem): string {
-  const stationName = region.matched_stations[0]?.station_name;
-
-  if (stationName) {
-    return `${stationName} ${region.region_name}`;
-  }
-
   return `${region.sigungu_name} ${region.region_name}`;
 }
