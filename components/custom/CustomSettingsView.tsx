@@ -57,7 +57,7 @@ export default function CustomSettingsView() {
 
   const goToResults = () => {
     saveCustomPriorityCategories(priorities);
-    router.push(ROUTES.customLoading);
+    router.push(ROUTES.customResults);
   };
 
   return (
