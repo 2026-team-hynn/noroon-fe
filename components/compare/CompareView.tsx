@@ -68,6 +68,8 @@ const COMPARISON_CATEGORY_META: ComparisonCategory[] = [
   },
 ];
 
+const DEFAULT_COMPARISON_TARGET_STATION_NAME = "강남역";
+
 /**
  * @component CompareView
  * @description 비교함에 담긴 지역들의 핵심 지표와 AI 요약을 비교하는 화면입니다.
@@ -80,7 +82,9 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   const captureRef = useRef<HTMLDivElement | null>(null);
   const compareItems = useCompareItems((state) => state.items);
   const [reloadKey, setReloadKey] = useState(0);
-  const [targetStationName, setTargetStationName] = useState("기준 역");
+  const [targetStationName, setTargetStationName] = useState(
+    DEFAULT_COMPARISON_TARGET_STATION_NAME,
+  );
   const [status, setStatus] = useState<ComparisonPageStatus>({
     state: "loading",
     error: null,
@@ -97,8 +101,8 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
           getOnboardingSetup(storedSession.sessionId)
             .then((setup) => {
               setTargetStationName(
-                setup.target_station?.station_name.replace(/역$/, "") ??
-                  "기준 역",
+                setup.target_station?.station_name ??
+                  DEFAULT_COMPARISON_TARGET_STATION_NAME,
               );
             })
             .catch(() => undefined);
@@ -588,7 +592,9 @@ function createCompareDownloadDateStamp(): string {
  * @note 실제 API는 2~3개 지역만 허용하므로 비어 있는 비교함 상태는 클라이언트에서 처리합니다.
  * @author 목소연
  */
-function createEmptyComparisonData(): NonNullable<ComparisonPageStatus["data"]> {
+function createEmptyComparisonData(): NonNullable<
+  ComparisonPageStatus["data"]
+> {
   return {
     ai_summary: "",
     category_top_regions: {},
