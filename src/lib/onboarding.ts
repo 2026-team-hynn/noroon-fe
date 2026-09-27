@@ -148,7 +148,7 @@ function hasOnboardingPreference(request: OnboardingSaveRequest): boolean {
  * @param {string} sessionId - 조회할 비로그인 사용자 세션 ID입니다.
  * @returns {Promise<OnboardingDetailResponse>} - 저장된 셋업 정보입니다.
  * @example await getOnboardingSetup(sessionId)
- * @note /setup/edit에서 동일 API 구조를 재사용할 수 있도록 분리합니다.
+ * @note 수정 후 재진입에서도 최신 서버 값을 표시하도록 브라우저 GET 캐시를 사용하지 않습니다.
  * @author 목소연
  */
 export async function getOnboardingSetup(
@@ -162,6 +162,7 @@ export async function getOnboardingSetup(
 
   const response = await apiFetch<OnboardingDetailResponse>(
     `/onboarding/${sessionId}`,
+    { cache: "no-store" },
   );
 
   setStoredOnboardingDetail(response);
@@ -176,7 +177,7 @@ export async function getOnboardingSetup(
  * @param {OnboardingUpdateRequest} request - 수정할 셋업 입력값입니다.
  * @returns {Promise<OnboardingMutationResponse>} - 온보딩 수정 결과입니다.
  * @example await updateOnboardingSetup(sessionId, { monthly_budget: 90 })
- * @note API 서버가 연결되지 않은 개발 단계에서는 데모 응답을 반환합니다.
+ * @note PATCH 성공 후 같은 세션의 로컬 상세값도 갱신해 화면 간 상태를 동기화합니다.
  * @author 목소연
  */
 export async function updateOnboardingSetup(
@@ -201,13 +202,9 @@ export async function updateOnboardingSetup(
       body: request,
     },
   );
-  const currentDetail = getStoredOnboardingDetail(sessionId);
-
-  if (currentDetail) {
-    setStoredOnboardingDetail(
-      createMockOnboardingDetailFromUpdateRequest(sessionId, request),
-    );
-  }
+  setStoredOnboardingDetail(
+    createMockOnboardingDetailFromUpdateRequest(sessionId, request),
+  );
 
   return response;
 }
