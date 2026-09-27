@@ -203,6 +203,10 @@ function createSetupEditColorStyle(): SetupEditColorStyle {
   };
 }
 
+interface SetupEditFlowProps {
+  isRecommendationFlow?: boolean;
+}
+
 /**
  * @component SetupEditFlow
  *
@@ -211,7 +215,9 @@ function createSetupEditColorStyle(): SetupEditColorStyle {
  * @note 세션 ID 기반 조회 후 항목별 바텀시트 수정과 PATCH 저장 흐름을 제공합니다.
  * @author 목소연
  */
-export default function SetupEditFlow() {
+export default function SetupEditFlow({
+  isRecommendationFlow = false,
+}: SetupEditFlowProps) {
   const router = useRouter();
   const setupEditColorStyle = createSetupEditColorStyle();
   const [values, setValues] = useState<SetupEditValues>(DEFAULT_VALUES);
@@ -440,6 +446,7 @@ export default function SetupEditFlow() {
         )}
       </section>
       <DesktopSetupEditFlow
+        isRecommendationFlow={isRecommendationFlow}
         isLoading={isLoading}
         isSaving={isSaving}
         onNoMatter={(stepKey) =>
@@ -464,6 +471,7 @@ export default function SetupEditFlow() {
 }
 
 interface DesktopSetupEditFlowProps {
+  isRecommendationFlow: boolean;
   isLoading: boolean;
   isSaving: boolean;
   stationKeyword: string;
@@ -486,6 +494,7 @@ interface DesktopSetupEditFlowProps {
  * @author 목소연
  */
 function DesktopSetupEditFlow({
+  isRecommendationFlow,
   isLoading,
   isSaving,
   onNoMatter,
@@ -499,7 +508,10 @@ function DesktopSetupEditFlow({
 }: DesktopSetupEditFlowProps) {
   return (
     <section className="hidden min-h-dvh w-full bg-[var(--setup-edit-bg)] desktop:flex">
-      <MenuBar className="sticky top-0 self-start" />
+      <MenuBar
+        activeItem={isRecommendationFlow ? "recommend" : undefined}
+        className="sticky top-0 self-start"
+      />
       <div className="flex min-w-0 flex-1 justify-center px-4">
         {isLoading ? (
           <p className="self-center typo-body1-r-15 text-[var(--setup-edit-muted)]">

@@ -67,7 +67,7 @@ const MENU_ICON_STROKE_WIDTH = 2;
  * @author 목소연
  */
 function getActiveMenuItem(pathname: string): MenuItem | null {
-  if (pathname === ROUTES.home) {
+  if (pathname === ROUTES.home || pathname === ROUTES.search) {
     return "home";
   }
 
