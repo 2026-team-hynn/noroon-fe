@@ -572,7 +572,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                   >
                     <CompareBar
                       className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
-                      items={compareItems.slice(0, 1)}
+                      items={compareItems}
                       onCompareClick={goToComparison}
                       onRemoveItem={removeCompareItem}
                     />
