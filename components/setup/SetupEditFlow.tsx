@@ -3,6 +3,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type Dispatch,
@@ -234,6 +235,7 @@ export default function SetupEditFlow({
   );
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const hydratedStationKeywordRef = useRef<string | null>(null);
   const activeStep = useMemo(
     () => SETUP_EDIT_STEPS.find((step) => step.key === activeStepKey) ?? null,
     [activeStepKey],
@@ -254,16 +256,50 @@ export default function SetupEditFlow({
       }
 
       const setup = await getOnboardingSetup(resolvedSession.sessionId);
+      const initialStationKeyword =
+        setup.target_station?.station_name.replace(/역$/, "") ?? "";
+      let setupValues = createSetupEditValues(setup);
+      let initialStationResults: StationSearchResult[] | null = null;
+
+      if (
+        setupValues.targetStation &&
+        setupValues.targetStation.lines.length === 0 &&
+        initialStationKeyword
+      ) {
+        try {
+          const response = await searchStations({
+            keyword: initialStationKeyword,
+          });
+          const matchedStation = response.stations.find(
+            (station) =>
+              station.station_id === setupValues.targetStation?.station_id ||
+              station.station_name === setupValues.targetStation?.station_name,
+          );
+
+          initialStationResults = response.stations;
+
+          if (matchedStation) {
+            setupValues = {
+              ...setupValues,
+              targetStation: matchedStation,
+            };
+          }
+        } catch {
+          // 저장된 역 정보는 유지하고 검색 입력 시 다시 호선 정보를 요청합니다.
+        }
+      }
 
       if (!isMounted) {
         return;
       }
 
       setSessionId(resolvedSession.sessionId);
-      setValues(createSetupEditValues(setup));
-      setStationKeyword(
-        setup.target_station?.station_name.replace(/역$/, "") ?? "",
-      );
+      setValues(setupValues);
+      if (initialStationResults) {
+        setStationResults(initialStationResults);
+        hydratedStationKeywordRef.current = initialStationKeyword;
+      }
+      setStationKeyword(initialStationKeyword);
       setIsLoading(false);
     };
 
@@ -281,6 +317,11 @@ export default function SetupEditFlow({
   }, []);
 
   useEffect(() => {
+    if (hydratedStationKeywordRef.current === stationKeyword) {
+      hydratedStationKeywordRef.current = null;
+      return;
+    }
+
     let isMounted = true;
 
     searchStations({ keyword: stationKeyword }).then((response) => {
@@ -1294,11 +1335,20 @@ function getSetupEditStep(key: SetupEditStepKey): SetupEditStepConfig {
 function createSetupEditValues(
   setup: OnboardingDetailResponse,
 ): SetupEditValues {
+  const targetStation = setup.target_station
+    ? {
+        ...setup.target_station,
+        lines: Array.isArray(setup.target_station.lines)
+          ? setup.target_station.lines
+          : [],
+      }
+    : null;
+
   return {
     depositBudget: setup.deposit_budget ?? null,
     monthlyBudget: setup.monthly_budget ?? null,
     residencePeriod: setup.residence_period_months ?? null,
-    targetStation: setup.target_station ?? null,
+    targetStation,
     maxCommuteMinutes: setup.max_commute_minutes ?? null,
     hasNoCommuteLimit: setup.max_commute_minutes === null,
   };
