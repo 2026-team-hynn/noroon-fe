@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 
+import SessionRouteGuard from "@/components/common/SessionRouteGuard";
+import CompareItemsHydrator from "@/providers/CompareItemsHydrator";
 import MapViewportProvider from "@/providers/MapViewportProvider";
 
 import "./globals.css";
@@ -106,7 +108,11 @@ export default function RootLayout({
       <body
         className={`${pretendard.variable} ${pretendard.className} text-gray-900`}
       >
-        <MapViewportProvider>{children}</MapViewportProvider>
+        <SessionRouteGuard>
+          <CompareItemsHydrator>
+            <MapViewportProvider>{children}</MapViewportProvider>
+          </CompareItemsHydrator>
+        </SessionRouteGuard>
       </body>
     </html>
   );

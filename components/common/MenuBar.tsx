@@ -14,7 +14,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 
 import ModalTab from "@/components/common/ModalTab";
-import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
+import Toast from "@/components/common/Toast";
 import IcCompare from "@/src/assets/icon/ic_compare.svg";
 import IcEdit from "@/src/assets/icon/ic_edit.svg";
 import IcHome from "@/src/assets/icon/ic_home.svg";
@@ -61,6 +61,7 @@ const MENU_ICON: Record<
 };
 
 const MENU_ICON_STROKE_WIDTH = 2;
+const CACHE_CLEAR_REDIRECT_DELAY_MS = 2000;
 
 /**
  * @function getActiveMenuItem
@@ -72,7 +73,7 @@ const MENU_ICON_STROKE_WIDTH = 2;
  * @author 목소연
  */
 function getActiveMenuItem(pathname: string): MenuItem | null {
-  if (pathname === ROUTES.home) {
+  if (pathname === ROUTES.home || pathname === ROUTES.search) {
     return "home";
   }
 
@@ -121,6 +122,7 @@ export default function MenuBar(props: MenuBarProps) {
       {...props}
       pathname={pathname}
       navigate={(href) => router.push(href)}
+      replace={(href) => router.replace(href)}
     />
   );
 }
@@ -132,6 +134,7 @@ export function StandaloneMenuBar(props: MenuBarProps) {
       {...props}
       pathname=""
       navigate={(href) => window.location.assign(href)}
+      replace={(href) => window.location.replace(href)}
     />
   );
 }
@@ -139,6 +142,7 @@ export function StandaloneMenuBar(props: MenuBarProps) {
 function MenuBarContent({
   pathname,
   navigate,
+  replace,
   activeItem,
   "aria-label": ariaLabel = "주요 메뉴",
   className = "",
@@ -146,7 +150,11 @@ function MenuBarContent({
   onProfileClick,
   theme = "light",
   ...props
-}: MenuBarProps & { pathname: string; navigate: (href: string) => void }) {
+}: MenuBarProps & {
+  pathname: string;
+  navigate: (href: string) => void;
+  replace: (href: string) => void;
+}) {
   const isDark = theme === "dark";
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isCacheToastVisible, setIsCacheToastVisible] = useState(false);
@@ -211,22 +219,22 @@ function MenuBarContent({
   };
 
   const handleCacheClearClick = () => {
-    clearStoredSession();
+    clearStoredSession(false);
     setIsProfileMenuOpen(false);
     setCacheToastKey((key) => key + 1);
     setIsCacheToastVisible(true);
     if (cacheToastTimer.current !== null) clearTimeout(cacheToastTimer.current);
-    cacheToastTimer.current = setTimeout(
-      () => setIsCacheToastVisible(false),
-      TOAST_DURATION_MS,
-    );
+    cacheToastTimer.current = setTimeout(() => {
+      setIsCacheToastVisible(false);
+      replace(ROUTES.splash);
+    }, CACHE_CLEAR_REDIRECT_DELAY_MS);
   };
 
   return (
     <nav
       {...props}
       aria-label={ariaLabel}
-      className={`relative z-40 flex min-h-dvh w-[84px] shrink-0 flex-col items-center gap-8 px-2 py-5 ${
+      className={`relative z-[100] flex min-h-dvh w-[84px] shrink-0 flex-col items-center gap-8 px-2 py-5 ${
         isDark ? "bg-gray-700" : "bg-gray-100"
       } ${className}`}
     >
@@ -269,7 +277,7 @@ function MenuBarContent({
 
         {isProfileMenuOpen && (
           <div
-            className="absolute bottom-[calc(100%+8px)] left-0 z-50 flex flex-col rounded-lg bg-white p-2 shadow-[0_0_10px_rgb(0_0_0/10%)]"
+            className="absolute bottom-0 left-[60px] z-[110] flex flex-col gap-1 rounded-xl bg-white p-2 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
             role="tablist"
           >
             <ModalTab label="내 정보 수정하기" onClick={handleSetupEditClick} />

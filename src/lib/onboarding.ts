@@ -148,7 +148,7 @@ function hasOnboardingPreference(request: OnboardingSaveRequest): boolean {
  * @param {string} sessionId - 조회할 비로그인 사용자 세션 ID입니다.
  * @returns {Promise<OnboardingDetailResponse>} - 저장된 셋업 정보입니다.
  * @example await getOnboardingSetup(sessionId)
- * @note /setup/edit에서 동일 API 구조를 재사용할 수 있도록 분리합니다.
+ * @note 수정 후 재진입에서도 최신 서버 값을 표시하도록 브라우저 GET 캐시를 사용하지 않습니다.
  * @author 목소연
  */
 export async function getOnboardingSetup(
@@ -162,6 +162,7 @@ export async function getOnboardingSetup(
 
   const response = await apiFetch<OnboardingDetailResponse>(
     `/onboarding/${sessionId}`,
+    { cache: "no-store" },
   );
 
   setStoredOnboardingDetail(response);
@@ -176,7 +177,7 @@ export async function getOnboardingSetup(
  * @param {OnboardingUpdateRequest} request - 수정할 셋업 입력값입니다.
  * @returns {Promise<OnboardingMutationResponse>} - 온보딩 수정 결과입니다.
  * @example await updateOnboardingSetup(sessionId, { monthly_budget: 90 })
- * @note API 서버가 연결되지 않은 개발 단계에서는 데모 응답을 반환합니다.
+ * @note PATCH 성공 후 같은 세션의 로컬 상세값도 갱신해 화면 간 상태를 동기화합니다.
  * @author 목소연
  */
 export async function updateOnboardingSetup(
@@ -201,13 +202,9 @@ export async function updateOnboardingSetup(
       body: request,
     },
   );
-  const currentDetail = getStoredOnboardingDetail(sessionId);
-
-  if (currentDetail) {
-    setStoredOnboardingDetail(
-      createMockOnboardingDetailFromUpdateRequest(sessionId, request),
-    );
-  }
+  setStoredOnboardingDetail(
+    createMockOnboardingDetailFromUpdateRequest(sessionId, request),
+  );
 
   return response;
 }
@@ -312,7 +309,7 @@ function createMockOnboardingDetailFromSaveRequest(
  * @param {OnboardingUpdateRequest} request - 개발 단계에서 수정할 셋업 입력값입니다.
  * @returns {OnboardingDetailResponse} - sessionStorage에 저장할 온보딩 상세 mock입니다.
  * @example createMockOnboardingDetailFromUpdateRequest(sessionId, request)
- * @note 기존 mock 상세값에 PATCH 요청값만 병합합니다.
+ * @note 백엔드 PATCH와 동일하게 생략한 필드는 유지하고 null은 기존 값을 초기화합니다.
  * @author 목소연
  */
 function createMockOnboardingDetailFromUpdateRequest(
@@ -324,14 +321,30 @@ function createMockOnboardingDetailFromUpdateRequest(
 
   return {
     ...currentDetail,
-    deposit_budget: request.deposit_budget,
-    monthly_budget: request.monthly_budget,
-    residence_period_months: request.residence_period_months,
-    target_station: createMockStationFromRequest(
-      request.target_station_id,
-      request.target_station_name,
-    ),
-    max_commute_minutes: request.max_commute_minutes,
+    deposit_budget:
+      request.deposit_budget !== undefined
+        ? request.deposit_budget
+        : currentDetail.deposit_budget,
+    monthly_budget:
+      request.monthly_budget !== undefined
+        ? request.monthly_budget
+        : currentDetail.monthly_budget,
+    residence_period_months:
+      request.residence_period_months !== undefined
+        ? request.residence_period_months
+        : currentDetail.residence_period_months,
+    target_station:
+      request.target_station_id !== undefined ||
+      request.target_station_name !== undefined
+        ? createMockStationFromRequest(
+            request.target_station_id,
+            request.target_station_name,
+          )
+        : currentDetail.target_station,
+    max_commute_minutes:
+      request.max_commute_minutes !== undefined
+        ? request.max_commute_minutes
+        : currentDetail.max_commute_minutes,
     updated_at: new Date().toISOString(),
   };
 }
@@ -339,17 +352,21 @@ function createMockOnboardingDetailFromUpdateRequest(
 /**
  * @function createMockStationFromRequest
  *
- * @param {string | undefined} stationId - 요청 body의 기준 역 ID입니다.
- * @param {string | undefined} stationName - 요청 body의 기준 역 이름입니다.
- * @returns {StationSearchResult | undefined} - mock 상세 응답에 사용할 역 정보입니다.
+ * @param {string | null | undefined} stationId - 요청 body의 기준 역 ID입니다.
+ * @param {string | null | undefined} stationName - 요청 body의 기준 역 이름입니다.
+ * @returns {StationSearchResult | null | undefined} - mock 상세 응답에 사용할 역 정보입니다.
  * @example createMockStationFromRequest("station_0028", "잠실역")
  * @note 요청에 노선 정보가 없으므로 mock 역 목록을 우선 참조합니다.
  * @author 목소연
  */
 function createMockStationFromRequest(
-  stationId?: string,
-  stationName?: string,
-): StationSearchResult | undefined {
+  stationId?: string | null,
+  stationName?: string | null,
+): StationSearchResult | null | undefined {
+  if (stationId === null || stationName === null) {
+    return null;
+  }
+
   if (!stationId || !stationName) {
     return undefined;
   }

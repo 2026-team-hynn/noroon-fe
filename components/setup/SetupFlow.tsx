@@ -293,6 +293,15 @@ export default function SetupFlow() {
     setActiveStepKey(SETUP_STEPS[nextIndex].key);
   };
 
+  const applyNoMatter = (stepKey: SetupStepKey, onDone: () => void) => {
+    if (stepKey === "targetStation") {
+      setStationKeyword("");
+      setStationResults([]);
+    }
+
+    handleNoMatter(stepKey, setValues, onDone);
+  };
+
   const saveSetup = async () => {
     const storedSession = getStoredSession();
     const request = createOnboardingSaveRequest(
@@ -355,9 +364,7 @@ export default function SetupFlow() {
             <SetupStepPanel
               activeStepKey={activeStepKey}
               onNext={goToNextStep}
-              onNoMatter={() =>
-                handleNoMatter(activeStepKey, setValues, goToNextStep)
-              }
+              onNoMatter={() => applyNoMatter(activeStepKey, goToNextStep)}
               onStationKeywordChange={(keyword) => {
                 setStationKeyword(keyword);
                 setValues((currentValues) => ({
@@ -412,7 +419,7 @@ export default function SetupFlow() {
                 setIsEditingAfterComplete(false);
               }}
               onNoMatter={() =>
-                handleNoMatter(activeStepKey, setValues, () =>
+                applyNoMatter(activeStepKey, () =>
                   setIsEditingAfterComplete(false),
                 )
               }
@@ -445,6 +452,7 @@ export default function SetupFlow() {
       </div>
       <DesktopSetupFlow
         isSaving={isSaving}
+        onNoMatter={(stepKey) => applyNoMatter(stepKey, noop)}
         onSave={saveSetup}
         onStationKeywordChange={(keyword) => {
           setStationKeyword(keyword);
@@ -476,6 +484,7 @@ interface DesktopSetupFlowProps {
   stationKeyword: string;
   stationResults: StationSearchResult[];
   values: SetupValues;
+  onNoMatter: (stepKey: SetupStepKey) => void;
   onSave: () => void;
   onStationKeywordChange: (keyword: string) => void;
   onStationSelect: (station: StationSearchResult) => void;
@@ -493,6 +502,7 @@ interface DesktopSetupFlowProps {
  */
 function DesktopSetupFlow({
   isSaving,
+  onNoMatter,
   onSave,
   onStationKeywordChange,
   onStationSelect,
@@ -506,9 +516,7 @@ function DesktopSetupFlow({
       <div className="flex w-full max-w-[1280px] items-start justify-between gap-[100px] px-4">
         <div className="flex w-[655px] shrink-0 flex-col gap-[100px] py-10 pb-20">
           <DesktopNumericSection
-            onNoMatter={() =>
-              handleNoMatter("depositBudget", onValuesChange, noop)
-            }
+            onNoMatter={() => onNoMatter("depositBudget")}
             onPresetClick={(amount) =>
               onValuesChange((currentValues) =>
                 setNumericValue(
@@ -529,9 +537,7 @@ function DesktopSetupFlow({
             value={values.depositBudget ?? 0}
           />
           <DesktopNumericSection
-            onNoMatter={() =>
-              handleNoMatter("monthlyBudget", onValuesChange, noop)
-            }
+            onNoMatter={() => onNoMatter("monthlyBudget")}
             onPresetClick={(amount) =>
               onValuesChange((currentValues) =>
                 setNumericValue(
@@ -552,9 +558,7 @@ function DesktopSetupFlow({
             value={values.monthlyBudget ?? 0}
           />
           <DesktopNumericSection
-            onNoMatter={() =>
-              handleNoMatter("residencePeriod", onValuesChange, noop)
-            }
+            onNoMatter={() => onNoMatter("residencePeriod")}
             onPresetClick={(amount) =>
               onValuesChange((currentValues) =>
                 setNumericValue(
@@ -577,18 +581,14 @@ function DesktopSetupFlow({
           <DesktopStationSection
             keyword={stationKeyword}
             onKeywordChange={onStationKeywordChange}
-            onNoMatter={() =>
-              handleNoMatter("targetStation", onValuesChange, noop)
-            }
+            onNoMatter={() => onNoMatter("targetStation")}
             onStationSelect={onStationSelect}
             results={stationResults}
             selectedStation={values.targetStation}
             step={SETUP_STEPS[3]}
           />
           <DesktopNumericSection
-            onNoMatter={() =>
-              handleNoMatter("maxCommuteMinutes", onValuesChange, noop)
-            }
+            onNoMatter={() => onNoMatter("maxCommuteMinutes")}
             onPresetClick={(amount) =>
               onValuesChange((currentValues) =>
                 setNumericValue(

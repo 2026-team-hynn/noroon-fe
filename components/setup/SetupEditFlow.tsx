@@ -11,7 +11,7 @@ import {
   type SetStateAction,
 } from "react";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 import AppHeader from "@/components/common/AppHeader";
 import BottomSheet from "@/components/common/BottomSheet";
@@ -139,8 +139,6 @@ const DEFAULT_VALUES: SetupEditValues = {
   hasNoCommuteLimit: true,
 };
 
-const SETUP_EDIT_NEXT_ROUTES = new Set<string>([ROUTES.customSettings]);
-
 const DEPOSIT_PRESETS: NumericStepPreset[] = [
   { label: "+ 100만", amount: 100 },
   { label: "+ 500만", amount: 500 },
@@ -208,6 +206,10 @@ function createSetupEditColorStyle(): SetupEditColorStyle {
   };
 }
 
+interface SetupEditFlowProps {
+  isRecommendationFlow?: boolean;
+}
+
 /**
  * @component SetupEditFlow
  *
@@ -216,11 +218,11 @@ function createSetupEditColorStyle(): SetupEditColorStyle {
  * @note 세션 ID 기반 조회 후 항목별 바텀시트 수정과 PATCH 저장 흐름을 제공합니다.
  * @author 목소연
  */
-export default function SetupEditFlow() {
+export default function SetupEditFlow({
+  isRecommendationFlow = false,
+}: SetupEditFlowProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const nextRoute = resolveSetupEditNextRoute(searchParams.get("next"));
-  const isRecommendationFlow = nextRoute === ROUTES.customSettings;
+  const nextRoute = isRecommendationFlow ? ROUTES.customSettings : ROUTES.home;
   const setupEditColorStyle = createSetupEditColorStyle();
   const [values, setValues] = useState<SetupEditValues>(DEFAULT_VALUES);
   const [activeStepKey, setActiveStepKey] = useState<SetupEditStepKey | null>(
@@ -240,6 +242,7 @@ export default function SetupEditFlow() {
   const [requestError, setRequestError] = useState<"load" | "save" | null>(
     null,
   );
+  const hydratedStationKeywordRef = useRef<string | null>(null);
   const activeStep = useMemo(
     () => SETUP_EDIT_STEPS.find((step) => step.key === activeStepKey) ?? null,
     [activeStepKey],
@@ -274,9 +277,10 @@ export default function SetupEditFlow() {
         const newSession = await createGuestSession();
         const restoredRequest: OnboardingSaveRequest = {
           session_id: newSession.sessionId,
-          deposit_budget: previousSetup?.deposit_budget,
-          monthly_budget: previousSetup?.monthly_budget,
-          residence_period_months: previousSetup?.residence_period_months,
+          deposit_budget: previousSetup?.deposit_budget ?? undefined,
+          monthly_budget: previousSetup?.monthly_budget ?? undefined,
+          residence_period_months:
+            previousSetup?.residence_period_months ?? undefined,
           target_station_id: previousSetup?.target_station?.station_id,
           target_station_name: previousSetup?.target_station?.station_name,
           max_commute_minutes: previousSetup?.max_commute_minutes,
@@ -291,19 +295,53 @@ export default function SetupEditFlow() {
         };
       }
 
+      const initialStationKeyword =
+        setup.target_station?.station_name.replace(/역$/, "") ?? "";
+      let setupValues = createSetupEditValues(setup);
+      let initialStationResults: StationSearchResult[] | null = null;
+
+      if (
+        setupValues.targetStation &&
+        setupValues.targetStation.lines.length === 0 &&
+        initialStationKeyword
+      ) {
+        try {
+          const response = await searchStations({
+            keyword: initialStationKeyword,
+          });
+          const matchedStation = response.stations.find(
+            (station) =>
+              station.station_id === setupValues.targetStation?.station_id ||
+              station.station_name === setupValues.targetStation?.station_name,
+          );
+
+          initialStationResults = response.stations;
+
+          if (matchedStation) {
+            setupValues = {
+              ...setupValues,
+              targetStation: matchedStation,
+            };
+          }
+        } catch {
+          // 저장된 역 정보는 유지하고 검색 입력 시 다시 호선 정보를 요청합니다.
+        }
+      }
+
       if (!isMounted) {
         return;
       }
 
       setSessionId(resolvedSession.sessionId);
-      const loadedValues = createSetupEditValues(setup);
       savedRequestRef.current = JSON.stringify(
-        createOnboardingUpdateRequest(loadedValues),
+        createOnboardingUpdateRequest(setupValues),
       );
-      setValues(loadedValues);
-      setStationKeyword(
-        setup.target_station?.station_name.replace(/역$/, "") ?? "",
-      );
+      setValues(setupValues);
+      if (initialStationResults) {
+        setStationResults(initialStationResults);
+        hydratedStationKeywordRef.current = initialStationKeyword;
+      }
+      setStationKeyword(initialStationKeyword);
       setIsLoading(false);
     };
 
@@ -322,6 +360,11 @@ export default function SetupEditFlow() {
   }, []);
 
   useEffect(() => {
+    if (hydratedStationKeywordRef.current === stationKeyword) {
+      hydratedStationKeywordRef.current = null;
+      return;
+    }
+
     let isMounted = true;
 
     searchStations({ keyword: stationKeyword }).then((response) => {
@@ -356,14 +399,23 @@ export default function SetupEditFlow() {
     }
   };
 
+  const applyNoMatter = (stepKey: SetupEditStepKey) => {
+    setValues((currentValues) =>
+      setNoMatterValue(currentValues, stepKey),
+    );
+
+    if (stepKey === "targetStation") {
+      setStationKeyword("");
+      setStationResults([]);
+    }
+  };
+
   const handleNoMatter = () => {
     if (!activeStepKey) {
       return;
     }
 
-    setValues((currentValues) =>
-      setNoMatterValue(currentValues, activeStepKey),
-    );
+    applyNoMatter(activeStepKey);
     setActiveStepKey(null);
     setSheetState("default");
   };
@@ -521,11 +573,10 @@ export default function SetupEditFlow() {
       </section>
       <DesktopSetupEditFlow
         ctaLabel={isRecommendationFlow ? "다음" : "완료"}
+        isRecommendationFlow={isRecommendationFlow}
         isLoading={isLoading}
         isSaving={isSaving}
-        onNoMatter={(stepKey) =>
-          setValues((currentValues) => setNoMatterValue(currentValues, stepKey))
-        }
+        onNoMatter={applyNoMatter}
         onSave={handleSave}
         onStationKeywordChange={(keyword) => {
           setStationKeyword(keyword);
@@ -554,6 +605,7 @@ export default function SetupEditFlow() {
 
 interface DesktopSetupEditFlowProps {
   ctaLabel: string;
+  isRecommendationFlow: boolean;
   isLoading: boolean;
   isSaving: boolean;
   stationKeyword: string;
@@ -577,6 +629,7 @@ interface DesktopSetupEditFlowProps {
  */
 function DesktopSetupEditFlow({
   ctaLabel,
+  isRecommendationFlow,
   isLoading,
   isSaving,
   onNoMatter,
@@ -590,7 +643,10 @@ function DesktopSetupEditFlow({
 }: DesktopSetupEditFlowProps) {
   return (
     <section className="hidden min-h-dvh w-full bg-[var(--setup-edit-bg)] desktop:flex">
-      <MenuBar className="sticky top-0 self-start" />
+      <MenuBar
+        activeItem={isRecommendationFlow ? "recommend" : undefined}
+        className="sticky top-0 self-start"
+      />
       <div className="flex min-w-0 flex-1 justify-center px-4">
         {isLoading ? (
           <p className="self-center typo-body1-r-15 text-[var(--setup-edit-muted)]">
@@ -1284,29 +1340,23 @@ function getSetupEditStep(key: SetupEditStepKey): SetupEditStepConfig {
 function createSetupEditValues(
   setup: OnboardingDetailResponse,
 ): SetupEditValues {
+  const targetStation = setup.target_station
+    ? {
+        ...setup.target_station,
+        lines: Array.isArray(setup.target_station.lines)
+          ? setup.target_station.lines
+          : [],
+      }
+    : null;
+
   return {
     depositBudget: setup.deposit_budget ?? null,
     monthlyBudget: setup.monthly_budget ?? null,
     residencePeriod: setup.residence_period_months ?? null,
-    targetStation: setup.target_station ?? null,
+    targetStation,
     maxCommuteMinutes: setup.max_commute_minutes ?? null,
     hasNoCommuteLimit: setup.max_commute_minutes === null,
   };
-}
-
-/**
- * @function resolveSetupEditNextRoute
- *
- * @param {string | null} nextRoute - query string으로 전달된 저장 후 이동 경로입니다.
- * @returns {string} - 허용된 내부 경로 또는 기본 홈 경로입니다.
- * @example resolveSetupEditNextRoute("/custom/settings")
- * @note 추천 진입 플로우에서만 셋업 수정 후 가중치 설정 페이지로 이어지게 합니다.
- * @author 목소연
- */
-function resolveSetupEditNextRoute(nextRoute: string | null): string {
-  return nextRoute && SETUP_EDIT_NEXT_ROUTES.has(nextRoute)
-    ? nextRoute
-    : ROUTES.home;
 }
 
 /**
@@ -1315,39 +1365,35 @@ function resolveSetupEditNextRoute(nextRoute: string | null): string {
  * @param {SetupEditValues} values - 수정 화면에서 관리하는 입력값입니다.
  * @returns {OnboardingUpdateRequest} - PATCH /onboarding 요청 body입니다.
  * @example createOnboardingUpdateRequest(values)
- * @note 상관 없음 값은 optional 필드로 생략해 백엔드 입력 검증과 맞춥니다.
+ * @note 상관 없음 값은 null로 보내 서버에 저장된 기존 설정을 명시적으로 초기화합니다.
  * @author 목소연
  */
 function createOnboardingUpdateRequest(
   values: SetupEditValues,
 ): OnboardingUpdateRequest {
   return {
-    deposit_budget: getPositiveNumberOrUndefined(values.depositBudget),
-    monthly_budget: getPositiveNumberOrUndefined(values.monthlyBudget),
-    residence_period_months: getPositiveNumberOrUndefined(
-      values.residencePeriod,
-    ),
-    target_station_id: values.targetStation?.station_id,
-    target_station_name: values.targetStation?.station_name,
+    deposit_budget: getPositiveNumberOrNull(values.depositBudget),
+    monthly_budget: getPositiveNumberOrNull(values.monthlyBudget),
+    residence_period_months: getPositiveNumberOrNull(values.residencePeriod),
+    target_station_id: values.targetStation?.station_id ?? null,
+    target_station_name: values.targetStation?.station_name ?? null,
     max_commute_minutes: values.hasNoCommuteLimit
-      ? undefined
-      : getPositiveNumberOrUndefined(values.maxCommuteMinutes),
+      ? null
+      : getPositiveNumberOrNull(values.maxCommuteMinutes),
   };
 }
 
 /**
- * @function getPositiveNumberOrUndefined
+ * @function getPositiveNumberOrNull
  *
  * @param {number | null} value - 셋업 수정 숫자 입력값입니다.
- * @returns {number | undefined} - 1 이상 값만 API 요청값으로 반환합니다.
- * @example getPositiveNumberOrUndefined(0)
- * @note 숫자 step의 상관 없음은 내부적으로 0이므로 optional 필드로 생략합니다.
+ * @returns {number | null} - 1 이상 값은 그대로, 상관 없음 값은 null로 반환합니다.
+ * @example getPositiveNumberOrNull(0)
+ * @note PATCH에서 null은 서버에 저장된 기존 값을 초기화하는 의미입니다.
  * @author 목소연
  */
-function getPositiveNumberOrUndefined(
-  value: number | null,
-): number | undefined {
-  return typeof value === "number" && value > 0 ? value : undefined;
+function getPositiveNumberOrNull(value: number | null): number | null {
+  return typeof value === "number" && value > 0 ? value : null;
 }
 
 /**

@@ -70,6 +70,8 @@ const COMPARISON_CATEGORY_META: ComparisonCategory[] = [
   },
 ];
 
+const DEFAULT_COMPARISON_TARGET_STATION_NAME = "강남역";
+
 /**
  * @component CompareView
  * @description 비교함에 담긴 지역들의 핵심 지표와 AI 요약을 비교하는 화면입니다.
@@ -81,8 +83,13 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   const router = useRouter();
   const captureRef = useRef<HTMLDivElement | null>(null);
   const compareItems = useCompareItems((state) => state.items);
+  const hasCompareItemsHydrated = useCompareItems(
+    (state) => state.hasHydrated,
+  );
   const [reloadKey, setReloadKey] = useState(0);
-  const [targetStationName, setTargetStationName] = useState("기준 역");
+  const [targetStationName, setTargetStationName] = useState(
+    DEFAULT_COMPARISON_TARGET_STATION_NAME,
+  );
   const [status, setStatus] = useState<ComparisonPageStatus>({
     state: "loading",
     error: null,
@@ -91,6 +98,10 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
 
   useEffect(() => {
     const loadComparison = async () => {
+      if (!hasCompareItemsHydrated) {
+        return;
+      }
+
       try {
         const storedSession = getStoredSession();
         const regionCodes = compareItems.map((item) => item.id);
@@ -99,8 +110,8 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
           getOnboardingSetup(storedSession.sessionId)
             .then((setup) => {
               setTargetStationName(
-                setup.target_station?.station_name.replace(/역$/, "") ??
-                  "기준 역",
+                setup.target_station?.station_name ??
+                  DEFAULT_COMPARISON_TARGET_STATION_NAME,
               );
             })
             .catch(() => undefined);
@@ -139,7 +150,7 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
     };
 
     loadComparison();
-  }, [compareItems, reloadKey]);
+  }, [compareItems, hasCompareItemsHydrated, reloadKey]);
 
   const regions = status.data?.regions ?? [];
   const metrics = useMemo(
@@ -156,7 +167,9 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   );
 
   const openRegionOnMap = (regionCode: string) => {
-    router.push(`${ROUTES.home}?region=${encodeURIComponent(regionCode)}`);
+    router.push(
+      `${ROUTES.home}?region=${encodeURIComponent(regionCode)}&focus=region`,
+    );
   };
 
   const handleShare = async () => {

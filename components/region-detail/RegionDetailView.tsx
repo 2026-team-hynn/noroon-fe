@@ -12,9 +12,7 @@ import { useRouter } from "next/navigation";
 
 import BackButton from "@/components/common/BackButton";
 import Button from "@/components/common/Button";
-import CompareBar, {
-  type CompareBarItem,
-} from "@/components/common/CompareBar";
+import CompareBar from "@/components/common/CompareBar";
 import DetailCard from "@/components/common/DetailCard";
 import EggScore from "@/components/common/EggScore";
 import InfoButton from "@/components/common/InfoButton";
@@ -189,13 +187,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   const compareItems = useCompareItems((state) => state.items);
   const addStoredCompareItem = useCompareItems((state) => state.addItem);
   const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
-  const [retainedCompareItems, setRetainedCompareItems] = useState<
-    CompareBarItem[]
-  >([]);
   const isCompareBarOpen = compareItems.length > 0;
-  const displayedCompareItems = isCompareBarOpen
-    ? compareItems
-    : retainedCompareItems;
 
   const addCurrentRegion = () => {
     if (!regionDetail) {
@@ -206,16 +198,14 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
       id: regionDetail.region_code,
       label: regionDetail.region_name,
     });
-    setRetainedCompareItems(useCompareItems.getState().items);
   };
 
   const removeCompareItem = (id: string) => {
     removeStoredCompareItem(id);
-    const nextItems = useCompareItems.getState().items;
+  };
 
-    if (nextItems.length > 0) {
-      setRetainedCompareItems(nextItems);
-    }
+  const goToComparison = () => {
+    router.push(ROUTES.compare);
   };
 
   const handleTabChange = (value: string) => {
@@ -549,7 +539,8 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                 {isCompareBarOpen && (
                   <CompareBar
                     className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
-                    items={displayedCompareItems}
+                    items={compareItems}
+                    onCompareClick={goToComparison}
                     onRemoveItem={removeCompareItem}
                   />
                 )}
@@ -581,7 +572,8 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                   >
                     <CompareBar
                       className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
-                      items={displayedCompareItems.slice(0, 1)}
+                      items={compareItems.slice(0, 1)}
+                      onCompareClick={goToComparison}
                       onRemoveItem={removeCompareItem}
                     />
                   </div>
@@ -1723,14 +1715,14 @@ function createFallbackScoreAnalysis(
 /**
  * @function formatBudgetAmount
  *
- * @param {number | undefined} budget - setup에서 입력한 보증금 예산입니다.
+ * @param {number | null | undefined} budget - setup에서 입력한 보증금 예산입니다.
  * @returns {string} - 부동산 팝업에 표시할 보증금 문구입니다.
  * @example formatBudgetAmount(5000)
  * @note API 명세의 deposit_budget은 만원 단위 값으로 표시합니다.
  * @author 목소연
  */
-function formatBudgetAmount(budget: number | undefined): string {
-  if (budget === undefined) {
+function formatBudgetAmount(budget: number | null | undefined): string {
+  if (budget == null) {
     return "상관없음";
   }
 
@@ -1740,14 +1732,14 @@ function formatBudgetAmount(budget: number | undefined): string {
 /**
  * @function formatResidencePeriod
  *
- * @param {number | undefined} months - setup에서 입력한 예상 거주 기간입니다.
+ * @param {number | null | undefined} months - setup에서 입력한 예상 거주 기간입니다.
  * @returns {string} - 부동산 팝업에 표시할 기간 문구입니다.
  * @example formatResidencePeriod(24)
  * @note 값이 없으면 최근 실거래 문장을 유지할 수 있는 fallback을 사용합니다.
  * @author 목소연
  */
-function formatResidencePeriod(months: number | undefined): string {
-  if (months === undefined) {
+function formatResidencePeriod(months: number | null | undefined): string {
+  if (months == null) {
     return "설정한 기간";
   }
 

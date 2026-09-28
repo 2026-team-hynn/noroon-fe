@@ -13,6 +13,7 @@ import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import RegionCard from "@/components/common/RegionCard";
+import CustomLoadingView from "@/components/custom/CustomLoadingView";
 import ShareIcon from "@/components/common/ShareIcon";
 import { createRecommendation } from "@/src/apis/recommendation";
 import CatImage from "@/src/assets/character/img_char_cat.png";
@@ -183,7 +184,7 @@ export default function CustomResultsView() {
   };
 
   if (status.state === "loading") {
-    return <ResultStateView state="loading" />;
+    return <CustomLoadingView redirectToResults={false} />;
   }
 
   if (status.state === "error") {
@@ -438,17 +439,12 @@ function isCategoryScoreKey(value: unknown): value is CategoryScoreKey {
 interface ResultStateViewProps {
   onHome?: () => void;
   onRetry?: () => void;
-  state: "loading" | "error" | "empty";
+  state: "error" | "empty";
 }
 
 function ResultStateView({ onHome, onRetry, state }: ResultStateViewProps) {
   if (state === "error")
     return <PageError activeItem="recommend" theme="dark" onRetry={onRetry} />;
-
-  const message =
-    state === "loading"
-      ? "딱 맞는 노른자 동네를 찾는 중이에요."
-      : "조건에 맞는 추천 동네가 없어요.";
 
   return (
     <main className="flex min-h-dvh bg-gray-800 text-white desktop:min-w-[1024px]">
@@ -462,17 +458,9 @@ function ResultStateView({ onHome, onRetry, state }: ResultStateViewProps) {
         className="flex flex-1 flex-col items-center justify-center gap-6 px-4 text-center"
         role="status"
       >
-        {state === "loading" && (
-          <Image
-            alt=""
-            aria-hidden="true"
-            className="size-12 [animation:custom-loading-spin_1.25s_ease-in-out_infinite]"
-            height={48}
-            src="/images/custom-loading-spinner.svg"
-            width={48}
-          />
-        )}
-        <p className="text-gray-300 typo-body1-m-15">{message}</p>
+        <p className="text-gray-300 typo-body1-m-15">
+          조건에 맞는 추천 동네가 없어요.
+        </p>
         {state === "empty" && onHome && (
           <Button onClick={onHome} size="l" variant="pri">
             동네 둘러보기
