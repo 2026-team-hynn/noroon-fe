@@ -348,14 +348,23 @@ export default function SetupEditFlow({
     router.push(resolveSetupEditNextRoute(getSetupEditNextParam()));
   };
 
+  const applyNoMatter = (stepKey: SetupEditStepKey) => {
+    setValues((currentValues) =>
+      setNoMatterValue(currentValues, stepKey),
+    );
+
+    if (stepKey === "targetStation") {
+      setStationKeyword("");
+      setStationResults([]);
+    }
+  };
+
   const handleNoMatter = () => {
     if (!activeStepKey) {
       return;
     }
 
-    setValues((currentValues) =>
-      setNoMatterValue(currentValues, activeStepKey),
-    );
+    applyNoMatter(activeStepKey);
     setActiveStepKey(null);
     setSheetState("default");
   };
@@ -490,9 +499,7 @@ export default function SetupEditFlow({
         isRecommendationFlow={isRecommendationFlow}
         isLoading={isLoading}
         isSaving={isSaving}
-        onNoMatter={(stepKey) =>
-          setValues((currentValues) => setNoMatterValue(currentValues, stepKey))
-        }
+        onNoMatter={applyNoMatter}
         onSave={handleSave}
         onStationKeywordChange={setStationKeyword}
         onStationSelect={(station) => {
