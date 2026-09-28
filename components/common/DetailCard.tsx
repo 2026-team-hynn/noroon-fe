@@ -8,6 +8,7 @@ interface DetailCardProps extends Omit<
   ComponentPropsWithoutRef<"div">,
   "children"
 > {
+  stations?: { stationName: string; lines: string[] }[];
   stationName: string;
   lines: string[];
   label?: string;
@@ -33,32 +34,42 @@ export default function DetailCard({
   onNextClick,
   showNextButton = true,
   stationName,
+  stations,
   ...props
 }: DetailCardProps) {
   return (
     <div
       {...props}
-      className={`flex h-[116px] w-full flex-col items-center justify-center gap-2 rounded-xl bg-gray-700 p-5 ${className}`}
+      className={`flex min-h-[116px] w-full flex-col items-center justify-center gap-2 rounded-xl bg-gray-700 p-5 ${className}`}
     >
       <span className="typo-body1-m-15 text-center whitespace-nowrap text-gray-400">
         {label}
       </span>
 
-      <span className="flex w-full items-center justify-center gap-2">
-        <span className="flex h-[22px] items-center gap-2">
-          <span className="flex items-center [&>*+*]:-ml-0.5">
-            {lines.map((line, index) => (
-              <StationTag
-                className="border-[1.5px] border-gray-700"
-                key={`${line}-${index}`}
-                line={line}
-              />
-            ))}
-          </span>
-          <span className="typo-head3-m-18 text-center whitespace-nowrap text-white">
-            {stationName}
-          </span>
-        </span>
+      <span className="flex w-full flex-wrap items-center justify-center gap-2">
+        {(stations?.length ? stations : [{ stationName, lines }]).map(
+          (station, stationIndex) => (
+            <span
+              className="flex h-[22px] shrink-0 items-center gap-2"
+              key={`${station.stationName}-${stationIndex}`}
+            >
+              {station.lines.length > 0 && (
+                <span className="flex items-center [&>*+*]:-ml-0.5">
+                  {station.lines.map((line, index) => (
+                    <StationTag
+                      className="[--station-tag-surface:var(--color-gray-700)]"
+                      key={`${line}-${index}`}
+                      line={line}
+                    />
+                  ))}
+                </span>
+              )}
+              <span className="typo-head3-m-18 text-center whitespace-nowrap text-white">
+                {station.stationName}
+              </span>
+            </span>
+          ),
+        )}
 
         {showNextButton && (
           <button

@@ -58,6 +58,26 @@ body {
   background-color: var(--color-white);
 }
 
+/* Keep the document canvas opaque during region-detail overscroll. */
+html:has([data-page="region-detail"]),
+body:has([data-page="region-detail"]) {
+  background-color: var(--color-gray-800);
+}
+
+html:has([data-error-theme="dark"]),
+body:has([data-error-theme="dark"]),
+html:has([data-error-theme="responsive"]),
+body:has([data-error-theme="responsive"]) {
+  background-color: var(--color-gray-800);
+}
+
+@media (min-width: 64rem) {
+  html:has([data-error-theme="responsive"]),
+  body:has([data-error-theme="responsive"]) {
+    background-color: var(--color-white);
+  }
+}
+
 @keyframes custom-loading-spin {
   0% {
     transform: rotate(0deg) scale(0.86);
@@ -75,17 +95,6 @@ input,
 textarea,
 select {
   font-family: inherit;
-}
-
-@keyframes setup-direct-input-tooltip {
-  0%,
-  100% {
-    transform: translateY(-3px);
-  }
-
-  50% {
-    transform: translateY(-9px);
-  }
 }
 
 @layer utilities {

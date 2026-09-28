@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 
-import IcDownload from "@/src/assets/icon/ic_download.svg";
+import DownloadIcon from "@/components/common/DownloadIcon";
 import { COLORS } from "@/src/lib/colors";
 
 type ButtonVariant = "pri" | "outline" | "dark";
@@ -46,12 +46,6 @@ const ICON_BUTTON_SIZE_CLASS: Record<ButtonSize, string> = {
   s: "size-9 rounded-[48px] p-0",
 };
 
-const ICON_SIZE_CLASS: Record<ButtonSize, string> = {
-  l: "size-4",
-  m: "size-4",
-  s: "size-4",
-};
-
 const SPINNER_SIZE_CLASS: Record<ButtonSize, string> = {
   l: "size-5",
   m: "size-5",
@@ -70,7 +64,6 @@ const ALLOWED_SIZE_BY_VARIANT: Record<ButtonVariant, ButtonSize[]> = {
   dark: ["m"],
 };
 
-const DEFAULT_ICON_STROKE_WIDTH = 1.2;
 const TRANSPARENT_COLOR = "transparent";
 
 interface ButtonColorTokens {
@@ -368,18 +361,7 @@ export default function Button({
   const buttonColorStyle = createButtonColorStyle(
     getButtonColorTokens(variant, visualState),
   );
-  const defaultIcon = (
-    <IcDownload
-      aria-hidden="true"
-      className={ICON_SIZE_CLASS[resolvedSize]}
-      height={16}
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={DEFAULT_ICON_STROKE_WIDTH}
-      width={16}
-    />
-  );
+  const defaultIcon = <DownloadIcon size={16} />;
 
   return (
     <button

@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import type { Metadata } from "next";
 
 import SetupEditFlow from "@/components/setup/SetupEditFlow";
@@ -14,5 +16,9 @@ export const metadata: Metadata = {
  * @author 목소연
  */
 export default function SetupEditPage() {
-  return <SetupEditFlow />;
+  return (
+    <Suspense fallback={null}>
+      <SetupEditFlow />
+    </Suspense>
+  );
 }

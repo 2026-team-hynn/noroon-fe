@@ -4,7 +4,6 @@ import {
   useEffect,
   useMemo,
   useState,
-  type FocusEvent,
   type CSSProperties,
   type Dispatch,
   type SetStateAction,
@@ -15,10 +14,11 @@ import AppHeader from "@/components/common/AppHeader";
 import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
+import StationSearchResults from "@/components/setup/StationSearchResults";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
-import IcBottom from "@/src/assets/icon/ic_bottom.svg";
-import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
+import { TooltipBubble } from "@/components/common/Tooltip";
+import IcChipDivider from "@/src/assets/icon/ic_chip_divider.svg";
 import { saveOnboardingSetup, searchStations } from "@/src/lib/onboarding";
 import { COLORS } from "@/src/lib/colors";
 import { ROUTES } from "@/src/lib/routes";
@@ -65,7 +65,6 @@ interface SetupColorStyle extends CSSProperties {
   "--setup-summary-bg": string;
   "--setup-dim": string;
   "--setup-sheet-bg": string;
-  "--setup-tooltip-bg": string;
 }
 
 interface BottomSheetSetupStyle extends CSSProperties {
@@ -140,10 +139,6 @@ const COMMUTE_PRESETS: NumericStepPreset[] = [
   { label: "+ 30분", amount: 30 },
   { label: "+ 60분", amount: 60 },
 ];
-
-const DESKTOP_STATION_VISIBLE_COUNT = 5;
-const MORE_ICON_STROKE_WIDTH = 1.2;
-const DIRECT_INPUT_TOOLTIP_DURATION = 3000;
 
 const STEP_INDEX_BY_KEY = SETUP_STEPS.reduce<Record<SetupStepKey, number>>(
   (accumulator, step, index) => ({
@@ -223,7 +218,6 @@ function createSetupColorStyle(): SetupColorStyle {
     "--setup-summary-bg": COLORS.gray[100],
     "--setup-dim": createAlphaColor(COLORS.common.black, 0.6),
     "--setup-sheet-bg": COLORS.gray[50],
-    "--setup-tooltip-bg": COLORS.gray[700],
   };
 }
 
@@ -247,6 +241,7 @@ export default function SetupFlow() {
   );
   const [isComplete, setIsComplete] = useState(false);
   const [isEditingAfterComplete, setIsEditingAfterComplete] = useState(false);
+  const [hasOpenedEditSheet, setHasOpenedEditSheet] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isDirectInputTooltipVisible, setIsDirectInputTooltipVisible] =
     useState(true);
@@ -275,16 +270,9 @@ export default function SetupFlow() {
     };
   }, [stationKeyword]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setIsDirectInputTooltipVisible(false);
-    }, DIRECT_INPUT_TOOLTIP_DURATION);
-
-    return () => window.clearTimeout(timer);
-  }, []);
-
   const goToStep = (stepKey: SetupStepKey) => {
     if (isComplete) {
+      setHasOpenedEditSheet(true);
       setIsEditingAfterComplete(true);
     }
 
@@ -340,12 +328,18 @@ export default function SetupFlow() {
             isComplete={isComplete}
             maxReachedIndex={maxReachedIndex}
             onSummaryClick={goToStep}
+            showEditTooltip={!hasOpenedEditSheet}
             values={values}
           />
         </section>
 
         {isEditingAfterComplete && (
-          <div className="absolute inset-0 z-20 bg-[var(--setup-dim)]" />
+          <button
+            aria-label="수정 바텀시트 닫기"
+            className="absolute inset-0 z-20 bg-[var(--setup-dim)]"
+            onClick={() => setIsEditingAfterComplete(false)}
+            type="button"
+          />
         )}
 
         {!isComplete && (
@@ -364,15 +358,25 @@ export default function SetupFlow() {
               onNoMatter={() =>
                 handleNoMatter(activeStepKey, setValues, goToNextStep)
               }
-              onStationKeywordChange={setStationKeyword}
+              onStationKeywordChange={(keyword) => {
+                setStationKeyword(keyword);
+                setValues((currentValues) => ({
+                  ...currentValues,
+                  targetStation: null,
+                }));
+              }}
               onStationSelect={(station) => {
                 setValues((currentValues) => ({
                   ...currentValues,
-                  targetStation: station,
+                  targetStation:
+                    currentValues.targetStation?.station_id ===
+                    station.station_id
+                      ? null
+                      : station,
                 }));
-                setStationKeyword(station.station_name.replace(/역$/, ""));
               }}
               onValuesChange={setValues}
+              onDirectInputInteract={() => setIsDirectInputTooltipVisible(false)}
               shouldShowDirectInputTooltip={
                 activeStepKey === "depositBudget" && isDirectInputTooltipVisible
               }
@@ -412,13 +416,22 @@ export default function SetupFlow() {
                   setIsEditingAfterComplete(false),
                 )
               }
-              onStationKeywordChange={setStationKeyword}
+              onStationKeywordChange={(keyword) => {
+                setStationKeyword(keyword);
+                setValues((currentValues) => ({
+                  ...currentValues,
+                  targetStation: null,
+                }));
+              }}
               onStationSelect={(station) => {
                 setValues((currentValues) => ({
                   ...currentValues,
-                  targetStation: station,
+                  targetStation:
+                    currentValues.targetStation?.station_id ===
+                    station.station_id
+                      ? null
+                      : station,
                 }));
-                setStationKeyword(station.station_name.replace(/역$/, ""));
               }}
               onValuesChange={setValues}
               stationKeyword={stationKeyword}
@@ -433,13 +446,21 @@ export default function SetupFlow() {
       <DesktopSetupFlow
         isSaving={isSaving}
         onSave={saveSetup}
-        onStationKeywordChange={setStationKeyword}
+        onStationKeywordChange={(keyword) => {
+          setStationKeyword(keyword);
+          setValues((currentValues) => ({
+            ...currentValues,
+            targetStation: null,
+          }));
+        }}
         onStationSelect={(station) => {
           setValues((currentValues) => ({
             ...currentValues,
-            targetStation: station,
+            targetStation:
+              currentValues.targetStation?.station_id === station.station_id
+                ? null
+                : station,
           }));
-          setStationKeyword(station.station_name.replace(/역$/, ""));
         }}
         onValuesChange={setValues}
         stationKeyword={stationKeyword}
@@ -629,7 +650,11 @@ function DesktopNumericSection({
   value,
 }: DesktopNumericSectionProps) {
   return (
-    <section className="flex flex-col gap-6">
+    <section
+      className="flex scroll-mt-10 flex-col gap-6"
+      id={`setup-question-${step.key}`}
+      tabIndex={-1}
+    >
       <DesktopQuestionHeader step={step} />
       <div className="flex flex-col gap-3">
         <DesktopPresetRow
@@ -671,7 +696,7 @@ interface DesktopStationSectionProps {
  * @param {DesktopStationSectionProps} props - 데스크탑 역 검색 섹션 속성입니다.
  * @returns {JSX.Element} - 데스크탑 기준 역 검색 섹션입니다.
  * @example <DesktopStationSection keyword="수유" results={stations} />
- * @note 자동완성 결과는 input 아래에 표시해 서버 연동 전에도 확인할 수 있게 합니다.
+ * @note 최대 5행 높이에서 전체 결과를 스크롤하며 선택합니다.
  * @author 목소연
  */
 function DesktopStationSection({
@@ -683,107 +708,42 @@ function DesktopStationSection({
   selectedStation,
   step,
 }: DesktopStationSectionProps) {
-  const [isFocused, setIsFocused] = useState(false);
-  const [resultViewState, setResultViewState] = useState({
-    keyword,
-    visibleCount: DESKTOP_STATION_VISIBLE_COUNT,
-  });
-  const visibleCount =
-    resultViewState.keyword === keyword
-      ? resultViewState.visibleCount
-      : DESKTOP_STATION_VISIBLE_COUNT;
-  const shouldShowResults = isFocused || Boolean(keyword || selectedStation);
-  const shouldShowMoreButton = results.length > visibleCount;
-  const visibleResults = results.slice(0, visibleCount);
-  const handleResultsBlur = (event: FocusEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) {
-      setIsFocused(false);
-    }
-  };
-
   return (
-    <section className="flex flex-col gap-6">
+    <section
+      className="flex scroll-mt-10 flex-col gap-6"
+      id={`setup-question-${step.key}`}
+      tabIndex={-1}
+    >
       <DesktopQuestionHeader step={step} />
-      <div className="flex flex-col gap-3" onBlur={handleResultsBlur}>
-        <div>
-          <DesktopNoMatterButton onClick={onNoMatter} />
-        </div>
-        <Input
-          className="max-w-none"
-          onChange={(event) => onKeywordChange(event.target.value)}
-          onClear={() => onKeywordChange("")}
-          onFocus={() => setIsFocused(true)}
-          placeholder="수유"
-          state={keyword || selectedStation ? "focus" : "default"}
-          suffix="역"
-          value={keyword}
-        />
-        {shouldShowResults && results.length > 0 && (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-lg bg-[var(--setup-bg)] px-2 py-2 shadow-[0_4px_16px_rgb(0_0_0/0.08)]">
-            <div className="flex w-full flex-col items-start">
-              {visibleResults.map((station) => (
-                <button
-                  className="flex h-11 w-full items-center justify-between gap-3 rounded-md px-2 text-left transition-colors hover:bg-[var(--setup-summary-bg)]"
-                  key={station.station_id}
-                  onClick={() => {
-                    onStationSelect(station);
-                    setIsFocused(false);
-                  }}
-                  type="button"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="flex -space-x-0.5">
-                      {station.lines.map((line) => (
-                        <StationTag
-                          className="border-[1.5px] border-[var(--setup-bg)]"
-                          key={`${station.station_id}-${line}`}
-                          line={line}
-                        />
-                      ))}
-                    </span>
-                    <span className="truncate typo-body1-r-15">
-                      {station.station_name}
-                    </span>
-                  </span>
-                  {station.distance_km != null && (
-                    <span className="shrink-0 typo-body1-r-15">
-                      {station.distance_km.toFixed(1)} km
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-            {shouldShowMoreButton && (
-              <Button
-                leftIcon={null}
-                onClick={() =>
-                  setResultViewState({
-                    keyword,
-                    visibleCount: Math.min(
-                      visibleCount + DESKTOP_STATION_VISIBLE_COUNT,
-                      results.length,
-                    ),
-                  })
-                }
-                rightIcon={
-                  <IcBottom
-                    aria-hidden="true"
-                    className="size-3"
-                    height={12}
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={MORE_ICON_STROKE_WIDTH}
-                    width={12}
-                  />
-                }
-                size="s"
-                variant="outline"
-              >
-                더보기
-              </Button>
-            )}
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <div className="flex h-11 items-center">
+            <DesktopNoMatterButton onClick={onNoMatter} />
           </div>
+          <div className="pb-2">
+            <Input
+              className="max-w-none"
+              onChange={(event) => onKeywordChange(event.target.value)}
+              onClear={() => onKeywordChange("")}
+              placeholder="수유"
+              state={keyword || selectedStation ? "focus" : "default"}
+              suffix="역"
+              value={
+                selectedStation
+                  ? selectedStation.station_name.replace(/역$/, "")
+                  : keyword
+              }
+            />
+          </div>
+        </div>
+        {results.length > 0 && (
+          <StationSearchResults
+            key={keyword}
+            variant="desktop"
+            results={results}
+            selectedStationId={selectedStation?.station_id}
+            onStationSelect={onStationSelect}
+          />
         )}
       </div>
     </section>
@@ -806,7 +766,7 @@ interface DesktopQuestionHeaderProps {
 function DesktopQuestionHeader({ step }: DesktopQuestionHeaderProps) {
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="typo-head1-m-24">{step.title}</h1>
+      <h1 className="typo-head2-m-20">{step.title}</h1>
       <p className="typo-body1-r-15 text-[var(--setup-muted)]">
         {step.description}
       </p>
@@ -837,14 +797,16 @@ function DesktopPresetRow({
   return (
     <div className="flex h-11 items-center gap-4">
       <DesktopNoMatterButton onClick={onNoMatter} />
-      <span className="h-6 w-px bg-[var(--setup-progress-track)]" />
+      <span aria-hidden="true" className="relative w-0 shrink-0 self-stretch">
+        <IcChipDivider className="absolute top-0 -left-[0.5px] h-full w-px" />
+      </span>
       <div className="flex gap-2">
         {presets.map((preset) => (
           <TagButton
             key={preset.label}
             label={preset.label}
             onClick={() => onPresetClick(preset.amount)}
-            size="s"
+            size="xl_v1"
             state="on"
           />
         ))}
@@ -863,18 +825,12 @@ interface DesktopNoMatterButtonProps {
  * @param {DesktopNoMatterButtonProps} props - 클릭 핸들러입니다.
  * @returns {JSX.Element} - 데스크탑 상관없음 태그 버튼입니다.
  * @example <DesktopNoMatterButton onClick={handleNoMatter} />
- * @note 모바일 outline Button보다 작은 pill 형태라 데스크탑 섹션 내부 전용으로 둡니다.
+ * @note 공통 TagButton의 outline 칩과 44px 클릭 영역을 사용합니다.
  * @author 목소연
  */
 function DesktopNoMatterButton({ onClick }: DesktopNoMatterButtonProps) {
   return (
-    <button
-      className="flex h-8 items-center justify-center rounded-[44px] border border-[var(--setup-muted)] bg-[var(--setup-bg)] px-3 py-1.5 text-[var(--setup-muted)] transition-colors hover:bg-[var(--setup-summary-bg)] active:bg-[var(--setup-progress-track)] typo-body1-r-15"
-      onClick={onClick}
-      type="button"
-    >
-      상관없음
-    </button>
+    <TagButton label="상관없음" onClick={onClick} size="xl_v2" state="on" />
   );
 }
 
@@ -907,7 +863,18 @@ function DesktopSummaryPanel({
             key={step.key}
           >
             <span className="shrink-0">{step.label}</span>
-            <SummaryValue isActive={false} step={step} values={values} />
+            <button
+              aria-label={`${step.label} 질문으로 이동`}
+              className="flex h-11 items-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pri-500"
+              onClick={() => {
+                const question = document.getElementById(`setup-question-${step.key}`);
+                question?.focus({ preventScroll: true });
+                question?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              type="button"
+            >
+              <SummaryValue isActive={false} step={step} values={values} />
+            </button>
           </div>
         ))}
       </div>
@@ -956,6 +923,7 @@ function SetupProgressBar({ maxReachedIndex }: SetupProgressBarProps) {
 }
 
 interface SetupSummaryProps {
+  showEditTooltip: boolean;
   activeStepKey: SetupStepKey;
   isComplete: boolean;
   maxReachedIndex: number;
@@ -973,6 +941,7 @@ interface SetupSummaryProps {
  * @author 목소연
  */
 function SetupSummary({
+  showEditTooltip,
   activeStepKey,
   isComplete,
   maxReachedIndex,
@@ -1004,8 +973,8 @@ function SetupSummary({
         </button>
       ))}
 
-      {isComplete && (
-        <div className="absolute right-4 top-[236px]">
+      {isComplete && showEditTooltip && (
+        <div className="absolute right-4 top-[calc(100%-1px)]">
           <SetupEditCallout content="항목을 터치해서 수정할 수 있어요." />
         </div>
       )}
@@ -1044,7 +1013,7 @@ function SummaryValue({ isActive, step, values }: SummaryValueProps) {
         <span className="flex -space-x-0.5">
           {values.targetStation.lines.map((line) => (
             <StationTag
-              className="border-[1.5px] border-[var(--setup-summary-bg)]"
+              className="[--station-tag-surface:var(--setup-summary-bg)]"
               key={`${values.targetStation?.station_id}-${line}`}
               line={line}
             />
@@ -1070,6 +1039,7 @@ interface SetupStepPanelProps {
   stationResults: StationSearchResult[];
   submitLabel?: string;
   shouldShowDirectInputTooltip?: boolean;
+  onDirectInputInteract?: () => void;
   onNext: () => void;
   onNoMatter: () => void;
   onStationKeywordChange: (keyword: string) => void;
@@ -1087,6 +1057,7 @@ interface SetupStepPanelProps {
  * @author 목소연
  */
 function SetupStepPanel({
+  onDirectInputInteract,
   activeStepKey,
   onNext,
   onNoMatter,
@@ -1113,6 +1084,7 @@ function SetupStepPanel({
 
       {numericStep && (
         <NumericSetupInput
+          onDirectInputInteract={onDirectInputInteract}
           onPresetClick={(amount) =>
             onValuesChange((currentValues) =>
               setNumericValue(
@@ -1173,6 +1145,7 @@ function SetupStepPanel({
 interface NumericSetupInputProps {
   presets: NumericStepPreset[];
   shouldShowDirectInputTooltip?: boolean;
+  onDirectInputInteract?: () => void;
   suffix: string;
   value: number;
   onPresetClick: (amount: number) => void;
@@ -1189,6 +1162,7 @@ interface NumericSetupInputProps {
  * @author 목소연
  */
 function NumericSetupInput({
+  onDirectInputInteract,
   onPresetClick,
   onValueChange,
   presets,
@@ -1209,8 +1183,13 @@ function NumericSetupInput({
           />
         ))}
       </div>
-      <div className="relative w-full">
+      <div
+        className="relative w-full"
+        onPointerDownCapture={onDirectInputInteract}
+        onClickCapture={onDirectInputInteract}
+      >
         <Input
+          onFocus={onDirectInputInteract}
           idleIcon="none"
           inputMode="numeric"
           onChange={(event) =>
@@ -1233,25 +1212,18 @@ function NumericSetupInput({
  *
  * @returns {JSX.Element} - 첫 번째 셋업 step에서 직접 입력 가능함을 안내하는 말풍선입니다.
  * @example <SetupDirectInputTooltip />
- * @note 3초 자동 숨김은 부모 상태에서 제어하고, 이 컴포넌트는 동동 모션과 Tooltip 시각 규칙만 담당합니다.
+ * @note 인풋 조작 시 숨김은 부모 상태에서 제어하고, 이 컴포넌트는 Tooltip 시각 규칙만 담당합니다.
  * @author 목소연
  */
 function SetupDirectInputTooltip() {
   return (
-    <div
+    <TooltipBubble
       aria-live="polite"
-      className="pointer-events-none absolute top-full left-1/2 z-50 flex -translate-x-1/2 animate-[setup-direct-input-tooltip_1.4s_ease-in-out_infinite] flex-col items-center"
+      className="pointer-events-none absolute top-[calc(100%-9px)] left-1/2 z-50 -translate-x-1/2"
+      content="키보드로 직접 입력할 수도 있어요."
       role="tooltip"
-    >
-      <IcTooltipTail
-        aria-hidden="true"
-        className="h-[13px] w-[15px] text-[var(--setup-tooltip-bg)]"
-        focusable="false"
-      />
-      <div className="rounded-lg bg-[var(--setup-tooltip-bg)] p-3 text-white typo-body3-r-13 whitespace-nowrap">
-        직접 입력할 수도 있어요.
-      </div>
-    </div>
+      textClassName="typo-body3-r-13 whitespace-nowrap"
+    />
   );
 }
 
@@ -1280,45 +1252,26 @@ function StationSetupInput({
   selectedStation,
 }: StationSetupInputProps) {
   return (
-    <div className="grid gap-3 pb-2">
+    <div className={`grid gap-4 ${results.length === 0 ? "pb-2" : ""}`}>
       <Input
         onChange={(event) => onKeywordChange(event.target.value)}
         onClear={() => onKeywordChange("")}
         placeholder="수유"
         state={keyword || selectedStation ? "focus" : "default"}
         suffix="역"
-        value={keyword}
+        value={
+          selectedStation
+            ? selectedStation.station_name.replace(/역$/, "")
+            : keyword
+        }
       />
-      <div className="grid max-h-[132px] gap-2 overflow-y-auto pr-1 transition-[max-height] duration-300 group-data-[sheet-state=long]/bottom-sheet:max-h-[min(352px,calc(100dvh-280px))]">
-        {results.map((station) => (
-          <button
-            className="flex h-9 items-center justify-between gap-3 rounded-md px-1 text-left transition-colors hover:bg-[var(--setup-summary-bg)]"
-            key={station.station_id}
-            onClick={() => onStationSelect(station)}
-            type="button"
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="flex -space-x-0.5">
-                {station.lines.map((line) => (
-                  <StationTag
-                    className="border-[1.5px] border-[var(--setup-sheet-bg)]"
-                    key={`${station.station_id}-${line}`}
-                    line={line}
-                  />
-                ))}
-              </span>
-              <span className="truncate typo-body1-r-15">
-                {station.station_name}
-              </span>
-            </span>
-            {station.distance_km != null && (
-              <span className="shrink-0 typo-body3-r-13 text-[var(--setup-muted)]">
-                {station.distance_km.toFixed(1)} km
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+      {results.length > 0 && (
+        <StationSearchResults
+          results={results}
+          selectedStationId={selectedStation?.station_id}
+          onStationSelect={onStationSelect}
+        />
+      )}
     </div>
   );
 }
@@ -1381,12 +1334,10 @@ interface SetupEditCalloutProps {
  */
 function SetupEditCallout({ content }: SetupEditCalloutProps) {
   return (
-    <div className="flex flex-col items-end">
-      <span className="mr-9 h-0 w-0 border-x-[7px] border-b-[12px] border-x-transparent border-b-[var(--setup-tooltip-bg)]" />
-      <div className="rounded-lg bg-[var(--setup-tooltip-bg)] p-3 text-white typo-body3-r-13">
-        {content}
-      </div>
-    </div>
+    <TooltipBubble
+      arrowClassName="flex h-[15px] w-[39px] shrink-0 self-end items-end justify-center"
+      content={content}
+    />
   );
 }
 
@@ -1614,6 +1565,8 @@ function createOnboardingSaveRequest(
  * @note 숫자 step의 상관 없음은 내부적으로 0이므로 optional 필드로 생략합니다.
  * @author 목소연
  */
-function getPositiveNumberOrUndefined(value: number | null): number | undefined {
+function getPositiveNumberOrUndefined(
+  value: number | null,
+): number | undefined {
   return typeof value === "number" && value > 0 ? value : undefined;
 }

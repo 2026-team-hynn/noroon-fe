@@ -3,12 +3,14 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
   type ReactNode,
 } from "react";
+
 import { useRouter } from "next/navigation";
 
 import AppHeader from "@/components/common/AppHeader";
@@ -19,27 +21,31 @@ import CompareBar, {
 } from "@/components/common/CompareBar";
 import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
+import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
+import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
+import { TooltipBubble } from "@/components/common/Tooltip";
 import MobileHomeSideMenu from "@/components/home/MobileHomeSideMenu";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
 import RentDistributionChart from "@/components/region-detail/RentDistributionChart";
-import IcEgg from "@/src/assets/icon/ic_egg.svg";
-import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
-import IcRight from "@/src/assets/icon/ic_right.svg";
-import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
-import IcTooltipTailShort from "@/src/assets/icon/ic_tooltip_tail_short.svg";
-import IcX from "@/src/assets/icon/ic_x.svg";
+import { useCompareItems } from "@/providers/CompareItemsProvider";
 import {
   DEFAULT_MAP_CENTER,
   useMapViewport,
   type MapCenter,
 } from "@/providers/MapViewportProvider";
-import { useCompareItems } from "@/providers/CompareItemsProvider";
+import IcCompareLimit from "@/src/assets/icon/ic_compare_limit.svg";
+import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
+import IcRight16 from "@/src/assets/icon/ic_right_16.svg";
 import { COLORS } from "@/src/lib/colors";
+import {
+  getOnboardingSetup,
+  getStoredOnboardingDetail,
+} from "@/src/lib/onboarding";
 import {
   createRegionSheetData,
   getHomeMapRegions,
@@ -49,6 +55,7 @@ import {
 import { MEDIA_QUERIES } from "@/src/lib/responsive";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { clearStoredSession, getStoredSession } from "@/src/lib/session";
+import type { OnboardingDetailResponse } from "@/src/types/onboarding";
 import type {
   MapRegionFeature,
   RegionDetailResponse,
@@ -58,7 +65,6 @@ import type {
 
 interface HomeColorStyle extends CSSProperties {
   "--home-bg": string;
-  "--home-tooltip-bg": string;
   "--home-location-bg": string;
   "--home-location-dot": string;
 }
@@ -68,7 +74,7 @@ interface HomeFlowProps {
   shouldFocusRequestedRegion?: boolean;
 }
 
-const COMPARE_LIMIT_TOAST_DURATION_MS = 3000;
+const COMPARE_LIMIT_TOAST_DURATION_MS = TOAST_DURATION_MS;
 const CUSTOM_SETUP_EDIT_ROUTE = `${ROUTES.setupEdit}?next=${encodeURIComponent(
   ROUTES.customSettings,
 )}`;
@@ -107,6 +113,7 @@ interface HomeRentByHousingState {
 interface HomeRegionDetailState {
   regionCode: string;
   detail: RegionDetailResponse | null;
+  setup: OnboardingDetailResponse | null;
 }
 
 /**
@@ -150,7 +157,6 @@ function useIsDesktopViewport(): boolean | null {
 function createHomeColorStyle(): HomeColorStyle {
   return {
     "--home-bg": COLORS.common.white,
-    "--home-tooltip-bg": COLORS.gray[700],
     "--home-location-bg": "rgb(255 112 0 / 20%)",
     "--home-location-dot": COLORS.pri[900],
   };
@@ -162,12 +168,12 @@ function createHomeColorStyle(): HomeColorStyle {
  * @param {number | null} minutes - 분 단위 이동 시간입니다.
  * @returns {string} - Figma 표시 규칙에 맞춘 이동 시간 문구입니다.
  * @example formatCommuteTime(100)
- * @note 온보딩 기준 역이 없을 때는 상관없음으로 표시합니다.
+ * @note 해당 목적지의 이동 시간이 없으면 정보 없음으로 표시합니다.
  * @author 목소연
  */
 function formatCommuteTime(minutes: number | null): string {
-  if (minutes === null) {
-    return "상관없음";
+  if (minutes === null || !Number.isFinite(minutes) || minutes < 0) {
+    return "정보 없음";
   }
 
   if (minutes < 60) {
@@ -184,6 +190,62 @@ function formatCommuteTime(minutes: number | null): string {
   return `${hours}시간 ${remainingMinutes}분`;
 }
 
+function getHomeCommuteDisplay(
+  setup: OnboardingDetailResponse | null,
+  detail: RegionDetailResponse | null,
+) {
+  const stationName = setup?.target_station?.station_name?.trim();
+  const targetName =
+    stationName && !/^상관\s*없음$/.test(stationName) ? stationName : "강남역";
+  const commuteStationName = targetName.endsWith("역")
+    ? targetName
+    : `${targetName}역`;
+  const responseStationName = detail?.commute?.target_station_name?.trim();
+  const isSameStation =
+    Boolean(responseStationName) &&
+    responseStationName!.replace(/역$/, "") ===
+      commuteStationName.replace(/역$/, "");
+
+  return {
+    commuteStationName,
+    // 목적지가 확인되지 않은 지도 목록의 시간은 다른 역의 시간일 수 있으므로 쓰지 않습니다.
+    commuteMinutes: isSameStation ? (detail?.commute?.minutes ?? null) : null,
+  };
+}
+
+function useHomeRegionDetail(regionCode: string | undefined) {
+  const [state, setState] = useState<HomeRegionDetailState | null>(null);
+
+  useEffect(() => {
+    if (!regionCode) return;
+    let shouldIgnore = false;
+    const sessionId = getStoredSession()?.sessionId;
+    const storedSetup = sessionId ? getStoredOnboardingDetail(sessionId) : null;
+    const setupRequest = storedSetup
+      ? Promise.resolve(storedSetup)
+      : sessionId
+        ? getOnboardingSetup(sessionId).catch(() => null)
+        : Promise.resolve(null);
+
+    void Promise.all([
+      getRegionDetail(regionCode, sessionId).catch(() => null),
+      setupRequest,
+    ]).then(([detail, setup]) => {
+      if (!shouldIgnore) setState({ regionCode, detail, setup });
+    });
+
+    return () => {
+      shouldIgnore = true;
+    };
+  }, [regionCode]);
+
+  const current = state?.regionCode === regionCode ? state : null;
+  return {
+    regionDetail: current?.detail ?? null,
+    ...getHomeCommuteDisplay(current?.setup ?? null, current?.detail ?? null),
+  };
+}
+
 /**
  * @function getFiniteNumber
  *
@@ -194,7 +256,10 @@ function formatCommuteTime(minutes: number | null): string {
  * @note 백엔드 응답 전환 중 null 값이 그대로 UI에 노출되지 않도록 방어합니다.
  * @author 목소연
  */
-function getFiniteNumber(value: number | null | undefined, fallback: number): number {
+function getFiniteNumber(
+  value: number | null | undefined,
+  fallback: number,
+): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
@@ -207,7 +272,9 @@ function getFiniteNumber(value: number | null | undefined, fallback: number): nu
  * @note 월세가 없는 지역을 0만 원으로 표시하지 않기 위해 사용합니다.
  * @author 목소연
  */
-function getNullableFiniteNumber(value: number | null | undefined): number | null {
+function getNullableFiniteNumber(
+  value: number | null | undefined,
+): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
@@ -249,7 +316,19 @@ export default function HomeFlow({
   const addStoredCompareItem = useCompareItems((state) => state.addItem);
   const removeCompareItem = useCompareItems((state) => state.removeItem);
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
+  const [isMobileRegionSheetOpen, setIsMobileRegionSheetOpen] = useState(true);
   const [isMobileSideMenuOpen, setIsMobileSideMenuOpen] = useState(false);
+  const [isCacheToastVisible, setIsCacheToastVisible] = useState(false);
+  const [cacheToastKey, setCacheToastKey] = useState(0);
+  const cacheToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (cacheToastTimer.current !== null)
+        clearTimeout(cacheToastTimer.current);
+    },
+    [],
+  );
+  const [compareLimitToastKey, setCompareLimitToastKey] = useState(0);
   const [isCompareLimitToastVisible, setIsCompareLimitToastVisible] =
     useState(false);
   const [isTooltipVisible, setIsTooltipVisible] = useState(true);
@@ -316,7 +395,7 @@ export default function HomeFlow({
     }, COMPARE_LIMIT_TOAST_DURATION_MS);
 
     return () => window.clearTimeout(timer);
-  }, [isCompareLimitToastVisible]);
+  }, [isCompareLimitToastVisible, compareLimitToastKey]);
 
   useEffect(() => {
     if (!shouldFocusRequestedRegion || !routedSelectedRegion) {
@@ -338,9 +417,16 @@ export default function HomeFlow({
 
   const handleRegionSelect = useCallback((region: MapRegionFeature) => {
     setSelectedMapRegion(region);
+    setIsMobileRegionSheetOpen(true);
     setIgnoredRequestedRegionCode(null);
     setIsSidePanelOpen(true);
   }, []);
+
+  const handleMapBackgroundClick = useCallback(() => {
+    setSelectedMapRegion(null);
+    setIgnoredRequestedRegionCode(requestedRegionCode ?? null);
+    setIsMobileRegionSheetOpen(false);
+  }, [requestedRegionCode]);
 
   const handleSidePanelOpenChange = (open: boolean) => {
     setIsSidePanelOpen(open);
@@ -362,6 +448,7 @@ export default function HomeFlow({
     });
 
     if (!hasAdded) {
+      setCompareLimitToastKey((key) => key + 1);
       setIsCompareLimitToastVisible(true);
     }
   };
@@ -382,6 +469,13 @@ export default function HomeFlow({
   const handleMobileCacheClearClick = () => {
     clearStoredSession();
     setIsMobileSideMenuOpen(false);
+    setCacheToastKey((key) => key + 1);
+    setIsCacheToastVisible(true);
+    if (cacheToastTimer.current !== null) clearTimeout(cacheToastTimer.current);
+    cacheToastTimer.current = setTimeout(
+      () => setIsCacheToastVisible(false),
+      TOAST_DURATION_MS,
+    );
   };
 
   return (
@@ -398,6 +492,7 @@ export default function HomeFlow({
             centerUpdateKey={centerUpdateKey}
             currentLocation={currentLocation}
             isInitialLocationReady={isInitialLocationReady}
+            onBackgroundClick={handleMapBackgroundClick}
             onRegionSelect={handleRegionSelect}
             onViewportChange={updateViewport}
             regions={regions}
@@ -405,9 +500,13 @@ export default function HomeFlow({
             zoom={zoom}
           />
           <MobileHomeOverlay
+            cacheToastKey={cacheToastKey}
+            isCacheToastVisible={isCacheToastVisible}
             compareItems={compareItems}
+            compareLimitToastKey={compareLimitToastKey}
             isCompareLimitToastVisible={isCompareLimitToastVisible}
             isSideMenuOpen={isMobileSideMenuOpen}
+            isRegionSheetOpen={isMobileRegionSheetOpen}
             isTooltipVisible={isTooltipVisible}
             onCompareAdd={addCompareItem}
             onCompareClick={() => handleMobileMenuRouteClick(ROUTES.compare)}
@@ -425,10 +524,7 @@ export default function HomeFlow({
             onSearchClick={() => router.push(ROUTES.search)}
             onSideMenuClose={() => setIsMobileSideMenuOpen(false)}
             onCacheClearClick={handleMobileCacheClearClick}
-            onSheetClose={() => {
-              setSelectedMapRegion(null);
-              setIgnoredRequestedRegionCode(requestedRegionCode ?? null);
-            }}
+            onSheetClose={() => setIsMobileRegionSheetOpen(false)}
             selectedRegion={selectedRegion}
           />
         </section>
@@ -437,7 +533,7 @@ export default function HomeFlow({
       {isDesktopViewport === true && (
         <section className="flex h-full w-full">
           <MenuBar />
-          <div className="relative min-w-0 flex-1">
+          <div data-toast-map-area className="relative min-w-0 flex-1">
             <MapLayer
               center={center}
               centerUpdateKey={centerUpdateKey}
@@ -453,6 +549,7 @@ export default function HomeFlow({
             />
             <DesktopMapOverlay
               compareItems={compareItems}
+              compareLimitToastKey={compareLimitToastKey}
               isCompareLimitToastVisible={isCompareLimitToastVisible}
               isSidePanelOpen={isSidePanelOpen}
               isTooltipVisible={isTooltipVisible}
@@ -484,6 +581,7 @@ interface MapLayerProps {
   selectedRegionCode?: string;
   onViewportChange: (viewport: { center: MapCenter; zoom: number }) => void;
   onRegionSelect: (region: MapRegionFeature) => void;
+  onBackgroundClick?: () => void;
 }
 
 /**
@@ -496,6 +594,7 @@ interface MapLayerProps {
  * @author 목소연
  */
 function MapLayer({
+  onBackgroundClick,
   center,
   centerUpdateKey,
   currentLocation,
@@ -520,6 +619,7 @@ function MapLayer({
         currentLocation={currentLocation}
         initialCenter={initialCenter}
         initialPanOffsetX={initialPanOffsetX}
+        onBackgroundClick={onBackgroundClick}
         onRegionSelect={onRegionSelect}
         onViewportChange={onViewportChange}
         regions={regions}
@@ -547,7 +647,11 @@ function HomeMapLoading() {
 }
 
 interface MobileHomeOverlayProps {
+  cacheToastKey: number;
+  isCacheToastVisible: boolean;
+  isRegionSheetOpen: boolean;
   compareItems: CompareBarItem[];
+  compareLimitToastKey: number;
   isCompareLimitToastVisible: boolean;
   isSideMenuOpen: boolean;
   isTooltipVisible: boolean;
@@ -577,7 +681,11 @@ interface MobileHomeOverlayProps {
  * @author 목소연
  */
 function MobileHomeOverlay({
+  cacheToastKey,
+  isCacheToastVisible,
+  isRegionSheetOpen,
   compareItems,
+  compareLimitToastKey,
   isCompareLimitToastVisible,
   isSideMenuOpen,
   isTooltipVisible,
@@ -596,6 +704,11 @@ function MobileHomeOverlay({
   onSheetClose,
   selectedRegion,
 }: MobileHomeOverlayProps) {
+  const shouldShowRegionSheet = isRegionSheetOpen && selectedRegion !== null;
+  const { commuteStationName, commuteMinutes } = useHomeRegionDetail(
+    selectedRegion?.region_code,
+  );
+
   return (
     <>
       <div className="absolute inset-x-0 top-5 z-30">
@@ -606,6 +719,13 @@ function MobileHomeOverlay({
           onHomeSearchClick={onSearchClick}
           variant="home"
         />
+        {isTooltipVisible && (
+          <TooltipBubble
+            className="absolute right-4 top-full z-20 max-w-[calc(100%-32px)]"
+            arrowClassName="flex h-[15px] w-[39px] shrink-0 self-end items-end justify-center"
+            content="내 취향에 딱 맞는 노른자 동네를 추천 받을 수 있어요!"
+          />
+        )}
       </div>
 
       <MobileHomeSideMenu
@@ -618,57 +738,55 @@ function MobileHomeOverlay({
         onSetupEditClick={onSetupEditClick}
       />
 
-      {isTooltipVisible && (
-        <div className="absolute right-4 top-[100px] z-20 w-fit max-w-[calc(100%-32px)] animate-[setup-direct-input-tooltip_1.4s_ease-in-out_infinite] rounded-lg bg-[var(--home-tooltip-bg)] px-5 py-4 text-white typo-body3-r-13">
-          내 취향에 딱 맞는 노른자 동네를 추천 받을 수 있어요!
-          <IcTooltipTailShort
-            aria-hidden="true"
-            className="absolute -top-[15px] right-0 h-[15px] w-[39px]"
-            height={15}
-            width={39}
+      <div
+        className={`pointer-events-none absolute inset-x-4 z-50 flex flex-col items-end gap-2 ${shouldShowRegionSheet ? "bottom-[276px]" : "bottom-6"}`}
+      >
+        <div className="relative flex h-11 w-full items-center justify-end">
+          {isCacheToastVisible && (
+            <Toast
+              key={cacheToastKey}
+              className="absolute left-1/2 top-0 -translate-x-1/2"
+              message="캐시가 삭제되었어요"
+            />
+          )}
+          <FloatingActionButton
+            className="pointer-events-auto"
+            onClick={onCurrentLocationClick}
+            variant="location"
           />
         </div>
-      )}
-
-      <FloatingActionButton
-        className="absolute right-4 bottom-6 z-30"
-        onClick={onCurrentLocationClick}
-        variant="location"
-      />
-
-      {selectedRegion ? (
-        <>
-          <div className="absolute left-1/2 bottom-[276px] z-50 w-[328px] max-w-[calc(100%-32px)] -translate-x-1/2">
+        {compareItems.length > 0 && (
+          <div className="pointer-events-auto relative w-full">
             {isCompareLimitToastVisible && (
-              <CompareLimitToast className="absolute left-1/2 bottom-[55px] -translate-x-1/2" />
+              <CompareLimitToast
+                key={compareLimitToastKey}
+                className="absolute left-1/2 bottom-[60px] -translate-x-1/2"
+              />
             )}
             <CompareBar
+              className="max-w-none"
               items={compareItems}
               onCompareClick={onCompareClick}
               onRemoveItem={onRemoveCompareItem}
             />
           </div>
-          <BottomSheet
-            compareButtonLabel="비교함에 담기"
-            onClose={onSheetClose}
-            onCompareAddClick={onCompareAdd}
-            onDetailClick={onDetailClick}
-            presentation="contained"
-            region={createRegionSheetData(selectedRegion)}
-            variant="map"
-          />
-        </>
-      ) : (
-        <div className="absolute left-1/2 bottom-6 z-30 w-[328px] max-w-[calc(100%-32px)] -translate-x-1/2">
-          {isCompareLimitToastVisible && (
-            <CompareLimitToast className="absolute left-1/2 bottom-[55px] -translate-x-1/2" />
-          )}
-          <CompareBar
-            items={compareItems}
-            onCompareClick={onCompareClick}
-            onRemoveItem={onRemoveCompareItem}
-          />
-        </div>
+        )}
+      </div>
+
+      {shouldShowRegionSheet && selectedRegion && (
+        <BottomSheet
+          compareButtonLabel="비교함에 담기"
+          onClose={onSheetClose}
+          onCompareAddClick={onCompareAdd}
+          onDetailClick={onDetailClick}
+          presentation="contained"
+          region={{
+            ...createRegionSheetData(selectedRegion),
+            destinationLabel: `${commuteStationName}까지`,
+            travelTime: formatCommuteTime(commuteMinutes),
+          }}
+          variant="map"
+        />
       )}
     </>
   );
@@ -676,6 +794,7 @@ function MobileHomeOverlay({
 
 interface DesktopMapOverlayProps {
   compareItems: CompareBarItem[];
+  compareLimitToastKey: number;
   isCompareLimitToastVisible: boolean;
   isSidePanelOpen: boolean;
   isTooltipVisible: boolean;
@@ -700,6 +819,7 @@ interface DesktopMapOverlayProps {
  */
 function DesktopMapOverlay({
   compareItems,
+  compareLimitToastKey,
   isCompareLimitToastVisible,
   isSidePanelOpen,
   isTooltipVisible,
@@ -712,6 +832,55 @@ function DesktopMapOverlay({
   onSidePanelOpenChange,
   selectedRegion,
 }: DesktopMapOverlayProps) {
+  const compareBarRef = useRef<HTMLDivElement>(null);
+  const locationFabRef = useRef<HTMLDivElement>(null);
+  const [isLocationFabRaised, setIsLocationFabRaised] = useState(false);
+  const hasCompareItems = compareItems.length > 0;
+
+  useLayoutEffect(() => {
+    const compareBar = compareBarRef.current;
+    const fab = locationFabRef.current;
+    const container = compareBar?.parentElement;
+    if (!compareBar || !fab || !container) return;
+
+    let frame = 0;
+    const updatePosition = () => {
+      const gap =
+        fab.getBoundingClientRect().left -
+        compareBar.getBoundingClientRect().right;
+      setIsLocationFabRaised(hasCompareItems && gap <= 10);
+    };
+    // Follow the comparison bar while its side-panel transition is running.
+    const followTransition = () => {
+      updatePosition();
+      frame = requestAnimationFrame(followTransition);
+    };
+    const startTransition = () => {
+      cancelAnimationFrame(frame);
+      followTransition();
+    };
+    const endTransition = () => {
+      cancelAnimationFrame(frame);
+      updatePosition();
+    };
+    const observer = new ResizeObserver(updatePosition);
+    observer.observe(container);
+    observer.observe(compareBar);
+    observer.observe(fab);
+    compareBar.addEventListener("transitionrun", startTransition);
+    compareBar.addEventListener("transitionend", endTransition);
+    compareBar.addEventListener("transitioncancel", endTransition);
+    updatePosition();
+
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      compareBar.removeEventListener("transitionrun", startTransition);
+      compareBar.removeEventListener("transitionend", endTransition);
+      compareBar.removeEventListener("transitioncancel", endTransition);
+    };
+  }, [hasCompareItems, isSidePanelOpen]);
+
   return (
     <>
       <SidePanel
@@ -728,40 +897,36 @@ function DesktopMapOverlay({
       </SidePanel>
 
       {isTooltipVisible && (
-        <div className="pointer-events-none absolute left-0 top-[160px] z-40 flex animate-[setup-direct-input-tooltip_1.4s_ease-in-out_infinite] items-center">
-          <IcTooltipTail
-            aria-hidden="true"
-            className="-mr-px h-[13px] w-[15px] -rotate-90 text-[var(--home-tooltip-bg)]"
-            height={13}
-            width={15}
-          />
-          <div className="flex items-center gap-1 rounded-lg bg-[var(--home-tooltip-bg)] p-3 text-white typo-body1-r-15">
-            <IcEgg
-              aria-hidden="true"
-              className="size-6 shrink-0"
-              height={24}
-              width={24}
-            />
-            <span className="whitespace-nowrap">
-              내 취향에 딱 맞는 노른자 동네를 추천 받을 수 있어요!
-            </span>
-          </div>
-        </div>
+        <TooltipBubble
+          className="pointer-events-none absolute left-0 top-[160px] z-40"
+          content="내 취향에 딱 맞는 노른자 동네를 추천 받을 수 있어요!"
+          textClassName="typo-body1-r-15 whitespace-nowrap"
+          variant="dark-left"
+        />
       )}
 
-      <FloatingActionButton
-        className="flex size-11 items-center justify-center absolute right-5 bottom-5 z-30"
-        onClick={onCurrentLocationClick}
-        variant="location"
-      />
+      <div
+        ref={locationFabRef}
+        className={`absolute right-5 z-30 ${isLocationFabRaised ? "bottom-20" : "bottom-5"}`}
+      >
+        <FloatingActionButton
+          onClick={onCurrentLocationClick}
+          size="l"
+          variant="location"
+        />
+      </div>
 
       <div
-        className={`absolute bottom-10 z-30 w-[328px] -translate-x-1/2 transition-[left] duration-300 ease-out ${
+        ref={compareBarRef}
+        className={`absolute bottom-5 z-30 w-[328px] -translate-x-1/2 transition-[left] duration-300 ease-out ${
           isSidePanelOpen ? "left-[calc(50%+218px)]" : "left-1/2"
         }`}
       >
         {isCompareLimitToastVisible && (
-          <CompareLimitToast className="absolute left-1/2 bottom-[55px] -translate-x-1/2" />
+          <CompareLimitToast
+            key={compareLimitToastKey}
+            className="absolute left-1/2 bottom-[60px] -translate-x-1/2"
+          />
         )}
         <CompareBar
           className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_4px_rgb(0_0_0/10%)]"
@@ -784,30 +949,16 @@ interface CompareLimitToastProps {
  * @param {CompareLimitToastProps} props - 토스트 위치 조정을 위한 className입니다.
  * @returns {JSX.Element} - 비교함 최대 개수 초과 안내 토스트입니다.
  * @example <CompareLimitToast />
- * @note CompareBar보다 3px 위에 잠시 표시되는 홈 전용 안내입니다.
+ * @note CompareBar보다 8px 위에 잠시 표시되는 홈 전용 안내입니다.
  * @author 목소연
  */
 function CompareLimitToast({ className = "" }: CompareLimitToastProps) {
   return (
-    <div
-      aria-live="polite"
-      className={`pointer-events-none z-50 flex w-max items-center justify-center gap-1 rounded-lg bg-white px-10 py-3 text-gray-700 shadow-[0_0_10px_rgb(0_0_0/10%)] typo-body1-m-15 ${className}`}
-      role="status"
-    >
-      <span className="flex size-4 shrink-0 items-center justify-center">
-        <IcX
-          aria-hidden="true"
-          className="size-3 text-red-500"
-          height={12}
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={1.2}
-          width={12}
-        />
-      </span>
-      <span className="whitespace-nowrap">최대 3개까지만 비교 가능해요</span>
-    </div>
+    <Toast
+      className={className}
+      icon={<IcCompareLimit aria-hidden="true" className="shrink-0" />}
+      message="최대 3개까지만 비교 가능해요"
+    />
   );
 }
 
@@ -907,12 +1058,8 @@ function HomeSidePanelRegionSummary({
     useState<HousingType>("연립다세대");
   const [rentByHousingState, setRentByHousingState] =
     useState<HomeRentByHousingState | null>(null);
-  const [regionDetailState, setRegionDetailState] =
-    useState<HomeRegionDetailState | null>(null);
-  const regionDetail =
-    regionDetailState?.regionCode === region.region_code
-      ? regionDetailState.detail
-      : null;
+  const { regionDetail, commuteStationName, commuteMinutes } =
+    useHomeRegionDetail(region.region_code);
   const rentByHousingType =
     regionDetail?.rent_by_housing_type ??
     (rentByHousingState?.regionCode === region.region_code
@@ -922,52 +1069,12 @@ function HomeSidePanelRegionSummary({
   const regionAverageMonthlyRent = getNullableFiniteNumber(
     regionDetail?.average_monthly_rent ?? region.average_monthly_rent,
   );
-  const commuteMinutes = regionDetail?.commute
-    ? regionDetail.commute.minutes
-    : region.commute_minutes;
-  const commuteStationName =
-    regionDetail?.commute?.target_station_name ?? "설정한 역";
   const nearbyStation = regionDetail?.nearby_stations[0] ?? null;
   const rentDistributions = getHomeRentDistributions(
     regionAverageMonthlyRent,
     rentByHousingType,
   );
   const selectedRentDistribution = rentDistributions[selectedHousingType];
-
-  useEffect(() => {
-    let shouldIgnore = false;
-
-    const loadRegionDetail = async () => {
-      const storedSession = getStoredSession();
-
-      try {
-        const response = await getRegionDetail(
-          region.region_code,
-          storedSession?.sessionId,
-        );
-
-        if (!shouldIgnore) {
-          setRegionDetailState({
-            regionCode: region.region_code,
-            detail: response,
-          });
-        }
-      } catch {
-        if (!shouldIgnore) {
-          setRegionDetailState({
-            regionCode: region.region_code,
-            detail: null,
-          });
-        }
-      }
-    };
-
-    void loadRegionDetail();
-
-    return () => {
-      shouldIgnore = true;
-    };
-  }, [region.region_code]);
 
   useEffect(() => {
     let shouldIgnore = false;
@@ -1004,18 +1111,25 @@ function HomeSidePanelRegionSummary({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-2 pb-5">
+      <ListScrollArea
+        className="flex-1 px-4 pt-2 pb-5"
+        contentClassName="flex flex-col gap-6"
+      >
         <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-baseline gap-2">
-                <h2 className="truncate typo-head1-sb-24">
-                  {regionDetail?.region_name ?? region.region_name}
-                </h2>
-                <span className="shrink-0 text-gray-900 typo-body1-r-15">
-                  {regionDetail?.sigungu_name ?? region.sigungu_name}
-                </span>
-              </div>
-            <EggScore className="shrink-0" score={Math.round(regionScore)} />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-baseline gap-2">
+              <h2 className="truncate typo-head1-sb-24">
+                {regionDetail?.region_name ?? region.region_name}
+              </h2>
+              <span className="shrink-0 text-gray-900 typo-body1-r-15">
+                {regionDetail?.sigungu_name ?? region.sigungu_name}
+              </span>
+            </div>
+            <EggScore
+              className="shrink-0"
+              score={Math.round(regionScore)}
+              variant="desktop"
+            />
           </div>
 
           <div className="flex flex-col gap-1">
@@ -1038,20 +1152,20 @@ function HomeSidePanelRegionSummary({
             {HOUSING_TYPES.map((housingType) => (
               <TagButton
                 aria-pressed={selectedHousingType === housingType}
-                className="h-8"
+                appearance="filled"
                 key={housingType}
                 label={housingType}
                 onClick={() => setSelectedHousingType(housingType)}
-                size="s"
+                size="l"
                 state={selectedHousingType === housingType ? "on" : "off"}
               />
             ))}
           </div>
-          <div className="flex items-center gap-4 text-black typo-caption1-r-11">
-              <span className="flex items-center gap-1">
-                <span className="size-3 rounded-full bg-pri-500" />
+          <div className="flex items-center gap-4 text-black typo-body1-r-15">
+            <span className="flex items-center gap-1">
+              <span className="size-3 rounded-full bg-pri-500" />
               {regionDetail?.region_name ?? region.region_name} 평균
-              </span>
+            </span>
             <span className="flex items-center gap-1">
               <span className="size-3 rounded-full bg-gray-600" />
               서울시 평균
@@ -1064,7 +1178,7 @@ function HomeSidePanelRegionSummary({
             variant="white"
           />
         </section>
-      </div>
+      </ListScrollArea>
 
       <div className="flex shrink-0 gap-2 bg-white px-4 pt-3 pb-5">
         <Button
@@ -1081,18 +1195,7 @@ function HomeSidePanelRegionSummary({
           className="min-w-0 flex-1"
           leftIcon={null}
           onClick={onDetailClick}
-          rightIcon={
-            <IcRight
-              aria-hidden="true"
-              className="size-4"
-              height={16}
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={1.2}
-              width={16}
-            />
-          }
+          rightIcon={<IcRight16 aria-hidden="true" className="shrink-0" />}
           size="l"
           variant="pri"
         >
@@ -1131,7 +1234,7 @@ function NearbyStationPill({ station }: NearbyStationPillProps) {
         <span className="flex shrink-0 items-center">
           {station.lines.map((line, index) => (
             <StationTag
-              className={`border-[1.5px] border-gray-100 ${
+              className={`[--station-tag-surface:var(--color-gray-100)] ${
                 index === 0 ? "-mr-0.5" : ""
               }`}
               key={`${station.station_id}-${line}`}
@@ -1139,9 +1242,7 @@ function NearbyStationPill({ station }: NearbyStationPillProps) {
             />
           ))}
         </span>
-        <span className="shrink-0 typo-body1-r-15">
-          {station.station_name}
-        </span>
+        <span className="shrink-0 typo-body1-r-15">{station.station_name}</span>
       </span>
     </span>
   );

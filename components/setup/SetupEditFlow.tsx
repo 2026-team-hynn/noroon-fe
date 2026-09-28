@@ -3,29 +3,36 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type Dispatch,
-  type FocusEvent,
   type ReactNode,
   type SetStateAction,
 } from "react";
-import { useRouter } from "next/navigation";
+
+import { useRouter, useSearchParams } from "next/navigation";
 
 import AppHeader from "@/components/common/AppHeader";
 import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
+import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
+import PageError from "@/components/common/PageError";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
-import IcBottom from "@/src/assets/icon/ic_bottom.svg";
+import StationSearchResults from "@/components/setup/StationSearchResults";
+import IcChipDivider from "@/src/assets/icon/ic_chip_divider.svg";
+import { ApiError } from "@/src/lib/api";
+import { COLORS } from "@/src/lib/colors";
 import {
   getOnboardingSetup,
+  getStoredOnboardingDetail,
+  saveOnboardingSetup,
   searchStations,
   updateOnboardingSetup,
 } from "@/src/lib/onboarding";
-import { COLORS } from "@/src/lib/colors";
 import { ROUTES } from "@/src/lib/routes";
 import {
   createGuestSession,
@@ -34,6 +41,7 @@ import {
 } from "@/src/lib/session";
 import type {
   OnboardingDetailResponse,
+  OnboardingSaveRequest,
   OnboardingUpdateRequest,
   StationSearchResult,
 } from "@/src/types/onboarding";
@@ -160,9 +168,6 @@ const COMMUTE_PRESETS: NumericStepPreset[] = [
   { label: "+ 60분", amount: 60 },
 ];
 
-const DESKTOP_STATION_VISIBLE_COUNT = 5;
-const MORE_ICON_STROKE_WIDTH = 1.2;
-
 /**
  * @function createAlphaColor
  *
@@ -213,6 +218,9 @@ function createSetupEditColorStyle(): SetupEditColorStyle {
  */
 export default function SetupEditFlow() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextRoute = resolveSetupEditNextRoute(searchParams.get("next"));
+  const isRecommendationFlow = nextRoute === ROUTES.customSettings;
   const setupEditColorStyle = createSetupEditColorStyle();
   const [values, setValues] = useState<SetupEditValues>(DEFAULT_VALUES);
   const [activeStepKey, setActiveStepKey] = useState<SetupEditStepKey | null>(
@@ -228,12 +236,19 @@ export default function SetupEditFlow() {
   );
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const savedRequestRef = useRef<string | null>(null);
+  const [requestError, setRequestError] = useState<"load" | "save" | null>(
+    null,
+  );
   const activeStep = useMemo(
     () => SETUP_EDIT_STEPS.find((step) => step.key === activeStepKey) ?? null,
     [activeStepKey],
   );
   const bottomSheetStyle: BottomSheetSetupEditStyle = {
-    "--bottom-sheet-bg": "var(--setup-edit-sheet-bg)",
+    "--bottom-sheet-bg":
+      activeStepKey === "targetStation"
+        ? COLORS.gray[50]
+        : "var(--setup-edit-sheet-bg)",
   };
 
   useEffect(() => {
@@ -241,20 +256,51 @@ export default function SetupEditFlow() {
 
     const loadSetup = async () => {
       const storedSession = getStoredSession();
-      const resolvedSession = storedSession ?? (await createGuestSession());
+      let resolvedSession = storedSession ?? (await createGuestSession());
 
       if (!storedSession) {
         setStoredSession(resolvedSession);
       }
 
-      const setup = await getOnboardingSetup(resolvedSession.sessionId);
+      let setup: OnboardingDetailResponse;
+      try {
+        setup = await getOnboardingSetup(resolvedSession.sessionId);
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.code !== "SESSION_NOT_FOUND")
+          throw error;
+        const previousSetup = getStoredOnboardingDetail(
+          resolvedSession.sessionId,
+        );
+        const newSession = await createGuestSession();
+        const restoredRequest: OnboardingSaveRequest = {
+          session_id: newSession.sessionId,
+          deposit_budget: previousSetup?.deposit_budget,
+          monthly_budget: previousSetup?.monthly_budget,
+          residence_period_months: previousSetup?.residence_period_months,
+          target_station_id: previousSetup?.target_station?.station_id,
+          target_station_name: previousSetup?.target_station?.station_name,
+          max_commute_minutes: previousSetup?.max_commute_minutes,
+        };
+        await saveOnboardingSetup(restoredRequest);
+        setStoredSession(newSession);
+        resolvedSession = newSession;
+        setup = getStoredOnboardingDetail(newSession.sessionId) ?? {
+          session_id: newSession.sessionId,
+          created_at: newSession.createdAt,
+          updated_at: newSession.createdAt,
+        };
+      }
 
       if (!isMounted) {
         return;
       }
 
       setSessionId(resolvedSession.sessionId);
-      setValues(createSetupEditValues(setup));
+      const loadedValues = createSetupEditValues(setup);
+      savedRequestRef.current = JSON.stringify(
+        createOnboardingUpdateRequest(loadedValues),
+      );
+      setValues(loadedValues);
       setStationKeyword(
         setup.target_station?.station_name.replace(/역$/, "") ?? "",
       );
@@ -267,6 +313,7 @@ export default function SetupEditFlow() {
       }
 
       setIsLoading(false);
+      setRequestError("load");
     });
 
     return () => {
@@ -293,12 +340,20 @@ export default function SetupEditFlow() {
       return;
     }
 
+    setRequestError(null);
     setIsSaving(true);
-    await updateOnboardingSetup(
-      sessionId,
-      createOnboardingUpdateRequest(values),
-    );
-    router.push(resolveSetupEditNextRoute(getSetupEditNextParam()));
+    try {
+      const request = createOnboardingUpdateRequest(values);
+      if (JSON.stringify(request) !== savedRequestRef.current) {
+        await updateOnboardingSetup(sessionId, request);
+        savedRequestRef.current = JSON.stringify(request);
+      }
+      router.push(nextRoute);
+    } catch {
+      setRequestError("save");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleNoMatter = () => {
@@ -323,67 +378,83 @@ export default function SetupEditFlow() {
     setSheetState("default");
   };
 
+  if (requestError) {
+    return (
+      <PageError
+        activeItem={isRecommendationFlow ? "recommend" : "home"}
+        theme="light"
+        onRetry={
+          requestError === "save"
+            ? () => void handleSave()
+            : () => window.location.reload()
+        }
+      />
+    );
+  }
+
   return (
     <main
       className="min-h-dvh bg-[var(--setup-edit-bg)] text-[var(--setup-edit-text)]"
       style={setupEditColorStyle}
     >
-      <section className="relative flex h-dvh w-full flex-col overflow-hidden desktop:hidden">
-        <AppHeader
-          className="px-3 desktop:px-3"
-          onBackClick={() => router.back()}
-          variant="none"
-        />
+      <section className="relative flex h-dvh w-full flex-col justify-between overflow-hidden desktop:hidden">
+        <ListScrollArea
+          className="min-h-0 w-full"
+          contentClassName="flex flex-col gap-2"
+        >
+          <AppHeader onBackClick={() => router.back()} variant="none" />
 
-        <div className="flex min-h-0 flex-1 flex-col px-5 pb-24 pt-3 desktop:px-6">
-          {isLoading ? (
-            <p className="mt-12 text-center typo-body1-r-15 text-[var(--setup-edit-muted)]">
-              설정 정보를 불러오는 중입니다.
-            </p>
-          ) : (
-            <>
-              <div className="grid gap-2">
-                <h1 className="typo-head2-sb-20 text-[var(--setup-edit-primary)]">
-                  나의 노른자 동네 조건 수정
-                </h1>
-                <p className="typo-caption1-r-11 text-[var(--setup-edit-muted)]">
-                  수정하고 싶은 항목을 터치해서 조건을 바꿀 수 있어요.
-                </p>
-              </div>
+          <div className="flex w-full shrink-0 flex-col gap-5">
+            {isLoading ? (
+              <p className="mt-12 text-center typo-body1-r-15 text-[var(--setup-edit-muted)]">
+                설정 정보를 불러오는 중입니다.
+              </p>
+            ) : (
+              <>
+                <div className="grid gap-1 px-4">
+                  <h1 className="typo-head1-m-24 text-pri-800">
+                    나만의 노른자 동네 조건
+                  </h1>
+                  <p className="typo-body1-r-15 text-[var(--setup-edit-muted)]">
+                    수정하고 싶은 항목은 클릭해 변경할 수 있어요.
+                  </p>
+                </div>
 
-              <div className="mt-8 grid gap-4">
-                {SUMMARY_STEP_KEYS.map((stepKey) => {
-                  const step = getSetupEditStep(stepKey);
+                <div className="grid gap-0">
+                  {SUMMARY_STEP_KEYS.map((stepKey) => {
+                    const step = getSetupEditStep(stepKey);
 
-                  return (
-                    <SetupEditSummaryRow
-                      key={step.key}
-                      label={step.label}
-                      onClick={() => handleEditStepClick(step.key)}
-                      value={formatSummaryValue(step.key, values)}
-                    >
-                      {step.key === "targetStation" && values.targetStation && (
-                        <span className="flex -space-x-0.5">
-                          {values.targetStation.lines
-                            .slice(0, 2)
-                            .map((line) => (
-                              <StationTag
-                                className="border-[1.5px] border-[var(--setup-edit-row-bg)]"
-                                key={`${values.targetStation?.station_id}-${line}`}
-                                line={line}
-                              />
-                            ))}
-                        </span>
-                      )}
-                    </SetupEditSummaryRow>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
+                    return (
+                      <SetupEditSummaryRow
+                        key={step.key}
+                        label={step.label}
+                        onClick={() => handleEditStepClick(step.key)}
+                        value={formatSummaryValue(step.key, values)}
+                      >
+                        {step.key === "targetStation" &&
+                          values.targetStation && (
+                            <span className="flex -space-x-0.5">
+                              {values.targetStation.lines
+                                .slice(0, 2)
+                                .map((line) => (
+                                  <StationTag
+                                    className="[--station-tag-surface:var(--color-gray-100)]"
+                                    key={`${values.targetStation?.station_id}-${line}`}
+                                    line={line}
+                                  />
+                                ))}
+                            </span>
+                          )}
+                      </SetupEditSummaryRow>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        </ListScrollArea>
 
-        <div className="absolute inset-x-0 bottom-0 z-10 bg-[linear-gradient(180deg,rgb(255_255_255/0),var(--setup-edit-bg)_24px)] px-5 pb-6 pt-8 desktop:px-6">
+        <div className="flex w-full shrink-0 flex-col px-4 pb-6">
           <Button
             className="w-full"
             isDisabled={isLoading || isSaving}
@@ -394,7 +465,7 @@ export default function SetupEditFlow() {
             state={isSaving ? "progress" : "default"}
             variant="pri"
           >
-            저장
+            {isRecommendationFlow ? "다음" : "저장"}
           </Button>
         </div>
 
@@ -421,13 +492,22 @@ export default function SetupEditFlow() {
                 activeStepKey={activeStep.key}
                 onClose={handleBottomSheetClose}
                 onNoMatter={handleNoMatter}
-                onStationKeywordChange={setStationKeyword}
+                onStationKeywordChange={(keyword) => {
+                  setStationKeyword(keyword);
+                  setValues((currentValues) => ({
+                    ...currentValues,
+                    targetStation: null,
+                  }));
+                }}
                 onStationSelect={(station) => {
                   setValues((currentValues) => ({
                     ...currentValues,
-                    targetStation: station,
+                    targetStation:
+                      currentValues.targetStation?.station_id ===
+                      station.station_id
+                        ? null
+                        : station,
                   }));
-                  setStationKeyword(station.station_name.replace(/역$/, ""));
                 }}
                 onValuesChange={setValues}
                 stationKeyword={stationKeyword}
@@ -440,19 +520,28 @@ export default function SetupEditFlow() {
         )}
       </section>
       <DesktopSetupEditFlow
+        ctaLabel={isRecommendationFlow ? "다음" : "완료"}
         isLoading={isLoading}
         isSaving={isSaving}
         onNoMatter={(stepKey) =>
           setValues((currentValues) => setNoMatterValue(currentValues, stepKey))
         }
         onSave={handleSave}
-        onStationKeywordChange={setStationKeyword}
+        onStationKeywordChange={(keyword) => {
+          setStationKeyword(keyword);
+          setValues((currentValues) => ({
+            ...currentValues,
+            targetStation: null,
+          }));
+        }}
         onStationSelect={(station) => {
           setValues((currentValues) => ({
             ...currentValues,
-            targetStation: station,
+            targetStation:
+              currentValues.targetStation?.station_id === station.station_id
+                ? null
+                : station,
           }));
-          setStationKeyword(station.station_name.replace(/역$/, ""));
         }}
         onValuesChange={setValues}
         stationKeyword={stationKeyword}
@@ -464,6 +553,7 @@ export default function SetupEditFlow() {
 }
 
 interface DesktopSetupEditFlowProps {
+  ctaLabel: string;
   isLoading: boolean;
   isSaving: boolean;
   stationKeyword: string;
@@ -486,6 +576,7 @@ interface DesktopSetupEditFlowProps {
  * @author 목소연
  */
 function DesktopSetupEditFlow({
+  ctaLabel,
   isLoading,
   isSaving,
   onNoMatter,
@@ -605,6 +696,7 @@ function DesktopSetupEditFlow({
               />
             </div>
             <DesktopSetupEditSummaryPanel
+              ctaLabel={ctaLabel}
               isSaving={isSaving}
               onSave={onSave}
               values={values}
@@ -687,7 +779,7 @@ interface DesktopSetupEditStationSectionProps {
  * @param {DesktopSetupEditStationSectionProps} props - 데스크탑 역 검색 수정 속성입니다.
  * @returns {JSX.Element} - 데스크탑 기준 역 수정 섹션입니다.
  * @example <DesktopSetupEditStationSection keyword="잠실" results={stations} />
- * @note 결과가 많을 때는 더보기 버튼으로 5개씩 추가 표시합니다.
+ * @note 최대 5행 높이에서 전체 결과를 스크롤하며 선택합니다.
  * @author 목소연
  */
 function DesktopSetupEditStationSection({
@@ -699,107 +791,38 @@ function DesktopSetupEditStationSection({
   selectedStation,
   step,
 }: DesktopSetupEditStationSectionProps) {
-  const [isFocused, setIsFocused] = useState(false);
-  const [resultViewState, setResultViewState] = useState({
-    keyword,
-    visibleCount: DESKTOP_STATION_VISIBLE_COUNT,
-  });
-  const visibleCount =
-    resultViewState.keyword === keyword
-      ? resultViewState.visibleCount
-      : DESKTOP_STATION_VISIBLE_COUNT;
-  const shouldShowResults = isFocused || Boolean(keyword || selectedStation);
-  const shouldShowMoreButton = results.length > visibleCount;
-  const visibleResults = results.slice(0, visibleCount);
-  const handleResultsBlur = (event: FocusEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) {
-      setIsFocused(false);
-    }
-  };
-
   return (
     <section className="flex flex-col gap-6">
       <DesktopSetupEditQuestionHeader step={step} />
-      <div className="flex flex-col gap-3" onBlur={handleResultsBlur}>
-        <div>
-          <DesktopSetupEditNoMatterButton onClick={onNoMatter} />
-        </div>
-        <Input
-          className="max-w-none"
-          onChange={(event) => onKeywordChange(event.target.value)}
-          onClear={() => onKeywordChange("")}
-          onFocus={() => setIsFocused(true)}
-          placeholder="수유"
-          state={keyword || selectedStation ? "focus" : "default"}
-          suffix="역"
-          value={keyword}
-        />
-        {shouldShowResults && results.length > 0 && (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-lg bg-[var(--setup-edit-bg)] px-2 py-2 shadow-[0_4px_16px_rgb(0_0_0/0.08)]">
-            <div className="flex w-full flex-col items-start">
-              {visibleResults.map((station) => (
-                <button
-                  className="flex h-11 w-full items-center justify-between gap-3 rounded-md px-2 text-left transition-colors hover:bg-[var(--setup-edit-row-bg)]"
-                  key={station.station_id}
-                  onClick={() => {
-                    onStationSelect(station);
-                    setIsFocused(false);
-                  }}
-                  type="button"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="flex -space-x-0.5">
-                      {station.lines.map((line) => (
-                        <StationTag
-                          className="border-[1.5px] border-[var(--setup-edit-bg)]"
-                          key={`${station.station_id}-${line}`}
-                          line={line}
-                        />
-                      ))}
-                    </span>
-                    <span className="truncate typo-body1-r-15">
-                      {station.station_name}
-                    </span>
-                  </span>
-                  {station.distance_km != null && (
-                    <span className="shrink-0 typo-body1-r-15">
-                      {station.distance_km.toFixed(1)} km
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-            {shouldShowMoreButton && (
-              <Button
-                leftIcon={null}
-                onClick={() =>
-                  setResultViewState({
-                    keyword,
-                    visibleCount: Math.min(
-                      visibleCount + DESKTOP_STATION_VISIBLE_COUNT,
-                      results.length,
-                    ),
-                  })
-                }
-                rightIcon={
-                  <IcBottom
-                    aria-hidden="true"
-                    className="size-3"
-                    height={12}
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={MORE_ICON_STROKE_WIDTH}
-                    width={12}
-                  />
-                }
-                size="s"
-                variant="outline"
-              >
-                더보기
-              </Button>
-            )}
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <div className="flex h-11 items-center">
+            <DesktopSetupEditNoMatterButton onClick={onNoMatter} />
           </div>
+          <div className="pb-2">
+            <Input
+              className="max-w-none"
+              onChange={(event) => onKeywordChange(event.target.value)}
+              onClear={() => onKeywordChange("")}
+              placeholder="수유"
+              state={keyword || selectedStation ? "focus" : "default"}
+              suffix="역"
+              value={
+                selectedStation
+                  ? selectedStation.station_name.replace(/역$/, "")
+                  : keyword
+              }
+            />
+          </div>
+        </div>
+        {results.length > 0 && (
+          <StationSearchResults
+            key={keyword}
+            variant="desktop"
+            results={results}
+            selectedStationId={selectedStation?.station_id}
+            onStationSelect={onStationSelect}
+          />
         )}
       </div>
     </section>
@@ -855,14 +878,16 @@ function DesktopSetupEditPresetRow({
   return (
     <div className="flex h-11 items-center gap-4">
       <DesktopSetupEditNoMatterButton onClick={onNoMatter} />
-      <span className="h-6 w-px bg-[var(--setup-edit-row-bg)]" />
+      <span aria-hidden="true" className="relative w-0 shrink-0 self-stretch">
+        <IcChipDivider className="absolute top-0 -left-[0.5px] h-full w-px" />
+      </span>
       <div className="flex gap-2">
         {presets.map((preset) => (
           <TagButton
             key={preset.label}
             label={preset.label}
             onClick={() => onPresetClick(preset.amount)}
-            size="s"
+            size="xl_v1"
             state="on"
           />
         ))}
@@ -881,24 +906,19 @@ interface DesktopSetupEditNoMatterButtonProps {
  * @param {DesktopSetupEditNoMatterButtonProps} props - 상관없음 클릭 핸들러입니다.
  * @returns {JSX.Element} - 데스크탑 조건 수정용 상관없음 버튼입니다.
  * @example <DesktopSetupEditNoMatterButton onClick={handleNoMatter} />
- * @note 공통 TagButton에 없는 border 상태를 데스크탑 편집 UI에 맞춰 표현합니다.
+ * @note 공통 TagButton의 outline 칩과 44px 클릭 영역을 사용합니다.
  * @author 목소연
  */
 function DesktopSetupEditNoMatterButton({
   onClick,
 }: DesktopSetupEditNoMatterButtonProps) {
   return (
-    <button
-      className="flex h-8 items-center justify-center rounded-[44px] border border-[var(--setup-edit-muted)] bg-[var(--setup-edit-bg)] px-3 py-1.5 text-[var(--setup-edit-muted)] transition-colors hover:bg-[var(--setup-edit-row-bg)] active:bg-[var(--setup-edit-row-hover)] typo-body1-r-15"
-      onClick={onClick}
-      type="button"
-    >
-      상관없음
-    </button>
+    <TagButton label="상관없음" onClick={onClick} size="xl_v2" state="on" />
   );
 }
 
 interface DesktopSetupEditSummaryPanelProps {
+  ctaLabel: string;
   isSaving: boolean;
   values: SetupEditValues;
   onSave: () => void;
@@ -914,6 +934,7 @@ interface DesktopSetupEditSummaryPanelProps {
  * @author 목소연
  */
 function DesktopSetupEditSummaryPanel({
+  ctaLabel,
   isSaving,
   onSave,
   values,
@@ -933,7 +954,7 @@ function DesktopSetupEditSummaryPanel({
                 <span className="flex -space-x-0.5">
                   {values.targetStation.lines.map((line) => (
                     <StationTag
-                      className="border-[1.5px] border-[var(--setup-edit-row-bg)]"
+                      className="[--station-tag-surface:var(--setup-edit-row-bg)]"
                       key={`${values.targetStation?.station_id}-${line}`}
                       line={line}
                     />
@@ -953,7 +974,7 @@ function DesktopSetupEditSummaryPanel({
         state={isSaving ? "progress" : "default"}
         variant="pri"
       >
-        완료
+        {ctaLabel}
       </Button>
     </aside>
   );
@@ -1016,14 +1037,14 @@ function SetupEditSummaryRow({
 }: SetupEditSummaryRowProps) {
   return (
     <button
-      className="flex min-h-10 w-full items-center justify-between gap-4 rounded-lg px-2 py-1 text-left transition-colors hover:bg-[var(--setup-edit-row-hover)]"
+      className="flex h-11 w-full items-center justify-between gap-4 px-4 text-left transition-colors hover:bg-[var(--setup-edit-row-hover)]"
       onClick={onClick}
       type="button"
     >
-      <span className="shrink-0 typo-body3-r-13 text-[var(--setup-edit-muted)]">
+      <span className="shrink-0 typo-body1-r-15 text-[var(--setup-edit-text)]">
         {label}
       </span>
-      <span className="flex min-w-0 items-center gap-1 rounded bg-[var(--setup-edit-row-bg)] px-2 py-1 typo-caption1-r-11 text-[var(--setup-edit-text)]">
+      <span className="flex h-8 min-w-0 items-center justify-center gap-2 rounded bg-gray-100 px-2 py-1 typo-body1-r-15 text-[var(--setup-edit-text)]">
         {children}
         <span className="truncate">{value}</span>
       </span>
@@ -1213,7 +1234,7 @@ function StationSetupEditInput({
   selectedStation,
 }: StationSetupEditInputProps) {
   return (
-    <div className="grid gap-3 pb-2">
+    <div className={`grid gap-4 ${results.length === 0 ? "pb-2" : ""}`}>
       <Input
         className="max-w-none"
         onChange={(event) => onKeywordChange(event.target.value)}
@@ -1221,38 +1242,19 @@ function StationSetupEditInput({
         placeholder="수유"
         state={keyword || selectedStation ? "focus" : "default"}
         suffix="역"
-        value={keyword}
+        value={
+          selectedStation
+            ? selectedStation.station_name.replace(/역$/, "")
+            : keyword
+        }
       />
-      <div className="grid max-h-[132px] gap-2 overflow-y-auto pr-1 transition-[max-height] duration-300 group-data-[sheet-state=long]/bottom-sheet:max-h-[min(352px,calc(100dvh-280px))]">
-        {results.map((station) => (
-          <button
-            className="flex h-9 items-center justify-between gap-3 rounded-md px-1 text-left transition-colors hover:bg-[var(--setup-edit-row-bg)]"
-            key={station.station_id}
-            onClick={() => onStationSelect(station)}
-            type="button"
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="flex -space-x-0.5">
-                {station.lines.map((line) => (
-                  <StationTag
-                    className="border-[1.5px] border-[var(--setup-edit-sheet-bg)]"
-                    key={`${station.station_id}-${line}`}
-                    line={line}
-                  />
-                ))}
-              </span>
-              <span className="truncate typo-body1-r-15">
-                {station.station_name}
-              </span>
-            </span>
-            {station.distance_km != null && (
-              <span className="shrink-0 typo-body3-r-13 text-[var(--setup-edit-muted)]">
-                {station.distance_km.toFixed(1)} km
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+      {results.length > 0 && (
+        <StationSearchResults
+          results={results}
+          selectedStationId={selectedStation?.station_id}
+          onStationSelect={onStationSelect}
+        />
+      )}
     </div>
   );
 }
@@ -1290,22 +1292,6 @@ function createSetupEditValues(
     maxCommuteMinutes: setup.max_commute_minutes ?? null,
     hasNoCommuteLimit: setup.max_commute_minutes === null,
   };
-}
-
-/**
- * @function getSetupEditNextParam
- *
- * @returns {string | null} - 현재 URL의 next query 값입니다.
- * @example getSetupEditNextParam()
- * @note 저장 버튼 클릭 시점에만 읽어 Next.js prerender Suspense 요구를 피합니다.
- * @author 목소연
- */
-function getSetupEditNextParam(): string | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  return new URLSearchParams(window.location.search).get("next");
 }
 
 /**
@@ -1358,7 +1344,9 @@ function createOnboardingUpdateRequest(
  * @note 숫자 step의 상관 없음은 내부적으로 0이므로 optional 필드로 생략합니다.
  * @author 목소연
  */
-function getPositiveNumberOrUndefined(value: number | null): number | undefined {
+function getPositiveNumberOrUndefined(
+  value: number | null,
+): number | undefined {
   return typeof value === "number" && value > 0 ? value : undefined;
 }
 

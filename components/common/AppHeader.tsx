@@ -2,8 +2,8 @@
 
 import type { ChangeEventHandler, CSSProperties } from "react";
 
+import BackButton from "@/components/common/BackButton";
 import Search from "@/components/common/Search";
-import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcEgg from "@/src/assets/icon/ic_egg.svg";
 import { COLORS } from "@/src/lib/colors";
 
@@ -24,13 +24,11 @@ interface AppHeaderProps {
   onSearchClear?: () => void;
 }
 
-const ICON_STROKE_WIDTH = 2;
-
 const HEADER_VARIANT_CLASS: Record<AppHeaderVariant, string> = {
   none: "items-center px-1",
-  skip: "items-center justify-end px-4",
-  home: "items-center justify-center gap-2 px-4 py-1",
-  search: "items-center px-1 py-0.5",
+  skip: "items-center justify-end px-4 desktop:px-[14px]",
+  home: "items-center justify-center gap-2 px-4",
+  search: "items-center pl-1 pr-4 py-0.5",
 };
 
 type AppHeaderColorStyle = CSSProperties &
@@ -84,6 +82,7 @@ function createAppHeaderColorStyle(): AppHeaderColorStyle {
     "--app-header-text": COLORS.common.black,
     "--app-header-muted": COLORS.gray[400],
     "--app-header-muted-hover": COLORS.gray[500],
+    "--app-header-skip-hover-bg": COLORS.gray[100],
     "--app-header-muted-active": COLORS.gray[600],
     "--app-header-caret": COLORS.pri[500],
     "--app-header-search-bg": COLORS.gray[50],
@@ -132,11 +131,16 @@ export default function AppHeader({
       )}
       style={appHeaderColorStyle}
     >
-      {variant === "none" && renderBackButton(onBackClick)}
+      {variant === "none" && (
+        <BackButton
+          className="text-[var(--app-header-text)] hover:text-[var(--app-header-muted-hover)] active:text-[var(--app-header-muted-active)]"
+          onClick={onBackClick}
+        />
+      )}
 
       {variant === "skip" && (
         <button
-          className="flex h-11 items-center justify-center text-[var(--app-header-muted)] transition-colors hover:text-[var(--app-header-muted-hover)] active:text-[var(--app-header-muted-active)] typo-body1-r-15"
+          className="flex h-11 items-center justify-center text-[var(--app-header-muted)] transition-colors hover:text-[var(--app-header-muted-hover)] active:text-[var(--app-header-muted-active)] desktop:h-auto desktop:rounded desktop:px-4 desktop:py-2 desktop:hover:bg-[var(--app-header-skip-hover-bg)] desktop:hover:text-[var(--app-header-muted)] typo-body1-r-15"
           onClick={onCtaClick}
           type="button"
         >
@@ -157,15 +161,15 @@ export default function AppHeader({
           />
           <button
             aria-label="노른 홈"
-            className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--app-header-egg-bg)] transition-colors hover:bg-[var(--app-header-egg-active)] active:bg-[var(--app-header-egg-active)]"
+            className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-[var(--app-header-egg-bg)] shadow-[2px_4px_4px_var(--app-header-shadow)] transition-colors hover:bg-[var(--app-header-egg-active)] active:bg-[var(--app-header-egg-active)]"
             onClick={onEggClick}
             type="button"
           >
             <IcEgg
               aria-hidden="true"
-              className="size-6"
-              height={24}
-              width={24}
+              className="size-5"
+              height={20}
+              width={20}
             />
           </button>
         </>
@@ -173,7 +177,10 @@ export default function AppHeader({
 
       {variant === "search" && (
         <>
-          {renderBackButton(onBackClick)}
+          <BackButton
+            className="text-[var(--app-header-text)] hover:text-[var(--app-header-muted-hover)] active:text-[var(--app-header-muted-active)]"
+            onClick={onBackClick}
+          />
           <Search
             className="min-w-0 max-w-none flex-1"
             onChange={onSearchChange}
@@ -185,36 +192,5 @@ export default function AppHeader({
         </>
       )}
     </header>
-  );
-}
-
-/**
- * @function renderBackButton
- *
- * @param {(() => void) | undefined} onClick - 뒤로가기 버튼 클릭 핸들러입니다.
- * @returns {JSX.Element} - gnb 내부에서 사용하는 뒤로가기 아이콘 버튼입니다.
- * @example renderBackButton(handleBack)
- * @note 타입 A SVG 규칙에 따라 width, height, stroke, strokeWidth와 stroke round 속성을 명시합니다.
- * @author 목소연
- */
-function renderBackButton(onClick?: () => void) {
-  return (
-    <button
-      aria-label="뒤로가기"
-      className="flex h-11 w-9 shrink-0 items-center justify-center text-[var(--app-header-text)] transition-colors hover:text-[var(--app-header-muted-hover)] active:text-[var(--app-header-muted-active)]"
-      onClick={onClick}
-      type="button"
-    >
-      <IcBack
-        aria-hidden="true"
-        className="size-5"
-        height={20}
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={ICON_STROKE_WIDTH}
-        width={20}
-      />
-    </button>
   );
 }

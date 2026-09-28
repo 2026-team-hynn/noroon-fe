@@ -14,5 +14,10 @@ export const metadata: Metadata = {
  * @author 송은지
  */
 export default function CustomLoadingPage() {
-  return <CustomLoadingView />;
+  return (
+    <CustomLoadingView
+      message="딱 맞는 노른자 동네를 찾는 중이에요"
+      mobileMessage={"딱 맞는 노른자 동네를\n찾는 중이에요"}
+    />
+  );
 }

@@ -40,18 +40,21 @@ export const MAX_COMPARISON_REGIONS = 3;
  */
 export const EMPTY_SLOT_COUNT = 3;
 
-export function getBestComparisonRegionId(
+export function getBestComparisonRegionIds(
   regions: ComparisonRegion[],
   metric: ComparisonMetric,
-): string | undefined {
-  return regions.reduce<ComparisonRegion | undefined>((best, region) => {
-    if (!best) return region;
-    const value = region[metric.key];
-    const bestValue = best[metric.key];
-    const isBetter =
-      metric.preferredValue === "higher"
-        ? value > bestValue
-        : value < bestValue;
-    return isBetter ? region : best;
-  }, undefined)?.region_code;
+): string[] {
+  const validRegions = regions.filter((region) =>
+    Number.isFinite(region[metric.key]),
+  );
+
+  if (validRegions.length === 0) return [];
+
+  const values = validRegions.map((region) => region[metric.key]);
+  const bestValue =
+    metric.preferredValue === "higher" ? Math.max(...values) : Math.min(...values);
+
+  return validRegions
+    .filter((region) => region[metric.key] === bestValue)
+    .map((region) => region.region_code);
 }

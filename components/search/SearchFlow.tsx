@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
+
 import { useRouter } from "next/navigation";
 
 import AppHeader from "@/components/common/AppHeader";
@@ -9,16 +17,21 @@ import CompareBar, {
   type CompareBarItem,
 } from "@/components/common/CompareBar";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
+import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
 import TabBar, { type TabBarItem } from "@/components/common/TabBar";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
+import { useCompareItems } from "@/providers/CompareItemsProvider";
 import {
   useMapViewport,
   type MapCenter,
 } from "@/providers/MapViewportProvider";
-import { useCompareItems } from "@/providers/CompareItemsProvider";
+import { COLORS } from "@/src/lib/colors";
+import { getStoredOnboardingDetail } from "@/src/lib/onboarding";
+import { getHomeMapRegions } from "@/src/lib/regions";
+import { ROUTES } from "@/src/lib/routes";
 import {
   getRecentRegionKeywords,
   getTrendingRegions,
@@ -26,10 +39,6 @@ import {
   saveRegionSearchClick,
   searchRegions,
 } from "@/src/lib/search";
-import { COLORS } from "@/src/lib/colors";
-import { getStoredOnboardingDetail } from "@/src/lib/onboarding";
-import { getHomeMapRegions } from "@/src/lib/regions";
-import { ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import type { MapRegionFeature } from "@/src/types/region";
 import type {
@@ -307,6 +316,7 @@ export default function SearchFlow() {
     >
       <section className="flex h-dvh flex-col overflow-hidden bg-[var(--search-page-bg)] desktop:hidden">
         <form
+          className="shrink-0 pt-5"
           onSubmit={(event) => {
             event.preventDefault();
             void handleSearchSubmit();
@@ -476,7 +486,10 @@ function DesktopSearchMapView({
   return (
     <section className="hidden h-dvh w-full bg-[var(--search-page-bg)] desktop:flex">
       <MenuBar />
-      <div className="relative min-w-0 flex-1 overflow-hidden">
+      <div
+        data-toast-map-area
+        className="relative min-w-0 flex-1 overflow-hidden"
+      >
         <NaverMapCanvas
           center={mapCenter}
           centerUpdateKey={mapCenterUpdateKey}
@@ -487,7 +500,8 @@ function DesktopSearchMapView({
           zoom={zoom}
         />
         <FloatingActionButton
-          className="flex size-11 items-center justify-center absolute right-5 bottom-5 z-30"
+          className="absolute right-5 bottom-5 z-30"
+          size="l"
           onClick={onMoveToCurrentLocation}
           variant="location"
         />
@@ -544,7 +558,7 @@ interface DesktopSearchPanelContentProps {
  * @param {DesktopSearchPanelContentProps} props - 데스크탑 검색 패널 상태와 액션입니다.
  * @returns {JSX.Element} - Figma 데스크탑 검색 사이드패널 본문입니다.
  * @example <DesktopSearchPanelContent keyword={keyword} regions={regions} />
- * @note 상단 검색 영역은 80px, 본문은 16px 좌우 여백과 8px 상단 여백을 유지합니다.
+ * @note 상단 검색 영역은 88px, 본문은 16px 좌우 여백과 8px 상단 여백을 유지합니다.
  * @author 목소연
  */
 function DesktopSearchPanelContent({
@@ -565,7 +579,7 @@ function DesktopSearchPanelContent({
   return (
     <>
       <form
-        className="flex h-20 w-full shrink-0 items-start bg-white px-4 py-5"
+        className="flex w-full shrink-0 items-start bg-white px-4 py-5"
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
@@ -641,13 +655,13 @@ function SearchLandingView({
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-8">
+    <ListScrollArea className="flex-1 px-4 pt-2 pb-8">
       <RecentSearchSection
         onKeywordClick={onRecentKeywordClick}
         recentKeywords={recentKeywords}
       />
       <TrendingRegionSection regions={trendingRegions} />
-    </div>
+    </ListScrollArea>
   );
 }
 
@@ -676,14 +690,24 @@ function RecentSearchSection({
 
   return (
     <section className={layout === "desktop" ? "" : "mb-8"}>
-      <h1 className="mb-2 typo-head3-m-18">최근 검색</h1>
+      <h1
+        className={joinClassNames(
+          "mb-2",
+          layout === "desktop" ? "typo-head3-m-18" : "typo-head3-r-18",
+        )}
+      >
+        최근 검색
+      </h1>
       {displayedRecentKeywords.length > 0 ? (
-        <div
-          className={joinClassNames(
+        <ListScrollArea
+          orientation={layout === "desktop" ? "vertical" : "horizontal"}
+          className={layout === "desktop" ? "" : "-mx-4 px-4 pb-1"}
+          viewportClassName={layout === "desktop" ? "max-h-[88px]" : ""}
+          contentClassName={
             layout === "desktop"
-              ? "flex max-h-[88px] flex-wrap gap-x-2 overflow-hidden"
-              : "scrollbar-hidden -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1",
-          )}
+              ? "flex flex-wrap gap-x-2"
+              : "flex w-max min-w-full flex-nowrap gap-2"
+          }
         >
           {displayedRecentKeywords.map(
             ({ keyword, searched_at: searchedAt }) => (
@@ -701,7 +725,7 @@ function RecentSearchSection({
               </div>
             ),
           )}
-        </div>
+        </ListScrollArea>
       ) : (
         <p className="text-[var(--search-page-muted)] typo-body1-r-15">
           최근 검색어가 없습니다.
@@ -731,12 +755,19 @@ function TrendingRegionSection({
 }: TrendingRegionSectionProps) {
   return (
     <section>
-      <h1 className="mb-2 typo-head3-m-18">요즘 뜨는 동네</h1>
+      <h1
+        className={joinClassNames(
+          "mb-2",
+          layout === "desktop" ? "typo-head3-m-18" : "typo-head3-r-18",
+        )}
+      >
+        요즘 뜨는 동네
+      </h1>
       <div
         className={joinClassNames(
           layout === "desktop"
             ? "grid gap-y-0"
-            : "grid grid-cols-2 gap-x-5 gap-y-3",
+            : "grid grid-flow-col grid-cols-2 grid-rows-5 gap-0",
         )}
       >
         {regions.map((region) => (
@@ -745,14 +776,16 @@ function TrendingRegionSection({
               "min-w-0 typo-body1-r-15",
               layout === "desktop"
                 ? "flex h-11 items-center justify-between gap-3"
-                : "flex items-center gap-2",
+                : "flex h-11 items-center gap-2",
             )}
             key={region.region_code}
           >
             <span className="flex min-w-0 items-center gap-2">
               <span
                 className={joinClassNames(
-                  "w-3 shrink-0 text-right typo-body1-m-15",
+                  layout === "desktop"
+                    ? "w-3 shrink-0 text-right typo-body1-m-15"
+                    : "shrink-0 typo-body1-sb-15",
                   region.rank <= 3
                     ? "text-[var(--search-page-rank-primary)]"
                     : "text-[var(--search-page-rank-secondary)]",
@@ -804,6 +837,13 @@ function SearchResultView({
   onSortChange,
   regions,
 }: SearchResultViewProps) {
+  const resultsScrollRef = useRef<HTMLDivElement>(null);
+
+  const handleSortChange = (value: string) => {
+    onSortChange(value as RegionSearchSort);
+    resultsScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TabBar
@@ -811,13 +851,14 @@ function SearchResultView({
         className={joinClassNames("shrink-0", layout === "mobile" && "px-4")}
         itemClassName="min-w-0 flex-1"
         items={SEARCH_SORT_TABS}
-        onValueChange={(value) => onSortChange(value as RegionSearchSort)}
+        onValueChange={handleSortChange}
         theme="light"
       />
       {hasSetupRequiredState ? (
         <SetupRequiredEmptyState layout={layout} onSetupClick={onSetupClick} />
       ) : (
         <RegionSearchResults
+          scrollContainerRef={resultsScrollRef}
           activeSort={activeSort}
           layout={layout}
           onRegionClick={onRegionClick}
@@ -829,6 +870,7 @@ function SearchResultView({
 }
 
 interface RegionSearchResultsProps {
+  scrollContainerRef: RefObject<HTMLDivElement | null>;
   activeSort: RegionSearchSort;
   layout?: "mobile" | "desktop";
   regions: RegionSearchItem[];
@@ -849,19 +891,24 @@ function RegionSearchResults({
   layout = "mobile",
   onRegionClick,
   regions,
+  scrollContainerRef,
 }: RegionSearchResultsProps) {
   const shouldShowDistance = layout === "desktop" && activeSort === "distance";
 
   return (
-    <div
+    <ListScrollArea
+      ref={scrollContainerRef}
       className={joinClassNames(
-        "min-h-0 flex-1 overflow-y-auto",
+        "flex-1",
         layout === "desktop" ? "pt-2" : "px-4 pt-3 pb-8",
       )}
     >
       {regions.map((region) => (
         <button
-          className="flex h-11 w-full items-center justify-between gap-3 text-left text-[var(--search-page-text)] transition-colors hover:bg-gray-50 active:bg-gray-100 typo-body1-r-15"
+          className={joinClassNames(
+            "flex h-11 w-full items-center justify-between gap-3 text-left text-[var(--search-page-text)] transition-colors duration-150 hover:bg-gray-50 active:bg-gray-100 typo-body1-r-15",
+            layout === "desktop" && "rounded px-2.5",
+          )}
           key={region.region_code}
           onClick={() => onRegionClick(region)}
           type="button"
@@ -874,7 +921,7 @@ function RegionSearchResults({
           ) : null}
         </button>
       ))}
-    </div>
+    </ListScrollArea>
   );
 }
 
@@ -907,11 +954,11 @@ function SetupRequiredEmptyState({
         입력한 정보가 없어요.{"\n"}노른자 동네 설정을 완료해주세요.
       </p>
       <Button
-        className="w-[120px]"
+        className="border-[1.5px]"
         leftIcon={null}
         onClick={onSetupClick}
         rightIcon={null}
-        size="s"
+        size="l"
         variant="outline"
       >
         설정하러 가기

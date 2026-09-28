@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+
 import { useRouter } from "next/navigation";
 
 import AppHeader from "@/components/common/AppHeader";
 import Button from "@/components/common/Button";
+import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PriorityItem from "@/components/common/PriorityItem";
 import Tooltip from "@/components/common/Tooltip";
@@ -66,7 +68,7 @@ export default function CustomSettingsView() {
         <header className="sticky top-0 z-30 shrink-0 bg-white">
           <AppHeader onBackClick={() => router.back()} variant="none" />
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <ListScrollArea className="flex-1 pt-2">
           <PriorityPanel
             draggedIndex={draggedIndex}
             onDragEnd={() => setDraggedIndex(null)}
@@ -77,7 +79,7 @@ export default function CustomSettingsView() {
             priorities={priorities}
             selectedPriority={selectedPriority}
           />
-        </div>
+        </ListScrollArea>
         <div className="sticky bottom-0 z-30 flex shrink-0 flex-col gap-3 bg-white px-4 pt-2 pb-6">
           <PriorityDescription priority={selectedPriority} />
           <Button
@@ -96,7 +98,10 @@ export default function CustomSettingsView() {
       <div className="hidden h-dvh desktop:flex">
         <MenuBar activeItem="recommend" className="h-full" />
         <section className="flex min-w-0 flex-1 flex-col items-center overflow-hidden px-4 pb-10">
-          <div className="flex min-h-0 w-full flex-1 justify-center overflow-y-auto pt-10 pb-7">
+          <ListScrollArea
+            className="w-full flex-1"
+            contentClassName="flex justify-center pt-10 pb-7"
+          >
             <div className="w-full max-w-[572px]">
               <PriorityPanel
                 desktop
@@ -110,7 +115,7 @@ export default function CustomSettingsView() {
                 selectedPriority={selectedPriority}
               />
             </div>
-          </div>
+          </ListScrollArea>
           <div className="flex w-full max-w-[572px] gap-2 pt-3">
             <Button
               className="w-[120px]"
@@ -170,7 +175,6 @@ function PriorityPanel({
     targetIndex: number;
     wasSelected: boolean;
   } | null>(null);
-  const suppressedClickPriorityRef = useRef<string | null>(null);
 
   const handlePriorityKeyDown = (
     event: KeyboardEvent<HTMLDivElement>,
@@ -199,7 +203,6 @@ function PriorityPanel({
       targetIndex: index,
       wasSelected: selectedPriority === priority,
     };
-    suppressedClickPriorityRef.current = priority;
     onDragSelect(priority);
     onDragStart(index);
   };
@@ -235,11 +238,6 @@ function PriorityPanel({
     }
 
     touchInteractionRef.current = null;
-    window.setTimeout(() => {
-      if (suppressedClickPriorityRef.current === interaction.priority) {
-        suppressedClickPriorityRef.current = null;
-      }
-    }, 0);
     if (interaction.moved) {
       onDragEnd();
       return;
@@ -253,17 +251,7 @@ function PriorityPanel({
 
   const handlePointerCancel = () => {
     touchInteractionRef.current = null;
-    suppressedClickPriorityRef.current = null;
     onDragEnd();
-  };
-
-  const handlePriorityClick = (priority: string) => {
-    if (suppressedClickPriorityRef.current === priority) {
-      suppressedClickPriorityRef.current = null;
-      return;
-    }
-
-    onSelect(priority);
   };
 
   return (
@@ -291,7 +279,10 @@ function PriorityPanel({
                 aria-pressed={selectedPriority === priority}
                 className="min-w-0 flex-1"
                 label={priority}
-                onClick={() => handlePriorityClick(priority)}
+                onClick={(event) => {
+                  // Pointer input is handled above; retain assistive/programmatic clicks.
+                  if (event.detail === 0) onSelect(priority);
+                }}
                 onKeyDown={(event) => handlePriorityKeyDown(event, priority)}
                 onPointerCancel={handlePointerCancel}
                 onPointerDown={(event) =>
@@ -331,7 +322,7 @@ function DesktopPriorityDescription({ priority }: PriorityDescriptionProps) {
   return (
     <Tooltip
       autoHideDuration={null}
-      className="w-full"
+      fullWidth
       content={PRIORITY_DESCRIPTIONS[priority]}
       display="inline"
       open

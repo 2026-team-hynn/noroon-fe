@@ -9,8 +9,8 @@ import type {
 import { useLayoutEffect, useRef, useState } from "react";
 
 import Button from "@/components/common/Button";
-import IcDownload from "@/src/assets/icon/ic_download.svg";
-import IcRight from "@/src/assets/icon/ic_right.svg";
+import ListScrollArea from "@/components/common/ListScrollArea";
+import IcRight16 from "@/src/assets/icon/ic_right_16.svg";
 import { COLORS } from "@/src/lib/colors";
 
 import EggScore from "./EggScore";
@@ -79,7 +79,6 @@ type BottomSheetRuntimeStyle = BottomSheetColorStyle & {
 };
 
 const DRAG_THRESHOLD = 30;
-const ICON_STROKE_WIDTH = 1.2;
 const COLLAPSED_VISIBLE_HEIGHT = 32;
 const ONBOARDING_DEFAULT_HEIGHT = 411;
 const ONBOARDING_LONG_HEIGHT = 619;
@@ -461,6 +460,8 @@ export default function BottomSheet({
     setDragDeltaY(0);
   };
 
+  const ContentContainer = variant === "map" ? "div" : ListScrollArea;
+
   return (
     <section
       {...props}
@@ -484,8 +485,8 @@ export default function BottomSheet({
       <button
         aria-label="바텀시트 높이 조절"
         className={joinClassNames(
-          "flex shrink-0 touch-none items-center justify-center",
-          variant === "map" ? "h-4" : "h-8",
+          "flex shrink-0 touch-none justify-center",
+          variant === "map" ? "h-4 items-center" : "h-12 items-start pt-3",
         )}
         onPointerCancel={handlePointerCancel}
         onPointerDown={handlePointerDown}
@@ -493,18 +494,13 @@ export default function BottomSheet({
         onPointerUp={handlePointerUp}
         type="button"
       >
-        <span
-          className={joinClassNames(
-            "h-1 rounded-[2px] bg-[var(--bottom-sheet-handle)]",
-            variant === "map" ? "w-10" : "w-8",
-          )}
-        />
+        <span className="h-1 w-10 rounded-[2px] bg-[var(--bottom-sheet-handle)]" />
       </button>
 
       <div
         className={joinClassNames(
-          "flex min-h-0 flex-1 flex-col",
-          variant === "map" ? "gap-0 px-4 pb-6 pt-5" : "gap-4 px-5 pb-5",
+          "flex min-h-0 flex-1 flex-col px-4 pb-6",
+          variant === "map" ? "gap-0 pt-5" : "gap-4",
         )}
       >
         {title && (
@@ -520,13 +516,7 @@ export default function BottomSheet({
           </div>
         )}
 
-        <div
-          ref={contentRef}
-          className={joinClassNames(
-            "min-h-0 flex-1",
-            variant === "map" ? "overflow-visible" : "overflow-y-auto",
-          )}
-        >
+        <ContentContainer ref={contentRef} className="min-h-0 flex-1">
           {children ??
             (variant === "map" ? (
               <MapBottomSheetContent
@@ -537,7 +527,7 @@ export default function BottomSheet({
                 region={region}
               />
             ) : null)}
-        </div>
+        </ContentContainer>
 
         {footer && <div className="shrink-0">{footer}</div>}
       </div>
@@ -610,21 +600,10 @@ function MapBottomSheetContent({
 
       <div className="flex h-12 gap-2">
         <Button
-          className="w-[116px]"
+          className="min-w-[116px]"
           leftIcon={null}
           onClick={onCompareAddClick ?? onMapClick}
-          rightIcon={
-            <IcDownload
-              aria-hidden="true"
-              className="size-4"
-              height={16}
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={ICON_STROKE_WIDTH}
-              width={16}
-            />
-          }
+          rightIcon={null}
           size="l"
           variant="outline"
         >
@@ -634,18 +613,7 @@ function MapBottomSheetContent({
           className="min-w-0 flex-1"
           leftIcon={null}
           onClick={onDetailClick}
-          rightIcon={
-            <IcRight
-              aria-hidden="true"
-              className="size-4"
-              height={16}
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={ICON_STROKE_WIDTH}
-              width={16}
-            />
-          }
+          rightIcon={<IcRight16 aria-hidden="true" className="shrink-0" />}
           size="l"
           variant="pri"
         >

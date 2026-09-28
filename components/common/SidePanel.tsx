@@ -44,6 +44,7 @@ export default function SidePanel({
 
   return (
     <aside
+      data-map-side-panel
       {...props}
       className={`relative h-full shrink-0 transition-[width] duration-300 ease-out ${
         open ? "w-[436px]" : "w-0"

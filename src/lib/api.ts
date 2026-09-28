@@ -1,5 +1,16 @@
 import type { ApiErrorBody, ApiFetchOptions } from "@/src/types/api";
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly code?: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(
   /\/$/,
   "",
@@ -162,8 +173,8 @@ async function createApiError(response: Response): Promise<Error> {
     const data = (await response.json()) as Partial<ApiErrorBody>;
     const message = data.error?.message ?? fallbackMessage;
 
-    return new Error(message);
+    return new ApiError(message, response.status, data.error?.code);
   } catch {
-    return new Error(fallbackMessage);
+    return new ApiError(fallbackMessage, response.status);
   }
 }

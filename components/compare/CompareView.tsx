@@ -1,28 +1,30 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useRouter } from "next/navigation";
+
+import BackButton from "@/components/common/BackButton";
 import Button from "@/components/common/Button";
-import CompareResultChip from "@/components/common/CompareResultChip";
 import type { CompareBarItem } from "@/components/common/CompareBar";
-import CustomLoadingView from "@/components/custom/CustomLoadingView";
+import CompareResultChip from "@/components/common/CompareResultChip";
+import DownloadIcon from "@/components/common/DownloadIcon";
 import MenuBar from "@/components/common/MenuBar";
+import PageError from "@/components/common/PageError";
+import ShareIcon from "@/components/common/ShareIcon";
 import Tooltip from "@/components/common/Tooltip";
+import CustomLoadingView from "@/components/custom/CustomLoadingView";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
-import IcBack from "@/src/assets/icon/ic_back.svg";
-import IcDownload from "@/src/assets/icon/ic_download.svg";
-import IcErrorX from "@/src/assets/icon/ic_error_x.svg";
-import IcShare from "@/src/assets/icon/ic_share.svg";
 import { createComparison, getComparison } from "@/src/apis/comparison";
+import IcErrorX from "@/src/assets/icon/ic_error_x.svg";
 import { COLORS } from "@/src/lib/colors";
-import { getOnboardingSetup } from "@/src/lib/onboarding";
 import {
   COMPARISON_METRICS,
   EMPTY_SLOT_COUNT,
-  getBestComparisonRegionId,
+  getBestComparisonRegionIds,
 } from "@/src/lib/comparison";
 import { downloadElementAsImage } from "@/src/lib/downloadElementAsImage";
+import { getOnboardingSetup } from "@/src/lib/onboarding";
 import { ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import type {
@@ -190,7 +192,8 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
     return (
       <CustomLoadingView
         activeMenuItem="compare"
-        message="노른자 동네를 꼼꼼히 비교 중이에요."
+        message="노른자 동네를 꼼꼼히 비교 중이에요"
+        mobileMessage={"노른자 동네를\n꼼꼼히 비교 중이에요"}
         redirectToResults={false}
       />
     );
@@ -209,7 +212,11 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   }
 
   const canCompare = status.state === "success" && regions.length > 1;
-  const slotCount = regionCount === 2 ? 2 : EMPTY_SLOT_COUNT;
+  const slotCount = canCompare
+    ? regions.length
+    : regionCount === 2
+      ? 2
+      : EMPTY_SLOT_COUNT;
 
   return (
     <div className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]">
@@ -221,21 +228,7 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
 
       <main className="flex min-h-dvh min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-12 items-center bg-gray-800 px-1 desktop:hidden">
-          <button
-            aria-label="이전 페이지로 이동"
-            className="flex h-11 w-9 items-center justify-center text-white"
-            onClick={() => router.back()}
-            type="button"
-          >
-            <IcBack
-              aria-hidden="true"
-              className="size-5 stroke-current"
-              focusable="false"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-            />
-          </button>
+          <BackButton className="text-white" onClick={() => router.back()} />
         </header>
 
         <div className="mx-auto flex w-full flex-1 flex-col px-4 pb-24 pt-4 desktop:h-dvh desktop:w-[908px] desktop:max-w-none desktop:justify-center desktop:px-0 desktop:pb-[128px] desktop:pt-10">
@@ -328,7 +321,7 @@ interface ComparisonRowProps {
 }
 
 function ComparisonRow({ metric, regions, slotCount }: ComparisonRowProps) {
-  const highlightedRegionCode = getBestComparisonRegionId(regions, metric);
+  const highlightedRegionCodes = getBestComparisonRegionIds(regions, metric);
 
   return (
     <div className="grid gap-1">
@@ -341,7 +334,9 @@ function ComparisonRow({ metric, regions, slotCount }: ComparisonRowProps) {
         {Array.from({ length: slotCount }, (_, index) => {
           const region = regions[index];
           const value = region?.[metric.key];
-          const isBest = region?.region_code === highlightedRegionCode;
+          const isBest =
+            region !== undefined &&
+            highlightedRegionCodes.includes(region.region_code);
           const valueClassName =
             value === undefined
               ? "typo-body1-sb-15 text-white"
@@ -366,6 +361,10 @@ interface CategorySummaryProps {
 }
 
 function CategorySummary({ data }: CategorySummaryProps) {
+  const [openCategory, setOpenCategory] = useState<
+    ComparisonCategory["key"] | null
+  >(null);
+
   return (
     <section aria-labelledby="category-summary-title">
       <h2 className="mb-4 typo-head2-m-20" id="category-summary-title">
@@ -382,6 +381,16 @@ function CategorySummary({ data }: CategorySummaryProps) {
               <Tooltip
                 autoHideDuration={null}
                 content={category.description}
+                open={openCategory === category.key}
+                onOpenChange={(isOpen) => {
+                  setOpenCategory((current) =>
+                    isOpen
+                      ? category.key
+                      : current === category.key
+                        ? null
+                        : current,
+                  );
+                }}
                 triggerLabel={`${category.label} 설명 보기`}
                 variant="light"
               />
@@ -423,6 +432,9 @@ interface ComparisonStateViewProps {
 }
 
 function ComparisonStateView({ onRetry, state }: ComparisonStateViewProps) {
+  if (state === "error")
+    return <PageError activeItem="compare" theme="dark" onRetry={onRetry} />;
+
   return (
     <div className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]">
       <MenuBar
@@ -435,19 +447,9 @@ function ComparisonStateView({ onRetry, state }: ComparisonStateViewProps) {
         className="flex min-h-dvh min-w-0 flex-1 flex-col items-center justify-center gap-6 px-4 text-center"
         role="status"
       >
-        {state === "error" && (
-          <IcErrorX aria-hidden="true" className="size-14" />
-        )}
         <p className="text-gray-300 typo-body1-r-15">
-          {state === "loading"
-            ? "비교 결과를 불러오는 중입니다."
-            : "비교 결과를 불러올 수 없습니다."}
+          비교 결과를 불러오는 중입니다.
         </p>
-        {state === "error" && onRetry && (
-          <Button onClick={onRetry} size="l" variant="pri">
-            다시 시도
-          </Button>
-        )}
       </main>
     </div>
   );
@@ -491,16 +493,7 @@ function CompareActions({
           <>
             <Button
               aria-label="비교 결과 다운로드"
-              leftIcon={
-                <IcDownload
-                  aria-hidden="true"
-                  className="size-5 stroke-current"
-                  focusable="false"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={1.2}
-                />
-              }
+              leftIcon={<DownloadIcon size={20} />}
               onClick={onDownload}
               size="l"
               state="icon"
@@ -508,16 +501,7 @@ function CompareActions({
             />
             <Button
               aria-label="비교 결과 공유"
-              leftIcon={
-                <IcShare
-                  aria-hidden="true"
-                  className="size-5 stroke-current"
-                  focusable="false"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={1.2}
-                />
-              }
+              leftIcon={<ShareIcon />}
               onClick={onShare}
               size="l"
               state="icon"
@@ -588,7 +572,9 @@ function createCompareDownloadDateStamp(): string {
  * @note 실제 API는 2~3개 지역만 허용하므로 비어 있는 비교함 상태는 클라이언트에서 처리합니다.
  * @author 목소연
  */
-function createEmptyComparisonData(): NonNullable<ComparisonPageStatus["data"]> {
+function createEmptyComparisonData(): NonNullable<
+  ComparisonPageStatus["data"]
+> {
   return {
     ai_summary: "",
     category_top_regions: {},

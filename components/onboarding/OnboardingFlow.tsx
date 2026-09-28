@@ -247,20 +247,21 @@ interface DesktopOnboardingProps {
 function DesktopOnboarding({ onSkip }: DesktopOnboardingProps) {
   return (
     <section className="hidden min-h-dvh desktop:flex desktop:flex-col">
-      <AppHeader
-        className="mx-auto max-w-[1024px]"
-        onCtaClick={onSkip}
-        variant="skip"
-      />
-
-      <div className="mx-auto flex w-full max-w-[1024px] flex-col gap-16 px-4 pb-20 pt-10">
-        {TUTORIAL_ITEMS.map((item, index) => (
-          <DesktopTutorialSection
-            isReversed={index % 2 === 1}
-            item={item}
-            key={item.title}
-          />
-        ))}
+      <div className="mx-auto flex w-full max-w-[1024px] flex-col gap-10 px-4 pb-20 pt-10">
+        <AppHeader
+          className="sticky top-0 z-20 desktop:h-14"
+          onCtaClick={onSkip}
+          variant="skip"
+        />
+        <div className="flex flex-col gap-16">
+          {TUTORIAL_ITEMS.map((item, index) => (
+            <DesktopTutorialSection
+              isReversed={index % 2 === 1}
+              item={item}
+              key={item.title}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -277,7 +278,7 @@ interface DesktopTutorialSectionProps {
  * @param {DesktopTutorialSectionProps} props - 튜토리얼 내용과 좌우 배치 방향입니다.
  * @returns {JSX.Element} - 데스크탑 온보딩의 튜토리얼 섹션입니다.
  * @example <DesktopTutorialSection item={item} isReversed={false} />
- * @note mock 영역은 추후 실제 목업 이미지로 교체하기 위한 placeholder입니다.
+ * @note 목업 원본 비율을 유지하며 572×377px 영역에 표시합니다.
  * @author 목소연
  */
 function DesktopTutorialSection({
