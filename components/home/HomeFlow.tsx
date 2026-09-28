@@ -10,6 +10,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+
 import { useRouter } from "next/navigation";
 
 import AppHeader from "@/components/common/AppHeader";
@@ -25,25 +26,25 @@ import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
+import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import { TooltipBubble } from "@/components/common/Tooltip";
 import MobileHomeSideMenu from "@/components/home/MobileHomeSideMenu";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
 import RentDistributionChart from "@/components/region-detail/RentDistributionChart";
-import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
-import IcRight16 from "@/src/assets/icon/ic_right_16.svg";
-import IcCompareLimit from "@/src/assets/icon/ic_compare_limit.svg";
+import { useCompareItems } from "@/providers/CompareItemsProvider";
 import {
   DEFAULT_MAP_CENTER,
   useMapViewport,
   type MapCenter,
 } from "@/providers/MapViewportProvider";
-import { useCompareItems } from "@/providers/CompareItemsProvider";
+import IcCompareLimit from "@/src/assets/icon/ic_compare_limit.svg";
+import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
+import IcRight16 from "@/src/assets/icon/ic_right_16.svg";
 import { COLORS } from "@/src/lib/colors";
 import {
   getOnboardingSetup,
   getStoredOnboardingDetail,
 } from "@/src/lib/onboarding";
-import type { OnboardingDetailResponse } from "@/src/types/onboarding";
 import {
   createRegionSheetData,
   getHomeMapRegions,
@@ -53,6 +54,7 @@ import {
 import { MEDIA_QUERIES } from "@/src/lib/responsive";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { clearStoredSession, getStoredSession } from "@/src/lib/session";
+import type { OnboardingDetailResponse } from "@/src/types/onboarding";
 import type {
   MapRegionFeature,
   RegionDetailResponse,
@@ -71,7 +73,7 @@ interface HomeFlowProps {
   shouldFocusRequestedRegion?: boolean;
 }
 
-const COMPARE_LIMIT_TOAST_DURATION_MS = 3000;
+const COMPARE_LIMIT_TOAST_DURATION_MS = TOAST_DURATION_MS;
 const CUSTOM_SETUP_EDIT_ROUTE = `${ROUTES.setupEdit}?next=${encodeURIComponent(
   ROUTES.customSettings,
 )}`;
@@ -315,6 +317,17 @@ export default function HomeFlow({
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
   const [isMobileRegionSheetOpen, setIsMobileRegionSheetOpen] = useState(true);
   const [isMobileSideMenuOpen, setIsMobileSideMenuOpen] = useState(false);
+  const [isCacheToastVisible, setIsCacheToastVisible] = useState(false);
+  const [cacheToastKey, setCacheToastKey] = useState(0);
+  const cacheToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (cacheToastTimer.current !== null)
+        clearTimeout(cacheToastTimer.current);
+    },
+    [],
+  );
+  const [compareLimitToastKey, setCompareLimitToastKey] = useState(0);
   const [isCompareLimitToastVisible, setIsCompareLimitToastVisible] =
     useState(false);
   const [isTooltipVisible, setIsTooltipVisible] = useState(true);
@@ -381,7 +394,7 @@ export default function HomeFlow({
     }, COMPARE_LIMIT_TOAST_DURATION_MS);
 
     return () => window.clearTimeout(timer);
-  }, [isCompareLimitToastVisible]);
+  }, [isCompareLimitToastVisible, compareLimitToastKey]);
 
   useEffect(() => {
     if (!shouldFocusRequestedRegion || !routedSelectedRegion) {
@@ -434,6 +447,7 @@ export default function HomeFlow({
     });
 
     if (!hasAdded) {
+      setCompareLimitToastKey((key) => key + 1);
       setIsCompareLimitToastVisible(true);
     }
   };
@@ -454,6 +468,13 @@ export default function HomeFlow({
   const handleMobileCacheClearClick = () => {
     clearStoredSession();
     setIsMobileSideMenuOpen(false);
+    setCacheToastKey((key) => key + 1);
+    setIsCacheToastVisible(true);
+    if (cacheToastTimer.current !== null) clearTimeout(cacheToastTimer.current);
+    cacheToastTimer.current = setTimeout(
+      () => setIsCacheToastVisible(false),
+      TOAST_DURATION_MS,
+    );
   };
 
   return (
@@ -478,7 +499,10 @@ export default function HomeFlow({
             zoom={zoom}
           />
           <MobileHomeOverlay
+            cacheToastKey={cacheToastKey}
+            isCacheToastVisible={isCacheToastVisible}
             compareItems={compareItems}
+            compareLimitToastKey={compareLimitToastKey}
             isCompareLimitToastVisible={isCompareLimitToastVisible}
             isSideMenuOpen={isMobileSideMenuOpen}
             isRegionSheetOpen={isMobileRegionSheetOpen}
@@ -508,7 +532,7 @@ export default function HomeFlow({
       {isDesktopViewport === true && (
         <section className="flex h-full w-full">
           <MenuBar />
-          <div className="relative min-w-0 flex-1">
+          <div data-toast-map-area className="relative min-w-0 flex-1">
             <MapLayer
               center={center}
               centerUpdateKey={centerUpdateKey}
@@ -524,6 +548,7 @@ export default function HomeFlow({
             />
             <DesktopMapOverlay
               compareItems={compareItems}
+              compareLimitToastKey={compareLimitToastKey}
               isCompareLimitToastVisible={isCompareLimitToastVisible}
               isSidePanelOpen={isSidePanelOpen}
               isTooltipVisible={isTooltipVisible}
@@ -621,8 +646,11 @@ function HomeMapLoading() {
 }
 
 interface MobileHomeOverlayProps {
+  cacheToastKey: number;
+  isCacheToastVisible: boolean;
   isRegionSheetOpen: boolean;
   compareItems: CompareBarItem[];
+  compareLimitToastKey: number;
   isCompareLimitToastVisible: boolean;
   isSideMenuOpen: boolean;
   isTooltipVisible: boolean;
@@ -652,8 +680,11 @@ interface MobileHomeOverlayProps {
  * @author 목소연
  */
 function MobileHomeOverlay({
+  cacheToastKey,
+  isCacheToastVisible,
   isRegionSheetOpen,
   compareItems,
+  compareLimitToastKey,
   isCompareLimitToastVisible,
   isSideMenuOpen,
   isTooltipVisible,
@@ -709,15 +740,27 @@ function MobileHomeOverlay({
       <div
         className={`pointer-events-none absolute inset-x-4 z-50 flex flex-col items-end gap-2 ${shouldShowRegionSheet ? "bottom-[276px]" : "bottom-6"}`}
       >
-        <FloatingActionButton
-          className="pointer-events-auto"
-          onClick={onCurrentLocationClick}
-          variant="location"
-        />
+        <div className="relative flex h-11 w-full items-center justify-end">
+          {isCacheToastVisible && (
+            <Toast
+              key={cacheToastKey}
+              className="absolute left-1/2 top-0 -translate-x-1/2"
+              message="캐시가 삭제되었어요"
+            />
+          )}
+          <FloatingActionButton
+            className="pointer-events-auto"
+            onClick={onCurrentLocationClick}
+            variant="location"
+          />
+        </div>
         {compareItems.length > 0 && (
           <div className="pointer-events-auto relative w-full">
             {isCompareLimitToastVisible && (
-              <CompareLimitToast className="absolute left-1/2 bottom-[60px] -translate-x-1/2" />
+              <CompareLimitToast
+                key={compareLimitToastKey}
+                className="absolute left-1/2 bottom-[60px] -translate-x-1/2"
+              />
             )}
             <CompareBar
               className="max-w-none"
@@ -750,6 +793,7 @@ function MobileHomeOverlay({
 
 interface DesktopMapOverlayProps {
   compareItems: CompareBarItem[];
+  compareLimitToastKey: number;
   isCompareLimitToastVisible: boolean;
   isSidePanelOpen: boolean;
   isTooltipVisible: boolean;
@@ -774,6 +818,7 @@ interface DesktopMapOverlayProps {
  */
 function DesktopMapOverlay({
   compareItems,
+  compareLimitToastKey,
   isCompareLimitToastVisible,
   isSidePanelOpen,
   isTooltipVisible,
@@ -877,7 +922,10 @@ function DesktopMapOverlay({
         }`}
       >
         {isCompareLimitToastVisible && (
-          <CompareLimitToast className="absolute left-1/2 bottom-[60px] -translate-x-1/2" />
+          <CompareLimitToast
+            key={compareLimitToastKey}
+            className="absolute left-1/2 bottom-[60px] -translate-x-1/2"
+          />
         )}
         <CompareBar
           className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_4px_rgb(0_0_0/10%)]"
@@ -905,16 +953,11 @@ interface CompareLimitToastProps {
  */
 function CompareLimitToast({ className = "" }: CompareLimitToastProps) {
   return (
-    <div
-      aria-live="polite"
-      className={`pointer-events-none z-50 flex w-max items-center justify-center gap-1 rounded-lg bg-white px-10 py-3 text-gray-700 shadow-[0_0_10px_rgb(0_0_0/10%)] typo-body1-m-15 ${className}`}
-      role="status"
-    >
-      <span className="flex size-4 shrink-0 items-center justify-center">
-        <IcCompareLimit aria-hidden="true" />
-      </span>
-      <span className="whitespace-nowrap">최대 3개까지만 비교 가능해요</span>
-    </div>
+    <Toast
+      className={className}
+      icon={<IcCompareLimit aria-hidden="true" className="shrink-0" />}
+      message="최대 3개까지만 비교 가능해요"
+    />
   );
 }
 

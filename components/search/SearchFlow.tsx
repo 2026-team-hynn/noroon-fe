@@ -477,7 +477,10 @@ function DesktopSearchMapView({
   return (
     <section className="hidden h-dvh w-full bg-[var(--search-page-bg)] desktop:flex">
       <MenuBar />
-      <div className="relative min-w-0 flex-1 overflow-hidden">
+      <div
+        data-toast-map-area
+        className="relative min-w-0 flex-1 overflow-hidden"
+      >
         <NaverMapCanvas
           center={mapCenter}
           centerUpdateKey={mapCenterUpdateKey}

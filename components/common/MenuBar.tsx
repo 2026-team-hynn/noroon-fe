@@ -2,23 +2,28 @@
 
 import {
   useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
   type ButtonHTMLAttributes,
   type ComponentType,
   type HTMLAttributes,
   type SVGProps,
 } from "react";
+
 import { usePathname, useRouter } from "next/navigation";
 
 import ModalTab from "@/components/common/ModalTab";
+import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import IcCompare from "@/src/assets/icon/ic_compare.svg";
 import IcEdit from "@/src/assets/icon/ic_edit.svg";
 import IcHome from "@/src/assets/icon/ic_home.svg";
 import IcRanking from "@/src/assets/icon/ic_ranking.svg";
 import IcRecommendFill from "@/src/assets/icon/ic_recommend_fill.svg";
 import IcRecommendStroke from "@/src/assets/icon/ic_recommend_stroke.svg";
+import LogoSymbol from "@/src/assets/logo/ic_logo_symbol.svg";
 import { ROUTES } from "@/src/lib/routes";
 import { clearStoredSession } from "@/src/lib/session";
-import LogoSymbol from "@/src/assets/logo/ic_logo_symbol.svg";
 
 export type MenuItem = "home" | "recommend" | "compare" | "ranking";
 export type MenuTheme = "light" | "dark";
@@ -120,6 +125,7 @@ export default function MenuBar(props: MenuBarProps) {
   );
 }
 
+/** Root error boundaries cannot depend on the application router. */
 export function StandaloneMenuBar(props: MenuBarProps) {
   return (
     <MenuBarContent
@@ -143,6 +149,49 @@ function MenuBarContent({
 }: MenuBarProps & { pathname: string; navigate: (href: string) => void }) {
   const isDark = theme === "dark";
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [isCacheToastVisible, setIsCacheToastVisible] = useState(false);
+  const [cacheToastKey, setCacheToastKey] = useState(0);
+  const cacheToastAnchorRef = useRef<HTMLDivElement>(null);
+  const cacheToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (cacheToastTimer.current !== null)
+        clearTimeout(cacheToastTimer.current);
+    },
+    [],
+  );
+  useLayoutEffect(() => {
+    if (!isCacheToastVisible) return;
+    let frame = 0;
+    const updateToastPosition = () => {
+      const anchor = cacheToastAnchorRef.current;
+      if (!anchor) return;
+      const map = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-toast-map-area]"),
+      ).find((element) =>
+        element.checkVisibility({
+          checkOpacity: true,
+          checkVisibilityCSS: true,
+        }),
+      );
+      if (map) {
+        const rect = map.getBoundingClientRect();
+        const panel = map
+          .querySelector<HTMLElement>("[data-map-side-panel]")
+          ?.getBoundingClientRect();
+        const left = panel
+          ? Math.min(rect.right, Math.max(rect.left, panel.right))
+          : rect.left;
+        anchor.style.left = `${(left + rect.right) / 2}px`;
+      } else {
+        anchor.style.left = "50%";
+      }
+      // Follow the visible map area during side-panel transitions and resizing.
+      frame = requestAnimationFrame(updateToastPosition);
+    };
+    updateToastPosition();
+    return () => cancelAnimationFrame(frame);
+  }, [isCacheToastVisible]);
   const currentActiveItem = activeItem ?? getActiveMenuItem(pathname);
 
   const handleItemClick = (item: MenuItem) => {
@@ -164,13 +213,20 @@ function MenuBarContent({
   const handleCacheClearClick = () => {
     clearStoredSession();
     setIsProfileMenuOpen(false);
+    setCacheToastKey((key) => key + 1);
+    setIsCacheToastVisible(true);
+    if (cacheToastTimer.current !== null) clearTimeout(cacheToastTimer.current);
+    cacheToastTimer.current = setTimeout(
+      () => setIsCacheToastVisible(false),
+      TOAST_DURATION_MS,
+    );
   };
 
   return (
     <nav
       {...props}
       aria-label={ariaLabel}
-      className={`relative flex min-h-dvh w-[84px] shrink-0 flex-col items-center gap-8 px-2 py-5 ${
+      className={`relative z-40 flex min-h-dvh w-[84px] shrink-0 flex-col items-center gap-8 px-2 py-5 ${
         isDark ? "bg-gray-700" : "bg-gray-100"
       } ${className}`}
     >
@@ -213,7 +269,7 @@ function MenuBarContent({
 
         {isProfileMenuOpen && (
           <div
-            className="absolute bottom-0 left-[60px] z-50 flex flex-col gap-1 rounded-xl bg-white p-2 shadow-[0_8px_24px_rgb(0_0_0/0.12)]"
+            className="absolute bottom-[calc(100%+8px)] left-0 z-50 flex flex-col rounded-lg bg-white p-2 shadow-[0_0_10px_rgb(0_0_0/10%)]"
             role="tablist"
           >
             <ModalTab label="내 정보 수정하기" onClick={handleSetupEditClick} />
@@ -221,6 +277,14 @@ function MenuBarContent({
           </div>
         )}
       </div>
+      {isCacheToastVisible && (
+        <div
+          ref={cacheToastAnchorRef}
+          className="pointer-events-none fixed bottom-20 left-1/2 z-40 -translate-x-1/2"
+        >
+          <Toast key={cacheToastKey} message="캐시가 삭제되었어요" />
+        </div>
+      )}
     </nav>
   );
 }

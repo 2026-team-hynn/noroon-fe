@@ -221,7 +221,10 @@ export default function RankingsView({ state }: RankingsViewProps) {
       <section className="hidden h-dvh min-h-[768px] overflow-hidden desktop:flex">
         <MenuBar activeItem="ranking" className="h-full" />
 
-        <div className="relative min-w-0 flex-1 overflow-hidden">
+        <div
+          data-toast-map-area
+          className="relative min-w-0 flex-1 overflow-hidden"
+        >
           <RankingMap
             center={mapCenter}
             centerUpdateKey={mapCenterUpdateKey}
