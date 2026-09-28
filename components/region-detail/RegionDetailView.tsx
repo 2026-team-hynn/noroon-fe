@@ -1475,14 +1475,14 @@ function clampScore(score: number): number {
 /**
  * @function formatBudgetAmount
  *
- * @param {number | undefined} budget - setup에서 입력한 보증금 예산입니다.
+ * @param {number | null | undefined} budget - setup에서 입력한 보증금 예산입니다.
  * @returns {string} - 부동산 팝업에 표시할 보증금 문구입니다.
  * @example formatBudgetAmount(5000)
  * @note API 명세의 deposit_budget은 만원 단위 값으로 표시합니다.
  * @author 목소연
  */
-function formatBudgetAmount(budget: number | undefined): string {
-  if (budget === undefined) {
+function formatBudgetAmount(budget: number | null | undefined): string {
+  if (budget == null) {
     return "상관없음";
   }
 
@@ -1492,14 +1492,14 @@ function formatBudgetAmount(budget: number | undefined): string {
 /**
  * @function formatResidencePeriod
  *
- * @param {number | undefined} months - setup에서 입력한 예상 거주 기간입니다.
+ * @param {number | null | undefined} months - setup에서 입력한 예상 거주 기간입니다.
  * @returns {string} - 부동산 팝업에 표시할 기간 문구입니다.
  * @example formatResidencePeriod(24)
  * @note 값이 없으면 최근 실거래 문장을 유지할 수 있는 fallback을 사용합니다.
  * @author 목소연
  */
-function formatResidencePeriod(months: number | undefined): string {
-  if (months === undefined) {
+function formatResidencePeriod(months: number | null | undefined): string {
+  if (months == null) {
     return "설정한 기간";
   }
 
