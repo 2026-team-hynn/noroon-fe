@@ -3,29 +3,35 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type Dispatch,
   type ReactNode,
   type SetStateAction,
 } from "react";
-import { useRouter } from "next/navigation";
+
+import { useRouter, useSearchParams } from "next/navigation";
 
 import AppHeader from "@/components/common/AppHeader";
 import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
 import MenuBar from "@/components/common/MenuBar";
-import StationSearchResults from "@/components/setup/StationSearchResults";
+import PageError from "@/components/common/PageError";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
+import StationSearchResults from "@/components/setup/StationSearchResults";
 import IcChipDivider from "@/src/assets/icon/ic_chip_divider.svg";
+import { ApiError } from "@/src/lib/api";
+import { COLORS } from "@/src/lib/colors";
 import {
   getOnboardingSetup,
+  getStoredOnboardingDetail,
+  saveOnboardingSetup,
   searchStations,
   updateOnboardingSetup,
 } from "@/src/lib/onboarding";
-import { COLORS } from "@/src/lib/colors";
 import { ROUTES } from "@/src/lib/routes";
 import {
   createGuestSession,
@@ -34,6 +40,7 @@ import {
 } from "@/src/lib/session";
 import type {
   OnboardingDetailResponse,
+  OnboardingSaveRequest,
   OnboardingUpdateRequest,
   StationSearchResult,
 } from "@/src/types/onboarding";
@@ -210,6 +217,9 @@ function createSetupEditColorStyle(): SetupEditColorStyle {
  */
 export default function SetupEditFlow() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextRoute = resolveSetupEditNextRoute(searchParams.get("next"));
+  const isRecommendationFlow = nextRoute === ROUTES.customSettings;
   const setupEditColorStyle = createSetupEditColorStyle();
   const [values, setValues] = useState<SetupEditValues>(DEFAULT_VALUES);
   const [activeStepKey, setActiveStepKey] = useState<SetupEditStepKey | null>(
@@ -225,6 +235,10 @@ export default function SetupEditFlow() {
   );
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const savedRequestRef = useRef<string | null>(null);
+  const [requestError, setRequestError] = useState<"load" | "save" | null>(
+    null,
+  );
   const activeStep = useMemo(
     () => SETUP_EDIT_STEPS.find((step) => step.key === activeStepKey) ?? null,
     [activeStepKey],
@@ -241,20 +255,51 @@ export default function SetupEditFlow() {
 
     const loadSetup = async () => {
       const storedSession = getStoredSession();
-      const resolvedSession = storedSession ?? (await createGuestSession());
+      let resolvedSession = storedSession ?? (await createGuestSession());
 
       if (!storedSession) {
         setStoredSession(resolvedSession);
       }
 
-      const setup = await getOnboardingSetup(resolvedSession.sessionId);
+      let setup: OnboardingDetailResponse;
+      try {
+        setup = await getOnboardingSetup(resolvedSession.sessionId);
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.code !== "SESSION_NOT_FOUND")
+          throw error;
+        const previousSetup = getStoredOnboardingDetail(
+          resolvedSession.sessionId,
+        );
+        const newSession = await createGuestSession();
+        const restoredRequest: OnboardingSaveRequest = {
+          session_id: newSession.sessionId,
+          deposit_budget: previousSetup?.deposit_budget,
+          monthly_budget: previousSetup?.monthly_budget,
+          residence_period_months: previousSetup?.residence_period_months,
+          target_station_id: previousSetup?.target_station?.station_id,
+          target_station_name: previousSetup?.target_station?.station_name,
+          max_commute_minutes: previousSetup?.max_commute_minutes,
+        };
+        await saveOnboardingSetup(restoredRequest);
+        setStoredSession(newSession);
+        resolvedSession = newSession;
+        setup = getStoredOnboardingDetail(newSession.sessionId) ?? {
+          session_id: newSession.sessionId,
+          created_at: newSession.createdAt,
+          updated_at: newSession.createdAt,
+        };
+      }
 
       if (!isMounted) {
         return;
       }
 
       setSessionId(resolvedSession.sessionId);
-      setValues(createSetupEditValues(setup));
+      const loadedValues = createSetupEditValues(setup);
+      savedRequestRef.current = JSON.stringify(
+        createOnboardingUpdateRequest(loadedValues),
+      );
+      setValues(loadedValues);
       setStationKeyword(
         setup.target_station?.station_name.replace(/역$/, "") ?? "",
       );
@@ -267,6 +312,7 @@ export default function SetupEditFlow() {
       }
 
       setIsLoading(false);
+      setRequestError("load");
     });
 
     return () => {
@@ -293,12 +339,20 @@ export default function SetupEditFlow() {
       return;
     }
 
+    setRequestError(null);
     setIsSaving(true);
-    await updateOnboardingSetup(
-      sessionId,
-      createOnboardingUpdateRequest(values),
-    );
-    router.push(resolveSetupEditNextRoute(getSetupEditNextParam()));
+    try {
+      const request = createOnboardingUpdateRequest(values);
+      if (JSON.stringify(request) !== savedRequestRef.current) {
+        await updateOnboardingSetup(sessionId, request);
+        savedRequestRef.current = JSON.stringify(request);
+      }
+      router.push(nextRoute);
+    } catch {
+      setRequestError("save");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleNoMatter = () => {
@@ -322,6 +376,20 @@ export default function SetupEditFlow() {
     setActiveStepKey(null);
     setSheetState("default");
   };
+
+  if (requestError) {
+    return (
+      <PageError
+        activeItem={isRecommendationFlow ? "recommend" : "home"}
+        theme="light"
+        onRetry={
+          requestError === "save"
+            ? () => void handleSave()
+            : () => window.location.reload()
+        }
+      />
+    );
+  }
 
   return (
     <main
@@ -393,7 +461,7 @@ export default function SetupEditFlow() {
             state={isSaving ? "progress" : "default"}
             variant="pri"
           >
-            저장
+            {isRecommendationFlow ? "다음" : "저장"}
           </Button>
         </div>
 
@@ -448,6 +516,7 @@ export default function SetupEditFlow() {
         )}
       </section>
       <DesktopSetupEditFlow
+        ctaLabel={isRecommendationFlow ? "다음" : "완료"}
         isLoading={isLoading}
         isSaving={isSaving}
         onNoMatter={(stepKey) =>
@@ -480,6 +549,7 @@ export default function SetupEditFlow() {
 }
 
 interface DesktopSetupEditFlowProps {
+  ctaLabel: string;
   isLoading: boolean;
   isSaving: boolean;
   stationKeyword: string;
@@ -502,6 +572,7 @@ interface DesktopSetupEditFlowProps {
  * @author 목소연
  */
 function DesktopSetupEditFlow({
+  ctaLabel,
   isLoading,
   isSaving,
   onNoMatter,
@@ -621,6 +692,7 @@ function DesktopSetupEditFlow({
               />
             </div>
             <DesktopSetupEditSummaryPanel
+              ctaLabel={ctaLabel}
               isSaving={isSaving}
               onSave={onSave}
               values={values}
@@ -842,6 +914,7 @@ function DesktopSetupEditNoMatterButton({
 }
 
 interface DesktopSetupEditSummaryPanelProps {
+  ctaLabel: string;
   isSaving: boolean;
   values: SetupEditValues;
   onSave: () => void;
@@ -857,6 +930,7 @@ interface DesktopSetupEditSummaryPanelProps {
  * @author 목소연
  */
 function DesktopSetupEditSummaryPanel({
+  ctaLabel,
   isSaving,
   onSave,
   values,
@@ -896,7 +970,7 @@ function DesktopSetupEditSummaryPanel({
         state={isSaving ? "progress" : "default"}
         variant="pri"
       >
-        완료
+        {ctaLabel}
       </Button>
     </aside>
   );
@@ -1214,22 +1288,6 @@ function createSetupEditValues(
     maxCommuteMinutes: setup.max_commute_minutes ?? null,
     hasNoCommuteLimit: setup.max_commute_minutes === null,
   };
-}
-
-/**
- * @function getSetupEditNextParam
- *
- * @returns {string | null} - 현재 URL의 next query 값입니다.
- * @example getSetupEditNextParam()
- * @note 저장 버튼 클릭 시점에만 읽어 Next.js prerender Suspense 요구를 피합니다.
- * @author 목소연
- */
-function getSetupEditNextParam(): string | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  return new URLSearchParams(window.location.search).get("next");
 }
 
 /**

@@ -155,7 +155,6 @@ export default function Input({
     inputValueText ||
     (isPlaceholderState && !isFocused ? placeholderText : "") ||
     " ";
-  const inputSize = Math.max(Array.from(inputSizingText).length, 1);
 
   const handleClear = () => {
     onClear?.();
@@ -191,34 +190,44 @@ export default function Input({
     >
       <span aria-hidden="true" className="size-11 shrink-0" />
       <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
-        <input
-          {...inputProps}
-          className={joinClassNames(
-            "w-auto min-w-[1ch] bg-transparent px-px text-center text-[var(--input-text)] outline-none caret-[var(--input-caret)] placeholder:text-[var(--input-placeholder)] focus:text-right [field-sizing:content] typo-head3-r-18",
-            isPlaceholderState && "text-[var(--input-placeholder)]",
-            disabled && "cursor-not-allowed",
-            inputClassName,
-          )}
-          disabled={disabled}
-          onBlur={(event) => {
-            setIsFocused(false);
-            onBlur?.(event);
-          }}
-          onChange={onChange}
-          onFocus={(event) => {
-            const input = event.currentTarget;
-            setIsFocused(true);
-            onFocus?.(event);
-            // Apply after the browser positions the caret for the initial click.
-            requestAnimationFrame(() => {
-              if (document.activeElement === input) moveCaretToEnd(input);
-            });
-          }}
-          placeholder={isFocused ? "" : placeholder}
-          size={inputSize}
-          type={type}
-          value={resolvedValue}
-        />
+        <span className="relative inline-grid min-w-0 max-w-full">
+          <span
+            aria-hidden="true"
+            className={joinClassNames(
+              "invisible min-w-[1ch] whitespace-pre px-px typo-head3-r-18",
+              inputClassName,
+            )}
+          >
+            {inputSizingText}
+          </span>
+          <input
+            {...inputProps}
+            className={joinClassNames(
+              "absolute inset-0 h-full w-full min-w-0 bg-transparent px-px text-center text-[var(--input-text)] outline-none caret-[var(--input-caret)] placeholder:text-[var(--input-placeholder)] focus:text-right typo-head3-r-18",
+              isPlaceholderState && "text-[var(--input-placeholder)]",
+              disabled && "cursor-not-allowed",
+              inputClassName,
+            )}
+            disabled={disabled}
+            onBlur={(event) => {
+              setIsFocused(false);
+              onBlur?.(event);
+            }}
+            onChange={onChange}
+            onFocus={(event) => {
+              const input = event.currentTarget;
+              setIsFocused(true);
+              onFocus?.(event);
+              // Apply after the browser positions the caret for the initial click.
+              requestAnimationFrame(() => {
+                if (document.activeElement === input) moveCaretToEnd(input);
+              });
+            }}
+            placeholder={isFocused ? "" : placeholder}
+            type={type}
+            value={resolvedValue}
+          />
+        </span>
         {suffix && (
           <span
             aria-hidden="true"

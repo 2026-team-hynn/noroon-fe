@@ -12,9 +12,9 @@ import {
 } from "react";
 
 import IcEgg from "@/src/assets/icon/ic_egg.svg";
+import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
 
 import InfoButton from "./InfoButton";
-import IcTooltipTail from "@/src/assets/icon/ic_tooltip_tail.svg";
 
 type TooltipVariant = "dark" | "light" | "dark-left";
 type TooltipArrowAlign = "start" | "center" | "end";
@@ -31,6 +31,8 @@ interface TooltipProps {
   triggerLabel?: string;
   className?: string;
   display?: TooltipDisplay;
+  /** Fill the available width when rendered inline. */
+  fullWidth?: boolean;
   textAlign?: "left" | "center";
 }
 
@@ -44,6 +46,7 @@ interface TooltipBubbleProps extends Omit<
   bodyClassName?: string;
   showArrow?: boolean;
   positionedArrow?: boolean;
+  fullWidth?: boolean;
   className?: string;
   textClassName?: string;
 }
@@ -100,6 +103,7 @@ export function TooltipBubble({
   className = "",
   content,
   positionedArrow = false,
+  fullWidth = false,
   showArrow = true,
   textClassName = "typo-body3-r-13",
   variant = "dark",
@@ -115,8 +119,8 @@ export function TooltipBubble({
         positionedArrow
           ? "relative pt-[14px]"
           : isLeft
-            ? "flex w-max max-w-full items-center"
-            : "flex w-max max-w-full flex-col items-center"
+            ? `flex ${fullWidth ? "w-full" : "w-max"} max-w-full items-center`
+            : `flex ${fullWidth ? "w-full" : "w-max"} max-w-full flex-col items-center`
       } ${className}`}
     >
       {showArrow && (
@@ -177,6 +181,7 @@ export default function Tooltip({
   content,
   defaultOpen = false,
   display = "triggered",
+  fullWidth = false,
   onOpenChange,
   open,
   textAlign = "left",
@@ -347,6 +352,7 @@ export default function Tooltip({
     return (
       <TooltipBubble
         aria-live="polite"
+        fullWidth={fullWidth}
         className={className}
         content={content}
         role="tooltip"
