@@ -31,6 +31,7 @@ interface RegionCardBaseProps
   onMapClick?: MouseEventHandler<HTMLButtonElement>;
   onDetailClick?: MouseEventHandler<HTMLButtonElement>;
   showMap?: boolean;
+  showMapLabel?: boolean;
   mapPlaceholder?: boolean;
   mapImageAlt?: string;
   mapImageClassName?: string;
@@ -105,6 +106,7 @@ export default function RegionCard({
   eggScore,
   layout = "mobile",
   showMap = true,
+  showMapLabel = true,
   mapPlaceholder = false,
   mapImageAlt,
   mapImageClassName,
@@ -156,6 +158,7 @@ export default function RegionCard({
           imageSrc={mapImageSrc}
           onClick={onMapClick}
           region={mapRegion}
+          showRegionLabel={showMapLabel}
         />
         <div className="flex h-full w-[404px] items-center justify-center rounded-xl bg-gray-700 p-5">
           <div className="flex w-full flex-col gap-5">
@@ -193,6 +196,7 @@ export default function RegionCard({
                 imageSrc={mapImageSrc}
                 onClick={onMapClick}
                 region={mapRegion}
+                showRegionLabel={showMapLabel}
               />
             )}
           </div>
@@ -385,6 +389,7 @@ interface MapPreviewProps {
   imageSrc?: string;
   onClick?: MouseEventHandler<HTMLButtonElement>;
   region?: StaticRegionMapRegion;
+  showRegionLabel?: boolean;
 }
 
 function MapPreview({
@@ -394,6 +399,7 @@ function MapPreview({
   imageSrc,
   onClick,
   region,
+  showRegionLabel,
 }: MapPreviewProps) {
   return (
     <RegionCardMapPreview
@@ -403,6 +409,7 @@ function MapPreview({
       imageSrc={imageSrc}
       onClick={onClick}
       region={region}
+      showRegionLabel={showRegionLabel}
     />
   );
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState, type MouseEventHandler } from "react";
+
+import Image from "next/image";
 
 import { getMapRegionBoundary } from "@/src/lib/regions";
 import type { MapBoundary } from "@/src/types/region";
@@ -18,6 +19,7 @@ interface RegionCardMapPreviewProps {
   imageSrc?: string;
   onClick?: MouseEventHandler<HTMLButtonElement>;
   region?: StaticRegionMapRegion;
+  showRegionLabel?: boolean;
 }
 
 /**
@@ -36,6 +38,7 @@ export default function RegionCardMapPreview({
   imageSrc,
   onClick,
   region,
+  showRegionLabel = true,
 }: RegionCardMapPreviewProps) {
   const [boundary, setBoundary] = useState<MapBoundary | null>(null);
 
@@ -76,6 +79,7 @@ export default function RegionCardMapPreview({
       {region ? (
         <StaticRegionMapVisual
           boundary={boundary}
+          showRegionLabel={showRegionLabel}
           labelClassName="typo-caption1-m-11"
           region={region}
         />

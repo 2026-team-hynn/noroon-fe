@@ -18,6 +18,7 @@ export interface StaticRegionMapRegion {
 
 interface StaticRegionMapProps {
   boundary: MapBoundary | null;
+  showRegionLabel?: boolean;
   className?: string;
   region: StaticRegionMapRegion | RegionDetailResponse;
 }
@@ -56,6 +57,7 @@ export default function StaticRegionMap({
   boundary,
   className = "",
   region,
+  showRegionLabel = true,
 }: StaticRegionMapProps) {
   const homeHref = `${ROUTES.home}?region=${region.region_code}&focus=region`;
 
@@ -65,7 +67,11 @@ export default function StaticRegionMap({
       className={`group block h-full w-full ${className}`}
       href={homeHref}
     >
-      <StaticRegionMapVisual boundary={boundary} region={region} />
+      <StaticRegionMapVisual
+        boundary={boundary}
+        region={region}
+        showRegionLabel={showRegionLabel}
+      />
     </a>
   );
 }
@@ -75,7 +81,7 @@ export default function StaticRegionMap({
  *
  * @param {StaticRegionMapVisualProps} props - 지도 이미지와 polygon만 렌더링할 지역 정보입니다.
  * @returns {JSX.Element} - 링크나 버튼 없이 재사용 가능한 정적 지도 비주얼입니다.
- * @example <StaticRegionMapVisual boundary={boundary} region={region} />
+ * @example <StaticRegionMapVisual boundary={boundary} region={region} showRegionLabel={showRegionLabel} />
  * @note 카드나 상세 페이지에서 동일한 지도 썸네일 표현을 공유합니다.
  * @author 목소연
  */
@@ -84,6 +90,7 @@ export function StaticRegionMapVisual({
   className = "",
   labelClassName = "",
   region,
+  showRegionLabel = true,
 }: StaticRegionMapVisualProps) {
   const [hasMapImageError, setHasMapImageError] = useState(false);
   const staticMapUrl = createNaverStaticMapUrl(region, boundary);
@@ -125,11 +132,13 @@ export function StaticRegionMapVisual({
         ))}
       </svg>
 
-      <span
-        className={`absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 rounded-full bg-gray-800 px-3 py-1 text-white shadow-[0_4px_12px_rgb(0_0_0/16%)] typo-body3-r-13 ${labelClassName}`}
-      >
-        {region.region_name}
-      </span>
+      {showRegionLabel && (
+        <span
+          className={`absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 rounded-full bg-gray-800 px-3 py-1 text-white shadow-[0_4px_12px_rgb(0_0_0/16%)] typo-body3-r-13 ${labelClassName}`}
+        >
+          {region.region_name}
+        </span>
+      )}
     </div>
   );
 }

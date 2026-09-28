@@ -1,6 +1,4 @@
 "use client";
-import PageError from "@/components/common/PageError";
-import BackButton from "@/components/common/BackButton";
 
 import {
   useEffect,
@@ -9,8 +7,10 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+
 import { useRouter } from "next/navigation";
 
+import BackButton from "@/components/common/BackButton";
 import Button from "@/components/common/Button";
 import CompareBar, {
   type CompareBarItem,
@@ -19,13 +19,14 @@ import DetailCard from "@/components/common/DetailCard";
 import EggScore from "@/components/common/EggScore";
 import InfoButton from "@/components/common/InfoButton";
 import MenuBar from "@/components/common/MenuBar";
+import PageError from "@/components/common/PageError";
 import PopupModal from "@/components/common/PopupModal";
 import RegionCard from "@/components/common/RegionCard";
-import { useCompareItems } from "@/providers/CompareItemsProvider";
-import StationTag from "@/components/common/StationTag";
 import StaticRegionMap from "@/components/common/StaticRegionMap";
+import StationTag from "@/components/common/StationTag";
 import TabBar from "@/components/common/TabBar";
 import TagButton from "@/components/common/TagButton";
+import { useCompareItems } from "@/providers/CompareItemsProvider";
 import IcNext from "@/src/assets/icon/ic_next.svg";
 import {
   getOnboardingSetup,
@@ -196,10 +197,6 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
     : retainedCompareItems;
 
   const addCurrentRegion = () => {
-    if (!regionDetail && loadErrorMessage) {
-      return <PageError theme="dark" activeItem="home" />;
-    }
-
     if (!regionDetail) {
       return;
     }
@@ -366,9 +363,16 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
     return () => window.cancelAnimationFrame(animationFrame);
   }, [activeTab]);
 
+  if (!regionDetail && loadErrorMessage) {
+    return <PageError theme="dark" activeItem="home" />;
+  }
+
   if (!regionDetail) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-gray-800 text-white">
+      <main
+        data-page="region-detail"
+        className="flex min-h-dvh items-center justify-center bg-gray-800 text-white"
+      >
         <p className="typo-body1-r-15 text-gray-300">
           {loadErrorMessage ?? "지역 정보를 불러오고 있어요."}
         </p>
@@ -402,6 +406,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
 
   return (
     <main
+      data-page="region-detail"
       className="flex min-h-dvh bg-gray-800 text-white"
       style={{ "--detail-header-height": `${headerHeight}px` } as CSSProperties}
     >
@@ -443,16 +448,22 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
             </header>
             <section className="mx-auto flex w-full max-w-[940px] flex-1 flex-col px-4 pb-6 [overflow-anchor:none] desktop:contents">
               <div className="mt-5 grid gap-4 desktop:mt-0 desktop:grid-cols-[minmax(0,488px)_404px]">
-                <div className="relative aspect-[328/246] overflow-hidden rounded-lg desktop:h-[252px] desktop:aspect-auto">
+                <div className="relative aspect-[328/246] overflow-hidden rounded-lg desktop:aspect-auto">
                   <StaticRegionMap
+                    showRegionLabel={false}
+                    className="desktop:absolute desktop:inset-0"
                     boundary={regionBoundary}
                     region={regionDetail}
                   />
                 </div>
-                <div className="hidden gap-5 desktop:grid">
+                <div className="hidden flex-col gap-5 desktop:flex">
                   <DetailCard
                     label="근처 지하철 역"
                     lines={nearbyStationLines}
+                    stations={regionDetail.nearby_stations.map((station) => ({
+                      stationName: station.station_name,
+                      lines: getStationLines(station.lines),
+                    }))}
                     showNextButton={false}
                     stationName={nearbyStation?.station_name ?? "정보 없음"}
                   />
@@ -467,8 +478,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                 <MobileRegionSummary
                   commuteTargetName={commuteTargetName}
                   commuteText={commuteText}
-                  nearbyStationLines={nearbyStationLines}
-                  nearbyStationName={nearbyStation?.station_name ?? "정보 없음"}
+                  nearbyStations={regionDetail.nearby_stations}
                   onMapClick={() => setOpenModal("map")}
                 />
               </div>
@@ -633,35 +643,56 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
 interface MobileRegionSummaryProps {
   commuteTargetName: string;
   commuteText: string;
-  nearbyStationLines: string[];
-  nearbyStationName: string;
+  nearbyStations: RegionDetailResponse["nearby_stations"];
   onMapClick: () => void;
 }
 
 function MobileRegionSummary({
   commuteTargetName,
   commuteText,
-  nearbyStationLines,
-  nearbyStationName,
+  nearbyStations,
   onMapClick,
 }: MobileRegionSummaryProps) {
   return (
     <dl className="grid gap-2 desktop:hidden">
-      <div className="flex h-11 items-center justify-between">
-        <dt className="typo-body1-r-15">근처 지하철 역</dt>
-        <dd className="flex h-8 items-center gap-2 rounded bg-gray-700 px-2 typo-body1-r-15">
-          {nearbyStationLines.length > 0 && (
-            <span className="flex gap-0">
-              {nearbyStationLines.map((line) => (
-                <StationTag
-                  className="[--station-tag-surface:var(--color-gray-700)]"
-                  key={line}
-                  line={line}
-                />
-              ))}
-            </span>
+      <div className="flex items-start justify-between">
+        <dt className="flex h-11 shrink-0 items-center justify-center whitespace-nowrap typo-body1-r-15">
+          근처 지하철 역
+        </dt>
+        <dd className="flex flex-col items-end">
+          {nearbyStations.length > 0 ? (
+            nearbyStations.map((station) => (
+              <div
+                className="flex h-11 shrink-0 items-center justify-center"
+                key={station.station_name}
+              >
+                <div className="flex h-8 items-center justify-center rounded bg-gray-700 px-2 py-1">
+                  <div className="flex h-[22px] items-center gap-2">
+                    {station.lines.length > 0 && (
+                      <span className="flex items-center -space-x-0.5">
+                        {getStationLines(station.lines).map((line) => (
+                          <StationTag
+                            className="[--station-tag-surface:var(--color-gray-700)]"
+                            key={line}
+                            line={line}
+                          />
+                        ))}
+                      </span>
+                    )}
+                    <span className="whitespace-nowrap typo-body1-r-15">
+                      {station.station_name}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="flex h-11 items-center justify-center">
+              <span className="flex h-8 items-center justify-center rounded bg-gray-700 px-2 typo-body1-r-15">
+                정보 없음
+              </span>
+            </div>
           )}
-          {nearbyStationName}
         </dd>
       </div>
       <div className="flex h-11 items-center justify-between">
@@ -813,6 +844,12 @@ function ScorePanel({
   const comparisonItems = selectedAnalysis
     ? createScoreComparisonItems(regionDetail, selectedAnalysis)
     : [];
+  const maxComparisonScore = Math.max(
+    0,
+    ...comparisonItems.map((item) =>
+      Number.isFinite(item.score) ? item.score : 0,
+    ),
+  );
   const metrics = createScoreMetrics(selectedAnalysis?.metrics);
   const summary = selectedAnalysis?.summary?.description;
 
@@ -857,14 +894,11 @@ function ScorePanel({
           </h2>
 
           <div className="grid items-center gap-[30px] desktop:grid-cols-[minmax(0,1fr)_320px] desktop:gap-[100px]">
-            <div className="flex flex-col gap-3 rounded-xl bg-gray-700 p-5">
+            <div className="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-xl bg-gray-700 p-5">
               {comparisonItems.map((item) => (
-                <div
-                  className="grid grid-cols-[41px_1fr] items-center gap-4"
-                  key={item.label}
-                >
+                <div className="contents" key={item.label}>
                   <span
-                    className={`text-center typo-body1-r-15 ${item.textClassName}`}
+                    className={`whitespace-nowrap text-center typo-body1-r-15 ${item.textClassName}`}
                   >
                     {item.label}
                     <br />
@@ -874,6 +908,7 @@ function ScorePanel({
                     className={`h-4 rounded-lg transition-[width] duration-700 ease-out motion-reduce:transition-none ${item.colorClassName} [width:var(--score-bar-width)]`}
                     style={createScoreBarStyle(
                       isScoreBarAnimated ? item.score : 0,
+                      maxComparisonScore,
                     )}
                   />
                 </div>
@@ -928,10 +963,17 @@ function PopulationPanel({
     <div className="grid gap-5">
       <h2 className="typo-head1-m-24 text-pri-600">인구 특성</h2>
       <div className="grid gap-3">
-        <div className="grid grid-cols-5 overflow-hidden rounded-xl bg-gray-600">
+        <div
+          className="grid overflow-x-auto rounded-xl bg-gray-600"
+          style={{
+            gridTemplateColumns: createPopulationColumns(
+              ageGroups.map(({ ratio }) => ratio),
+            ),
+          }}
+        >
           {ageGroups.map(({ backgroundClassName, label, ratio }) => (
             <div
-              className={`flex h-[60px] flex-col items-center justify-center px-2 py-0.5 text-center text-white ${backgroundClassName}`}
+              className={`flex h-[60px] flex-col items-center justify-center px-1 py-0.5 text-center text-white ${backgroundClassName}`}
               key={label}
             >
               <span className="typo-caption1-m-11 whitespace-nowrap">
@@ -944,21 +986,21 @@ function PopulationPanel({
           ))}
         </div>
         <div
-          className="grid overflow-hidden rounded-xl bg-gray-600 [grid-template-columns:minmax(max-content,var(--foreign-ratio))_minmax(0,var(--native-ratio))]"
-          style={
-            {
-              "--foreign-ratio": `${demographics.foreign_resident_ratio}fr`,
-              "--native-ratio": `${nativeRatio}fr`,
-            } as CSSProperties
-          }
+          className="grid overflow-x-auto rounded-xl bg-gray-600"
+          style={{
+            gridTemplateColumns: createPopulationColumns([
+              demographics.foreign_resident_ratio,
+              nativeRatio,
+            ]),
+          }}
         >
-          <span className="flex h-[60px] flex-col items-center justify-center bg-gray-500 px-[10px] py-0.5 text-center text-white">
+          <span className="flex h-[60px] flex-col items-center justify-center bg-gray-500 px-1 py-0.5 text-center text-white">
             <span className="typo-caption1-m-11 whitespace-nowrap">외국인</span>
             <span className="typo-body1-m-15 whitespace-nowrap">
               {formatRatio(demographics.foreign_resident_ratio)}
             </span>
           </span>
-          <span className="flex h-[60px] flex-col items-center justify-center bg-gray-600 px-2 py-0.5 text-center text-white">
+          <span className="flex h-[60px] flex-col items-center justify-center bg-gray-600 px-1 py-0.5 text-center text-white">
             <span className="typo-caption1-m-11 whitespace-nowrap">내국인</span>
             <span className="typo-body1-m-15 whitespace-nowrap">
               {formatRatio(nativeRatio)}
@@ -983,11 +1025,25 @@ function PopulationPanel({
   );
 }
 
+/** Preserve each label's intrinsic width; distribute remaining space by population ratio. */
+function createPopulationColumns(ratios: number[]): string {
+  const weights = ratios.map((ratio) =>
+    Number.isFinite(ratio) ? Math.max(0, ratio) : 0,
+  );
+  const total = weights.reduce((sum, ratio) => sum + ratio, 0);
+  return weights
+    .map(
+      (ratio) =>
+        `minmax(max-content, ${total > 0 ? (ratio / total) * 100 : 1}fr)`,
+    )
+    .join(" ");
+}
+
 /**
  * @function createAgeGroups
  *
  * @param {RegionDemographics} demographics - 인구 구성 응답입니다.
- * @returns {PopulationAgeGroupView[]} - 5등분 연령 그래프에 표시할 값입니다.
+ * @returns {PopulationAgeGroupView[]} - 연령별 비율 그래프에 표시할 값입니다.
  * @example createAgeGroups(demographics)
  * @note 응답 연령 값이 부족하면 fallback 값으로 5개 영역을 유지합니다.
  * @author 목소연
@@ -1260,7 +1316,7 @@ function SimilarPanel({
 
       <div
         aria-label="유사 지역 카드"
-        className="flex w-full snap-x snap-mandatory gap-4 overflow-x-auto overflow-y-hidden [scrollbar-width:none] desktop:hidden [&::-webkit-scrollbar]:hidden"
+        className="scrollbar-hidden flex w-full snap-x snap-mandatory gap-4 overflow-x-auto overflow-y-hidden desktop:hidden"
         onScroll={handleCarouselScroll}
         ref={carouselRef}
       >
@@ -1274,6 +1330,7 @@ function SimilarPanel({
             layout: "mobile" as const,
             mapRegionCode: region.region_code,
             mapRegionName: region.region_name,
+            showMapLabel: false,
             rank: index + 1,
             regionName: region.region_name,
             travelTime: formatCommuteTime(
@@ -1318,6 +1375,7 @@ function SimilarPanel({
             layout="desktop"
             mapRegionCode={region.region_code}
             mapRegionName={region.region_name}
+            showMapLabel={false}
             onDetailClick={() => moveToRegionDetail(region.region_code)}
             onMapClick={() => moveToRegionMap(region.region_code)}
             rank={index + 1}
@@ -1586,17 +1644,23 @@ function createScoreMetrics(
 /**
  * @function createScoreBarStyle
  *
- * @param {number} score - 점수 막대에 반영할 0~100 점수입니다.
+ * @param {number} score - 점수 막대에 반영할 점수입니다.
+ * @param {number} maxScore - 세 비교 항목의 최댓값입니다.
  * @returns {CSSProperties} - CSS 변수로 전달하는 막대 너비입니다.
- * @example createScoreBarStyle(82)
- * @note API 점수값을 Tailwind arbitrary property에 안전하게 연결합니다.
+ * @example createScoreBarStyle(41, 82)
+ * @note 최댓값을 100%로 표시하며, 모두 0점이면 막대 너비도 0입니다.
  * @author 목소연
  */
 function createScoreBarStyle(
   score: number,
+  maxScore: number,
 ): CSSProperties & Record<"--score-bar-width", string> {
+  const width =
+    Number.isFinite(score) && Number.isFinite(maxScore) && maxScore > 0
+      ? Math.min(100, Math.max(0, (score / maxScore) * 100))
+      : 0;
   return {
-    "--score-bar-width": `${clampScore(score)}%`,
+    "--score-bar-width": `${width}%`,
   };
 }
 
@@ -1642,18 +1706,6 @@ function createFallbackScoreAnalysis(
       description: regionDetail.summary.summary_text,
     },
   };
-}
-
-/**
- * @function clampScore
- *
- * @param {number} score - 백엔드에서 받은 점수입니다.
- * @returns {number} - 0~100 범위로 보정한 점수입니다.
- * @example clampScore(112)
- * @author 목소연
- */
-function clampScore(score: number): number {
-  return Math.min(100, Math.max(0, Math.round(score)));
 }
 
 /**
