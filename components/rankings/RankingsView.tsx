@@ -24,7 +24,6 @@ import {
 } from "@/providers/MapViewportProvider";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
 import IcBack from "@/src/assets/icon/ic_back.svg";
-import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
 import { getRankings } from "@/src/lib/ranking";
 import { getHomeMapRegions } from "@/src/lib/regions";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
@@ -173,7 +172,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
             {rankingStatus === "loading" ? (
               <LoadingMessage className="flex-1" />
             ) : isError ? (
-              <ErrorMessage className="flex-1" showIcon={false} />
+              <ErrorMessage className="flex-1" theme="dark" />
             ) : (
               <div className="mt-5 flex flex-col gap-6 pb-16">
                 {rankingRegions.map((region) => (
@@ -244,7 +243,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
               {rankingStatus === "loading" ? (
                 <LoadingMessage className="flex-1" />
               ) : isError ? (
-                <ErrorMessage className="flex-1" showIcon />
+                <ErrorMessage className="flex-1" theme="light" />
               ) : (
                 <div className="mt-7 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {rankingRegions.map((region) => (
@@ -387,23 +386,20 @@ function LoadingMessage({ className = "" }: LoadingMessageProps) {
 
 interface ErrorMessageProps {
   className?: string;
-  showIcon: boolean;
+  theme: "dark" | "light";
 }
 
-function ErrorMessage({ className = "", showIcon }: ErrorMessageProps) {
+function ErrorMessage({ className = "", theme }: ErrorMessageProps) {
   return (
     <div
-      className={`flex flex-col items-center justify-center gap-4 text-center ${className}`}
+      className={`flex items-center justify-center text-center ${className}`}
       role="status"
     >
-      {showIcon && (
-        <IcErrorQuestion
-          aria-hidden="true"
-          className="size-[72px]"
-          focusable="false"
-        />
-      )}
-      <p className="typo-body1-m-15 text-gray-500">
+      <p
+        className={`w-full max-w-[228px] typo-body1-m-15 ${
+          theme === "dark" ? "text-white" : "text-gray-800"
+        }`}
+      >
         잘못된 범위를 검색했어요.
         <br />
         지하철 호선이나 지역구를 검색해주세요.
