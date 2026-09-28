@@ -439,36 +439,53 @@ export default function NaverMapCanvas({
           updateSigunguBoundaryOverlayStyle(overlay);
         },
       );
-      const clickListener = maps.Event.addListener(marker, "click", () => {
+      const moveToRegionLabels = () => {
         if (!mapRef.current) {
           return;
         }
 
+        const targetZoom =
+          regionLabelMinZoomBySigunguRef.current.get(
+            boundary.properties.sigungu_code,
+          ) ?? DEFAULT_REGION_LABEL_MIN_ZOOM;
         const nextCenter = new maps.LatLng(labelCenter.lat, labelCenter.lng);
 
+        overlay.regionLabelMinZoom = targetZoom;
+
         if (mapRef.current.morph) {
-          mapRef.current.morph(nextCenter, overlay.regionLabelMinZoom, {
+          mapRef.current.morph(nextCenter, targetZoom, {
             duration: 500,
           });
         } else if (mapRef.current.panTo) {
           mapRef.current.panTo(nextCenter);
-          mapRef.current.setZoom(overlay.regionLabelMinZoom, true);
+          mapRef.current.setZoom(targetZoom, true);
         } else {
           mapRef.current.setCenter(nextCenter);
-          mapRef.current.setZoom(overlay.regionLabelMinZoom, true);
+          mapRef.current.setZoom(targetZoom, true);
         }
         updateSigunguBoundaryVisibility(
           mapRef.current,
           sigunguOverlaysRef.current,
         );
-      });
+      };
+      const markerClickListener = maps.Event.addListener(
+        marker,
+        "click",
+        moveToRegionLabels,
+      );
+      const polygonClickListener = maps.Event.addListener(
+        polygon,
+        "click",
+        moveToRegionLabels,
+      );
 
       sigunguOverlaysRef.current.push(overlay);
       sigunguListenersRef.current.push(mouseoverListener);
       sigunguListenersRef.current.push(mouseoutListener);
       sigunguListenersRef.current.push(polygonMouseoverListener);
       sigunguListenersRef.current.push(polygonMouseoutListener);
-      sigunguListenersRef.current.push(clickListener);
+      sigunguListenersRef.current.push(markerClickListener);
+      sigunguListenersRef.current.push(polygonClickListener);
     });
 
     updateSigunguBoundaryVisibility(mapRef.current, sigunguOverlaysRef.current);
