@@ -1,4 +1,5 @@
 "use client";
+import PageError from "@/components/common/PageError";
 import ShareIcon from "@/components/common/ShareIcon";
 import DownloadIcon from "@/components/common/DownloadIcon";
 import BackButton from "@/components/common/BackButton";
@@ -430,6 +431,9 @@ interface ComparisonStateViewProps {
 }
 
 function ComparisonStateView({ onRetry, state }: ComparisonStateViewProps) {
+  if (state === "error")
+    return <PageError activeItem="compare" theme="dark" onRetry={onRetry} />;
+
   return (
     <div className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]">
       <MenuBar
@@ -442,19 +446,9 @@ function ComparisonStateView({ onRetry, state }: ComparisonStateViewProps) {
         className="flex min-h-dvh min-w-0 flex-1 flex-col items-center justify-center gap-6 px-4 text-center"
         role="status"
       >
-        {state === "error" && (
-          <IcErrorX aria-hidden="true" className="size-14" />
-        )}
         <p className="text-gray-300 typo-body1-r-15">
-          {state === "loading"
-            ? "비교 결과를 불러오는 중입니다."
-            : "비교 결과를 불러올 수 없습니다."}
+          비교 결과를 불러오는 중입니다.
         </p>
-        {state === "error" && onRetry && (
-          <Button onClick={onRetry} size="l" variant="pri">
-            다시 시도
-          </Button>
-        )}
       </main>
     </div>
   );

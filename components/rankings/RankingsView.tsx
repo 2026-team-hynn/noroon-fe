@@ -1,4 +1,5 @@
 "use client";
+import PageError from "@/components/common/PageError";
 import BackButton from "@/components/common/BackButton";
 
 import { useRouter } from "next/navigation";
@@ -68,11 +69,14 @@ export default function RankingsView({ state }: RankingsViewProps) {
   const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
   const isError = rankingStatus === "error";
 
+  const [hasRequestError, setHasRequestError] = useState(state === "error");
+
   const loadRankingRegions = useCallback(async (keyword?: string) => {
     const storedSession = getStoredSession();
     const trimmedKeyword = keyword?.trim();
 
     setRankingStatus("loading");
+    setHasRequestError(false);
 
     try {
       const response = await getRankings({
@@ -88,6 +92,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
       setRankingRegions(response.rankings);
       setRankingStatus(response.rankings.length > 0 ? "success" : "error");
     } catch {
+      setHasRequestError(true);
       setRankingRegions([]);
       setRankingStatus("error");
     }
@@ -147,6 +152,15 @@ export default function RankingsView({ state }: RankingsViewProps) {
     },
     [router],
   );
+
+  if (hasRequestError)
+    return (
+      <PageError
+        theme="responsive"
+        activeItem="ranking"
+        onRetry={() => void loadRankingRegions(query)}
+      />
+    );
 
   return (
     <main className="min-h-dvh bg-gray-800 desktop:min-h-[768px] desktop:min-w-[1024px] desktop:bg-white">

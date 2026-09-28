@@ -1,4 +1,5 @@
 "use client";
+import PageError from "@/components/common/PageError";
 import BackButton from "@/components/common/BackButton";
 
 import {
@@ -195,6 +196,10 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
     : retainedCompareItems;
 
   const addCurrentRegion = () => {
+    if (!regionDetail && loadErrorMessage) {
+      return <PageError theme="dark" activeItem="home" />;
+    }
+
     if (!regionDetail) {
       return;
     }

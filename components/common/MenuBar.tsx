@@ -108,7 +108,31 @@ function createSetupEditNextRoute(nextRoute: string): string {
  * @note activeItem이 없으면 현재 pathname을 기준으로 선택 상태와 라우팅을 처리합니다.
  * @author 목소연
  */
-export default function MenuBar({
+export default function MenuBar(props: MenuBarProps) {
+  const pathname = usePathname();
+  const router = useRouter();
+  return (
+    <MenuBarContent
+      {...props}
+      pathname={pathname}
+      navigate={(href) => router.push(href)}
+    />
+  );
+}
+
+export function StandaloneMenuBar(props: MenuBarProps) {
+  return (
+    <MenuBarContent
+      {...props}
+      pathname=""
+      navigate={(href) => window.location.assign(href)}
+    />
+  );
+}
+
+function MenuBarContent({
+  pathname,
+  navigate,
   activeItem,
   "aria-label": ariaLabel = "주요 메뉴",
   className = "",
@@ -116,9 +140,7 @@ export default function MenuBar({
   onProfileClick,
   theme = "light",
   ...props
-}: MenuBarProps) {
-  const pathname = usePathname();
-  const router = useRouter();
+}: MenuBarProps & { pathname: string; navigate: (href: string) => void }) {
   const isDark = theme === "dark";
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const currentActiveItem = activeItem ?? getActiveMenuItem(pathname);
@@ -126,7 +148,7 @@ export default function MenuBar({
   const handleItemClick = (item: MenuItem) => {
     onItemChange?.(item);
     setIsProfileMenuOpen(false);
-    router.push(MENU_ROUTE[item]);
+    navigate(MENU_ROUTE[item]);
   };
 
   const handleProfileClick = () => {
@@ -136,7 +158,7 @@ export default function MenuBar({
 
   const handleSetupEditClick = () => {
     setIsProfileMenuOpen(false);
-    router.push(ROUTES.setupEdit);
+    navigate(ROUTES.setupEdit);
   };
 
   const handleCacheClearClick = () => {

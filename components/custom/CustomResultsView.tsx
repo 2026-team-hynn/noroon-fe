@@ -1,4 +1,5 @@
 "use client";
+import PageError from "@/components/common/PageError";
 import ShareIcon from "@/components/common/ShareIcon";
 import DownloadIcon from "@/components/common/DownloadIcon";
 import BackButton from "@/components/common/BackButton";
@@ -436,12 +437,13 @@ interface ResultStateViewProps {
 }
 
 function ResultStateView({ onHome, onRetry, state }: ResultStateViewProps) {
+  if (state === "error")
+    return <PageError activeItem="recommend" theme="dark" onRetry={onRetry} />;
+
   const message =
     state === "loading"
       ? "딱 맞는 노른자 동네를 찾는 중이에요."
-      : state === "error"
-        ? "추천 결과를 불러올 수 없어요."
-        : "조건에 맞는 추천 동네가 없어요.";
+      : "조건에 맞는 추천 동네가 없어요.";
 
   return (
     <main className="flex min-h-dvh bg-gray-800 text-white desktop:min-w-[1024px]">
@@ -466,11 +468,6 @@ function ResultStateView({ onHome, onRetry, state }: ResultStateViewProps) {
           />
         )}
         <p className="text-gray-300 typo-body1-m-15">{message}</p>
-        {state === "error" && onRetry && (
-          <Button onClick={onRetry} size="l" variant="pri">
-            다시 시도
-          </Button>
-        )}
         {state === "empty" && onHome && (
           <Button onClick={onHome} size="l" variant="pri">
             동네 둘러보기
