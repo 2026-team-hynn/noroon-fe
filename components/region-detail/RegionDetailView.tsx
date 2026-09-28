@@ -478,7 +478,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
               />
             </div>
             <div
-              className="min-h-[calc(100dvh_-_162px_-_var(--footer-height))] desktop:min-h-0"
+              className={`${activeTab === "similar" ? "min-h-[var(--similar-panel-height,calc(100dvh_-_162px_-_var(--footer-height)))]" : "min-h-[calc(100dvh_-_162px_-_var(--footer-height))]"} desktop:min-h-0`}
               style={
                 {
                   "--footer-height": `${footerHeight}px`,
@@ -1070,6 +1070,7 @@ function SimilarPanel({
   const router = useRouter();
   const [selectedCriterion, setSelectedCriterion] = useState("노른 점수");
   const [activeRegionIndex, setActiveRegionIndex] = useState(0);
+  const [showMap, setShowMap] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
   const chipAnchorRef = useRef<HTMLDivElement>(null);
   const criteria = ["노른 점수", "주거비", "교통"] as const;
@@ -1078,8 +1079,72 @@ function SimilarPanel({
     selectedCriterion,
   );
 
+  useLayoutEffect(() => {
+    const carousel = carouselRef.current;
+    const panel = carousel?.parentElement;
+    const main = carousel?.closest("main");
+    const footer = main?.querySelector("footer");
+    const tabBar = panel?.parentElement?.previousElementSibling;
+    const pagination = panel?.lastElementChild;
+    const section = carousel?.closest("section");
+    if (!carousel || !panel || !footer || !tabBar || !pagination || !section) return;
+
+    let frame = 0;
+    const updateMapVisibility = () => {
+      if (!carousel.clientWidth) return;
+      const cards = Array.from(carousel.querySelectorAll<HTMLElement>("[data-map-measurement]"));
+      if (!cards.length) return;
+      // 실제 지도는 생성하지 않고, 동일한 카드와 지도 자리의 전체 높이를 먼저 측정합니다.
+      const fullCardHeight = Math.max(...cards.map((card) => card.getBoundingClientRect().height));
+      // 스크롤 도중 위치 대신 탭이 sticky top에 도착했을 때의 공간을 사용합니다.
+      const stickyTabTop = parseFloat(getComputedStyle(tabBar).top) || 0;
+      const panelTop = stickyTabTop + tabBar.getBoundingClientRect().height;
+      const viewport = window.visualViewport;
+      const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      const contentBottom = Math.min(viewportBottom, footer.getBoundingClientRect().top);
+      const bottomPadding = parseFloat(getComputedStyle(section).paddingBottom) || 0;
+      const panelHeight = Math.max(0, contentBottom - panelTop - bottomPadding);
+      const contentFrame = panel.parentElement!;
+      contentFrame.style.setProperty("--similar-panel-height", `${panelHeight}px`);
+      const cardOffset = carousel.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+      const paginationSpace = (parseFloat(getComputedStyle(panel).rowGap) || 0)
+        + pagination.getBoundingClientRect().height;
+      const availableHeight = panelHeight - cardOffset - paginationSpace;
+      const isTabPinned = Math.abs(tabBar.getBoundingClientRect().top - stickyTabTop) <= 1;
+      const actualCardTop = carousel.getBoundingClientRect().top;
+      const actualAvailableHeight = contentBottom - actualCardTop - paginationSpace - bottomPadding;
+      const safeAvailableHeight = isTabPinned ? Math.min(availableHeight, actualAvailableHeight) : availableHeight;
+      setShowMap(Math.ceil(fullCardHeight) <= Math.floor(safeAvailableHeight));
+    };
+
+    const scheduleUpdate = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(updateMapVisibility);
+    };
+    const observer = new ResizeObserver(scheduleUpdate);
+    for (const element of [carousel, panel, footer, tabBar, pagination, section, ...carousel.querySelectorAll("article")]) {
+      observer.observe(element);
+    }
+    window.addEventListener("resize", scheduleUpdate);
+    window.addEventListener("scrollend", scheduleUpdate);
+    window.visualViewport?.addEventListener("resize", scheduleUpdate);
+    window.visualViewport?.addEventListener("scroll", scheduleUpdate);
+    updateMapVisibility();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      panel.parentElement?.style.removeProperty("--similar-panel-height");
+      window.removeEventListener("resize", scheduleUpdate);
+      window.removeEventListener("scrollend", scheduleUpdate);
+      window.visualViewport?.removeEventListener("resize", scheduleUpdate);
+      window.visualViewport?.removeEventListener("scroll", scheduleUpdate);
+    };
+  }, [selectedCriterion, regionDetail]);
+
   const handleCriterionChange = (criterion: string) => {
     setSelectedCriterion(criterion);
+    setActiveRegionIndex(0);
+    carouselRef.current?.scrollTo({ left: 0, behavior: "instant" });
     scrollToAnchor(chipAnchorRef.current);
   };
 
@@ -1090,8 +1155,8 @@ function SimilarPanel({
     const slides = Array.from(carousel.children) as HTMLElement[];
     const nearestIndex = slides.reduce(
       (closestIndex, slide, index) =>
-        Math.abs(slide.offsetLeft - carousel.scrollLeft) <
-        Math.abs(slides[closestIndex].offsetLeft - carousel.scrollLeft)
+        Math.abs(slide.offsetLeft - slides[0].offsetLeft - carousel.scrollLeft) <
+        Math.abs(slides[closestIndex].offsetLeft - slides[0].offsetLeft - carousel.scrollLeft)
           ? index
           : closestIndex,
       0,
@@ -1103,11 +1168,10 @@ function SimilarPanel({
   const moveToRegion = (index: number) => {
     const slide = carouselRef.current?.children[index] as
       HTMLElement | undefined;
-    slide?.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-      inline: "center",
-    });
+    const carousel = carouselRef.current;
+    const firstSlide = carousel?.firstElementChild as HTMLElement | null;
+    if (!carousel || !slide || !firstSlide) return;
+    carousel.scrollTo({ left: slide.offsetLeft - firstSlide.offsetLeft, behavior: "smooth" });
   };
 
   const moveToRegionMap = (regionCode: string) => {
@@ -1119,13 +1183,13 @@ function SimilarPanel({
   };
 
   return (
-    <div className="relative flex flex-col gap-6">
+    <div className="relative flex flex-col gap-4 desktop:gap-6">
       <div
         aria-hidden="true"
         className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[calc(var(--detail-header-height)+40px)]"
         ref={chipAnchorRef}
       />
-      <div className="flex gap-2 overflow-x-auto bg-gray-800 pt-6 [scrollbar-width:none] desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800 [&::-webkit-scrollbar]:hidden">
+      <div className="flex gap-2 overflow-x-auto bg-gray-800 pt-4 desktop:pt-6 [scrollbar-width:none] desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800 [&::-webkit-scrollbar]:hidden">
         {criteria.map((label) => (
           <TagButton
             aria-pressed={selectedCriterion === label}
@@ -1138,42 +1202,47 @@ function SimilarPanel({
         ))}
       </div>
 
-      <p className="typo-body1-r-15 text-white desktop:hidden">
-        {regionDetail.region_name}의 점수 {Math.round(regionDetail.score)}점과
-        비슷한 동네예요.
-      </p>
-      <p className="hidden text-white desktop:block desktop:typo-head2-m-20">
-        {regionDetail.region_name}의 점수 {Math.round(regionDetail.score)}점과
-        비슷한 동네예요.
-      </p>
-
       <div
         aria-label="유사 지역 카드"
-        className="flex w-full snap-x snap-mandatory gap-4 overflow-x-auto [scrollbar-width:none] desktop:hidden [&::-webkit-scrollbar]:hidden"
+        className="flex w-full snap-x snap-mandatory gap-4 overflow-x-auto overflow-y-hidden [scrollbar-width:none] desktop:hidden [&::-webkit-scrollbar]:hidden"
         onScroll={handleCarouselScroll}
         ref={carouselRef}
       >
-        {similarRegions.map((region, index) => (
-          <div className="w-full shrink-0 snap-center" key={region.region_code}>
-            <RegionCard
-              averageRent={formatRentAmount(region.average_monthly_rent)}
-              categoryScores={region.scores}
-              className="w-full max-w-none"
-              destinationLabel={`${commuteTargetName}까지`}
-              districtName={region.sigungu_name}
-              eggScore={Math.round(region.score)}
-              layout="mobile"
-              mapRegionCode={region.region_code}
-              mapRegionName={region.region_name}
-              onDetailClick={() => moveToRegionDetail(region.region_code)}
-              onMapClick={() => moveToRegionMap(region.region_code)}
-              rank={index + 1}
-              regionName={region.region_name}
-              travelTime={formatCommuteTime(isCommuteTargetMatched ? region.commute_minutes : null)}
-              variant="map"
-            />
-          </div>
-        ))}
+        {similarRegions.map((region, index) => {
+          const cardProps = {
+            averageRent: formatRentAmount(region.average_monthly_rent),
+            categoryScores: region.scores,
+            destinationLabel: `${commuteTargetName}까지`,
+            districtName: region.sigungu_name,
+            eggScore: Math.round(region.score),
+            layout: "mobile" as const,
+            mapRegionCode: region.region_code,
+            mapRegionName: region.region_name,
+            rank: index + 1,
+            regionName: region.region_name,
+            travelTime: formatCommuteTime(isCommuteTargetMatched ? region.commute_minutes : null),
+            variant: "map" as const,
+          };
+          return (
+            <div className="relative w-full shrink-0 snap-center" key={region.region_code}>
+              <RegionCard
+                {...cardProps}
+                className="w-full max-w-none"
+                showMap={showMap}
+                onDetailClick={() => moveToRegionDetail(region.region_code)}
+                onMapClick={() => moveToRegionMap(region.region_code)}
+              />
+              <RegionCard
+                {...cardProps}
+                aria-hidden="true"
+                inert
+                data-map-measurement
+                className="invisible pointer-events-none absolute inset-x-0 top-0 w-full max-w-none"
+                mapPlaceholder
+              />
+            </div>
+          );
+        })}
       </div>
 
       <div className="hidden gap-10 desktop:grid">
@@ -1199,13 +1268,13 @@ function SimilarPanel({
       </div>
       <div
         aria-label={`유사 지역 ${activeRegionIndex + 1} / ${similarRegions.length}`}
-        className="mt-6 flex justify-center gap-2 desktop:hidden"
+        className="flex justify-center gap-1 desktop:hidden"
       >
         {similarRegions.map((region, index) => (
           <button
             aria-label={`${index + 1}번째 유사 지역 보기`}
             aria-current={activeRegionIndex === index ? "true" : undefined}
-            className={`size-2 rounded-full ${activeRegionIndex === index ? "bg-white" : "bg-gray-500"}`}
+            className={`relative size-2 rounded-full cursor-pointer before:absolute before:-inset-y-2 before:-inset-x-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pri-500 ${activeRegionIndex === index ? "bg-pri-700" : "bg-gray-200"}`}
             key={region.region_code}
             onClick={() => moveToRegion(index)}
             type="button"
