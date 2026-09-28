@@ -162,7 +162,7 @@ export default function Search({
     return (
       <div
         className={joinClassNames(
-          "flex h-10 w-full max-w-[304px] items-center rounded-lg text-[var(--search-placeholder)] transition-colors",
+          "flex h-12 w-full max-w-[304px] items-center rounded-lg text-[var(--search-placeholder)] transition-colors",
           SEARCH_STATE_CLASS[state],
           SEARCH_SURFACE_CLASS[surface],
           disabled && "cursor-not-allowed opacity-60",
@@ -203,7 +203,7 @@ export default function Search({
   return (
     <div
       className={joinClassNames(
-        "flex h-10 w-full max-w-[304px] items-center rounded-lg transition-colors",
+        "flex h-12 w-full max-w-[304px] items-center rounded-lg transition-colors",
         SEARCH_STATE_CLASS[state],
         SEARCH_SURFACE_CLASS[surface],
         disabled && "cursor-not-allowed opacity-60",

@@ -39,7 +39,10 @@ import {
 } from "@/providers/MapViewportProvider";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
 import { COLORS } from "@/src/lib/colors";
-import { getOnboardingSetup, getStoredOnboardingDetail } from "@/src/lib/onboarding";
+import {
+  getOnboardingSetup,
+  getStoredOnboardingDetail,
+} from "@/src/lib/onboarding";
 import type { OnboardingDetailResponse } from "@/src/types/onboarding";
 import {
   createRegionSheetData,
@@ -189,18 +192,21 @@ function getHomeCommuteDisplay(
   detail: RegionDetailResponse | null,
 ) {
   const stationName = setup?.target_station?.station_name?.trim();
-  const targetName = stationName && !/^상관\s*없음$/.test(stationName)
-    ? stationName
-    : "강남역";
-  const commuteStationName = targetName.endsWith("역") ? targetName : `${targetName}역`;
+  const targetName =
+    stationName && !/^상관\s*없음$/.test(stationName) ? stationName : "강남역";
+  const commuteStationName = targetName.endsWith("역")
+    ? targetName
+    : `${targetName}역`;
   const responseStationName = detail?.commute?.target_station_name?.trim();
-  const isSameStation = Boolean(responseStationName) &&
-    responseStationName!.replace(/역$/, "") === commuteStationName.replace(/역$/, "");
+  const isSameStation =
+    Boolean(responseStationName) &&
+    responseStationName!.replace(/역$/, "") ===
+      commuteStationName.replace(/역$/, "");
 
   return {
     commuteStationName,
     // 목적지가 확인되지 않은 지도 목록의 시간은 다른 역의 시간일 수 있으므로 쓰지 않습니다.
-    commuteMinutes: isSameStation ? detail?.commute?.minutes ?? null : null,
+    commuteMinutes: isSameStation ? (detail?.commute?.minutes ?? null) : null,
   };
 }
 
@@ -225,7 +231,9 @@ function useHomeRegionDetail(regionCode: string | undefined) {
       if (!shouldIgnore) setState({ regionCode, detail, setup });
     });
 
-    return () => { shouldIgnore = true; };
+    return () => {
+      shouldIgnore = true;
+    };
   }, [regionCode]);
 
   const current = state?.regionCode === regionCode ? state : null;
@@ -245,7 +253,10 @@ function useHomeRegionDetail(regionCode: string | undefined) {
  * @note 백엔드 응답 전환 중 null 값이 그대로 UI에 노출되지 않도록 방어합니다.
  * @author 목소연
  */
-function getFiniteNumber(value: number | null | undefined, fallback: number): number {
+function getFiniteNumber(
+  value: number | null | undefined,
+  fallback: number,
+): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
@@ -258,7 +269,9 @@ function getFiniteNumber(value: number | null | undefined, fallback: number): nu
  * @note 월세가 없는 지역을 0만 원으로 표시하지 않기 위해 사용합니다.
  * @author 목소연
  */
-function getNullableFiniteNumber(value: number | null | undefined): number | null {
+function getNullableFiniteNumber(
+  value: number | null | undefined,
+): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
@@ -660,7 +673,9 @@ function MobileHomeOverlay({
   selectedRegion,
 }: MobileHomeOverlayProps) {
   const shouldShowRegionSheet = isRegionSheetOpen && selectedRegion !== null;
-  const { commuteStationName, commuteMinutes } = useHomeRegionDetail(selectedRegion?.region_code);
+  const { commuteStationName, commuteMinutes } = useHomeRegionDetail(
+    selectedRegion?.region_code,
+  );
 
   return (
     <>
@@ -694,7 +709,11 @@ function MobileHomeOverlay({
       <div
         className={`pointer-events-none absolute inset-x-4 z-50 flex flex-col items-end gap-2 ${shouldShowRegionSheet ? "bottom-[276px]" : "bottom-6"}`}
       >
-        <FloatingActionButton className="pointer-events-auto" onClick={onCurrentLocationClick} variant="location" />
+        <FloatingActionButton
+          className="pointer-events-auto"
+          onClick={onCurrentLocationClick}
+          variant="location"
+        />
         {compareItems.length > 0 && (
           <div className="pointer-events-auto relative w-full">
             {isCompareLimitToastVisible && (
@@ -780,7 +799,9 @@ function DesktopMapOverlay({
 
     let frame = 0;
     const updatePosition = () => {
-      const gap = fab.getBoundingClientRect().left - compareBar.getBoundingClientRect().right;
+      const gap =
+        fab.getBoundingClientRect().left -
+        compareBar.getBoundingClientRect().right;
       setIsLocationFabRaised(hasCompareItems && gap <= 10);
     };
     // Follow the comparison bar while its side-panel transition is running.
@@ -993,7 +1014,8 @@ function HomeSidePanelRegionSummary({
     useState<HousingType>("연립다세대");
   const [rentByHousingState, setRentByHousingState] =
     useState<HomeRentByHousingState | null>(null);
-  const { regionDetail, commuteStationName, commuteMinutes } = useHomeRegionDetail(region.region_code);
+  const { regionDetail, commuteStationName, commuteMinutes } =
+    useHomeRegionDetail(region.region_code);
   const rentByHousingType =
     regionDetail?.rent_by_housing_type ??
     (rentByHousingState?.regionCode === region.region_code
@@ -1047,16 +1069,20 @@ function HomeSidePanelRegionSummary({
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-2 pb-5">
         <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-baseline gap-2">
-                <h2 className="truncate typo-head1-sb-24">
-                  {regionDetail?.region_name ?? region.region_name}
-                </h2>
-                <span className="shrink-0 text-gray-900 typo-body1-r-15">
-                  {regionDetail?.sigungu_name ?? region.sigungu_name}
-                </span>
-              </div>
-            <EggScore className="shrink-0" score={Math.round(regionScore)} variant="desktop" />
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-baseline gap-2">
+              <h2 className="truncate typo-head1-sb-24">
+                {regionDetail?.region_name ?? region.region_name}
+              </h2>
+              <span className="shrink-0 text-gray-900 typo-body1-r-15">
+                {regionDetail?.sigungu_name ?? region.sigungu_name}
+              </span>
+            </div>
+            <EggScore
+              className="shrink-0"
+              score={Math.round(regionScore)}
+              variant="desktop"
+            />
           </div>
 
           <div className="flex flex-col gap-1">
@@ -1089,10 +1115,10 @@ function HomeSidePanelRegionSummary({
             ))}
           </div>
           <div className="flex items-center gap-4 text-black typo-body1-r-15">
-              <span className="flex items-center gap-1">
-                <span className="size-3 rounded-full bg-pri-500" />
+            <span className="flex items-center gap-1">
+              <span className="size-3 rounded-full bg-pri-500" />
               {regionDetail?.region_name ?? region.region_name} 평균
-              </span>
+            </span>
             <span className="flex items-center gap-1">
               <span className="size-3 rounded-full bg-gray-600" />
               서울시 평균
@@ -1122,9 +1148,7 @@ function HomeSidePanelRegionSummary({
           className="min-w-0 flex-1"
           leftIcon={null}
           onClick={onDetailClick}
-          rightIcon={
-            <IcRight16 aria-hidden="true" className="shrink-0" />
-          }
+          rightIcon={<IcRight16 aria-hidden="true" className="shrink-0" />}
           size="l"
           variant="pri"
         >
@@ -1171,9 +1195,7 @@ function NearbyStationPill({ station }: NearbyStationPillProps) {
             />
           ))}
         </span>
-        <span className="shrink-0 typo-body1-r-15">
-          {station.station_name}
-        </span>
+        <span className="shrink-0 typo-body1-r-15">{station.station_name}</span>
       </span>
     </span>
   );

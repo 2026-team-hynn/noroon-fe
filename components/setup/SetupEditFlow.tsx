@@ -330,59 +330,56 @@ export default function SetupEditFlow() {
     >
       <section className="relative flex h-dvh w-full flex-col justify-between overflow-hidden desktop:hidden">
         <div className="flex min-h-0 w-full flex-col gap-2 overflow-y-auto">
-        <AppHeader
-          onBackClick={() => router.back()}
-          variant="none"
-        />
+          <AppHeader onBackClick={() => router.back()} variant="none" />
 
-        <div className="flex w-full shrink-0 flex-col gap-5">
-          {isLoading ? (
-            <p className="mt-12 text-center typo-body1-r-15 text-[var(--setup-edit-muted)]">
-              설정 정보를 불러오는 중입니다.
-            </p>
-          ) : (
-            <>
-              <div className="grid gap-1 px-4">
-                <h1 className="typo-head1-m-24 text-pri-800">
-                  나만의 노른자 동네 조건
-                </h1>
-                <p className="typo-body1-r-15 text-[var(--setup-edit-muted)]">
-                  수정하고 싶은 항목은 클릭해 변경할 수 있어요.
-                </p>
-              </div>
+          <div className="flex w-full shrink-0 flex-col gap-5">
+            {isLoading ? (
+              <p className="mt-12 text-center typo-body1-r-15 text-[var(--setup-edit-muted)]">
+                설정 정보를 불러오는 중입니다.
+              </p>
+            ) : (
+              <>
+                <div className="grid gap-1 px-4">
+                  <h1 className="typo-head1-m-24 text-pri-800">
+                    나만의 노른자 동네 조건
+                  </h1>
+                  <p className="typo-body1-r-15 text-[var(--setup-edit-muted)]">
+                    수정하고 싶은 항목은 클릭해 변경할 수 있어요.
+                  </p>
+                </div>
 
-              <div className="grid gap-0">
-                {SUMMARY_STEP_KEYS.map((stepKey) => {
-                  const step = getSetupEditStep(stepKey);
+                <div className="grid gap-0">
+                  {SUMMARY_STEP_KEYS.map((stepKey) => {
+                    const step = getSetupEditStep(stepKey);
 
-                  return (
-                    <SetupEditSummaryRow
-                      key={step.key}
-                      label={step.label}
-                      onClick={() => handleEditStepClick(step.key)}
-                      value={formatSummaryValue(step.key, values)}
-                    >
-                      {step.key === "targetStation" && values.targetStation && (
-                        <span className="flex -space-x-0.5">
-                          {values.targetStation.lines
-                            .slice(0, 2)
-                            .map((line) => (
-                              <StationTag
-                                className="[--station-tag-surface:var(--color-gray-100)]"
-                                key={`${values.targetStation?.station_id}-${line}`}
-                                line={line}
-                              />
-                            ))}
-                        </span>
-                      )}
-                    </SetupEditSummaryRow>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
-
+                    return (
+                      <SetupEditSummaryRow
+                        key={step.key}
+                        label={step.label}
+                        onClick={() => handleEditStepClick(step.key)}
+                        value={formatSummaryValue(step.key, values)}
+                      >
+                        {step.key === "targetStation" &&
+                          values.targetStation && (
+                            <span className="flex -space-x-0.5">
+                              {values.targetStation.lines
+                                .slice(0, 2)
+                                .map((line) => (
+                                  <StationTag
+                                    className="[--station-tag-surface:var(--color-gray-100)]"
+                                    key={`${values.targetStation?.station_id}-${line}`}
+                                    line={line}
+                                  />
+                                ))}
+                            </span>
+                          )}
+                      </SetupEditSummaryRow>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
         <div className="flex w-full shrink-0 flex-col px-4 pb-6">

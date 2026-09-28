@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
+
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 
+import BackButton from "@/components/common/BackButton";
 import MenuBar from "@/components/common/MenuBar";
-import IcBack from "@/src/assets/icon/ic_back.svg";
 import { ROUTES } from "@/src/lib/routes";
 
 interface CustomLoadingViewProps {
@@ -47,21 +48,7 @@ export default function CustomLoadingView({
     <main className="min-h-dvh bg-gray-800 desktop:min-w-[1024px] desktop:bg-white">
       <div className="relative flex h-dvh flex-col bg-gray-800 desktop:hidden">
         <header className="absolute inset-x-0 top-0 z-10 flex h-12 items-center px-1">
-          <button
-            aria-label="뒤로가기"
-            className="flex h-11 w-9 items-center justify-center text-white"
-            onClick={() => router.back()}
-            type="button"
-          >
-            <IcBack
-              aria-hidden="true"
-              className="size-5 stroke-current"
-              focusable="false"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-            />
-          </button>
+          <BackButton className="text-white" onClick={() => router.back()} />
         </header>
         <LoadingContent message={mobileMessage ?? message} mobile />
       </div>

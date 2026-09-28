@@ -491,9 +491,7 @@ export default function BottomSheet({
         onPointerUp={handlePointerUp}
         type="button"
       >
-        <span
-          className="h-1 w-10 rounded-[2px] bg-[var(--bottom-sheet-handle)]"
-        />
+        <span className="h-1 w-10 rounded-[2px] bg-[var(--bottom-sheet-handle)]" />
       </button>
 
       <div
@@ -618,9 +616,7 @@ function MapBottomSheetContent({
           className="min-w-0 flex-1"
           leftIcon={null}
           onClick={onDetailClick}
-          rightIcon={
-            <IcRight16 aria-hidden="true" className="shrink-0" />
-          }
+          rightIcon={<IcRight16 aria-hidden="true" className="shrink-0" />}
           size="l"
           variant="pri"
         >

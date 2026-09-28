@@ -1,4 +1,5 @@
 "use client";
+import BackButton from "@/components/common/BackButton";
 
 import {
   useEffect,
@@ -24,9 +25,11 @@ import StationTag from "@/components/common/StationTag";
 import StaticRegionMap from "@/components/common/StaticRegionMap";
 import TabBar from "@/components/common/TabBar";
 import TagButton from "@/components/common/TagButton";
-import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcNext from "@/src/assets/icon/ic_next.svg";
-import { getOnboardingSetup, getStoredOnboardingDetail } from "@/src/lib/onboarding";
+import {
+  getOnboardingSetup,
+  getStoredOnboardingDetail,
+} from "@/src/lib/onboarding";
 import {
   getMapRegionBoundary,
   getRegionAnalysis,
@@ -183,8 +186,9 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   const compareItems = useCompareItems((state) => state.items);
   const addStoredCompareItem = useCompareItems((state) => state.addItem);
   const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
-  const [retainedCompareItems, setRetainedCompareItems] =
-    useState<CompareBarItem[]>([]);
+  const [retainedCompareItems, setRetainedCompareItems] = useState<
+    CompareBarItem[]
+  >([]);
   const isCompareBarOpen = compareItems.length > 0;
   const displayedCompareItems = isCompareBarOpen
     ? compareItems
@@ -328,7 +332,8 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   useLayoutEffect(() => {
     const header = headerRef.current;
     if (!header) return;
-    const updateHeight = () => setHeaderHeight(header.getBoundingClientRect().height);
+    const updateHeight = () =>
+      setHeaderHeight(header.getBoundingClientRect().height);
     updateHeight();
     const observer = new ResizeObserver(updateHeight);
     observer.observe(header);
@@ -368,18 +373,22 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
 
   const nearbyStation = regionDetail.nearby_stations[0];
   const nearbyStationLines = getStationLines(nearbyStation?.lines ?? []);
-  const selectedStationName = onboardingSetup?.target_station?.station_name?.trim();
-  const targetStationName = selectedStationName && !/^상관\s*없음$/.test(selectedStationName)
-    ? selectedStationName
-    : "강남역";
+  const selectedStationName =
+    onboardingSetup?.target_station?.station_name?.trim();
+  const targetStationName =
+    selectedStationName && !/^상관\s*없음$/.test(selectedStationName)
+      ? selectedStationName
+      : "강남역";
   const commuteTargetName = targetStationName.endsWith("역")
     ? targetStationName
     : `${targetStationName}역`;
   const responseStationName = regionDetail.commute?.target_station_name?.trim();
-  const isCommuteTargetMatched = Boolean(responseStationName) &&
-    responseStationName!.replace(/역$/, "") === commuteTargetName.replace(/역$/, "");
+  const isCommuteTargetMatched =
+    Boolean(responseStationName) &&
+    responseStationName!.replace(/역$/, "") ===
+      commuteTargetName.replace(/역$/, "");
   const commuteText = formatCommuteTime(
-    isCommuteTargetMatched ? regionDetail.commute?.minutes ?? null : null,
+    isCommuteTargetMatched ? (regionDetail.commute?.minutes ?? null) : null,
   );
   const estateDepositText = formatBudgetAmount(onboardingSetup?.deposit_budget);
   const estatePeriodText = formatResidencePeriod(
@@ -387,7 +396,10 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   );
 
   return (
-    <main className="flex min-h-dvh bg-gray-800 text-white" style={{ "--detail-header-height": `${headerHeight}px` } as CSSProperties}>
+    <main
+      className="flex min-h-dvh bg-gray-800 text-white"
+      style={{ "--detail-header-height": `${headerHeight}px` } as CSSProperties}
+    >
       <MenuBar
         className="sticky top-0 hidden h-dvh self-start desktop:flex"
         theme="dark"
@@ -396,184 +408,135 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="contents desktop:mx-auto desktop:flex desktop:w-full desktop:max-w-[940px] desktop:flex-col desktop:gap-10 desktop:px-4 desktop:pt-10 desktop:pb-5">
           <div className="contents desktop:flex desktop:min-w-0 desktop:flex-col desktop:gap-[50px]">
-        <div className="sticky top-0 z-40 flex h-12 w-full items-center bg-gray-800 px-1 desktop:hidden">
-          <button
-            aria-label="뒤로가기"
-            className="flex h-11 w-9 shrink-0 items-center justify-center text-white transition-colors hover:text-gray-200 active:text-gray-300"
-            onClick={() => router.back()}
-            type="button"
-          >
-            <IcBack
-              aria-hidden="true"
-              className="size-6"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={1.2}
-            />
-          </button>
-        </div>
-        <header ref={headerRef} className="sticky top-12 z-30 mx-auto flex w-full max-w-[940px] items-center justify-between bg-gray-800 px-4 pt-2 desktop:top-0 desktop:px-0 desktop:pt-0">
-          <div className="flex items-baseline gap-2">
-            <h1 className="typo-display3-m-28 desktop:typo-display1-sb-36">
-              {regionDetail.region_name}
-            </h1>
-            <span className="typo-head3-r-18 desktop:typo-head3-m-18">
-              {regionDetail.sigungu_name}
-            </span>
-          </div>
-          <EggScore className="shrink-0 desktop:hidden" score={Math.round(regionDetail.score)} />
-          <EggScore
-            className="hidden shrink-0 desktop:flex"
-            score={Math.round(regionDetail.score)}
-            variant="desktop"
-          />
-        </header>
-        <section className="mx-auto flex w-full max-w-[940px] flex-1 flex-col px-4 pb-6 [overflow-anchor:none] desktop:contents">
-          <div className="mt-5 grid gap-4 desktop:mt-0 desktop:grid-cols-[minmax(0,488px)_404px]">
-            <div className="relative aspect-[328/246] overflow-hidden rounded-lg desktop:h-[252px] desktop:aspect-auto">
-              <StaticRegionMap
-                boundary={regionBoundary}
-                region={regionDetail}
+            <div className="sticky top-0 z-40 flex h-12 w-full items-center bg-gray-800 px-1 desktop:hidden">
+              <BackButton
+                className="text-white hover:text-gray-200 active:text-gray-300"
+                onClick={() => router.back()}
               />
             </div>
-            <div className="hidden gap-5 desktop:grid">
-              <DetailCard
-                label="근처 지하철 역"
-                lines={nearbyStationLines}
-                showNextButton={false}
-                stationName={nearbyStation?.station_name ?? "정보 없음"}
-              />
-              <DetailCard
-                label={`${commuteTargetName}까지`}
-                lines={[]}
-                onNextClick={() => setOpenModal("map")}
-                showNextButton
-                stationName={commuteText}
-              />
-            </div>
-            <MobileRegionSummary
-              commuteTargetName={commuteTargetName}
-              commuteText={commuteText}
-              nearbyStationLines={nearbyStationLines}
-              nearbyStationName={nearbyStation?.station_name ?? "정보 없음"}
-              onMapClick={() => setOpenModal("map")}
-            />
-          </div>
-
-          <div className="-mx-4 mt-8 border-t-[12px] border-gray-700 px-4 pt-8 desktop:mx-0 desktop:mt-0 desktop:border-0 desktop:px-0 desktop:pt-0">
-            <div
-              aria-hidden="true"
-              className="h-0 scroll-mt-[98px] desktop:scroll-mt-[var(--detail-header-height)]"
-              ref={tabBarRef}
-            />
-            <div className="sticky top-[98px] z-20 w-full bg-gray-800 desktop:top-[var(--detail-header-height)]">
-              <TabBar
-                activeValue={activeTab}
-                className="w-full"
-                itemClassName="w-auto min-w-0 flex-1"
-                items={TABS}
-                onValueChange={handleTabChange}
-                theme="dark"
-              />
-            </div>
-            <div
-              className={`${activeTab === "similar" ? "min-h-[var(--similar-panel-height,calc(100dvh_-_162px_-_var(--footer-height)))]" : "min-h-[calc(100dvh_-_162px_-_var(--footer-height))]"} desktop:min-h-0`}
-              style={
-                {
-                  "--footer-height": `${footerHeight}px`,
-                } as CSSProperties
-              }
+            <header
+              ref={headerRef}
+              className="sticky top-12 z-30 mx-auto flex w-full max-w-[940px] items-center justify-between bg-gray-800 px-4 pt-2 desktop:top-0 desktop:px-0 desktop:pt-0"
             >
-              {activeTab === "rent" && (
-                <RentPanel
-                  housingAnalysis={housingAnalysis}
-                  onEstateClick={() => setOpenModal("estate")}
-                  regionDetail={regionDetail}
-                />
-              )}
-              {activeTab === "score" && (
-                <ScorePanel
-                  populationAnalysis={populationAnalysis}
-                  regionDetail={regionDetail}
-                  scoreAnalyses={scoreAnalyses}
-                />
-              )}
-              {activeTab === "similar" && (
-                <SimilarPanel
-                  regionDetail={regionDetail}
-                  commuteTargetName={commuteTargetName}
-                  isCommuteTargetMatched={isCommuteTargetMatched}
-                />
-              )}
-            </div>
-          </div>
-        </section>
-          </div>
-
-        <div
-          aria-hidden="true"
-          className="shrink-0 [overflow-anchor:none]"
-          style={{ height: footerHeight }}
-        />
-
-        <footer
-          className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 [overflow-anchor:none] desktop:left-[84px] desktop:pb-5 desktop:pt-5"
-          ref={footerRef}
-        >
-          <div className="mx-auto w-full max-w-[572px]">
-            <div className="flex w-full flex-col gap-3 desktop:hidden">
-              {isCompareBarOpen && (
-                <CompareBar
-                  className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
-                  items={displayedCompareItems}
-                  onRemoveItem={removeCompareItem}
-                />
-              )}
-              <Button
-                className="w-full"
-                leftIcon={null}
-                onClick={addCurrentRegion}
-                rightIcon={null}
-                size="l"
-                variant="pri"
-              >
-                비교함에 담기
-              </Button>
-            </div>
-
-            <div className="hidden desktop:grid">
-              <div
-                aria-hidden={!isCompareBarOpen}
-                className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                  isCompareBarOpen
-                    ? "grid-rows-[1fr] opacity-100"
-                    : "pointer-events-none grid-rows-[0fr] opacity-0"
-                }`}
-              >
-                <div
-                  className={`min-h-0 overflow-hidden pb-2 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                    isCompareBarOpen ? "translate-y-0" : "translate-y-4"
-                  }`}
-                >
-                  <CompareBar
-                    className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
-                    items={displayedCompareItems.slice(0, 1)}
-                    onRemoveItem={removeCompareItem}
+              <div className="flex items-baseline gap-2">
+                <h1 className="typo-display3-m-28 desktop:typo-display1-sb-36">
+                  {regionDetail.region_name}
+                </h1>
+                <span className="typo-head3-r-18 desktop:typo-head3-m-18">
+                  {regionDetail.sigungu_name}
+                </span>
+              </div>
+              <EggScore
+                className="shrink-0 desktop:hidden"
+                score={Math.round(regionDetail.score)}
+              />
+              <EggScore
+                className="hidden shrink-0 desktop:flex"
+                score={Math.round(regionDetail.score)}
+                variant="desktop"
+              />
+            </header>
+            <section className="mx-auto flex w-full max-w-[940px] flex-1 flex-col px-4 pb-6 [overflow-anchor:none] desktop:contents">
+              <div className="mt-5 grid gap-4 desktop:mt-0 desktop:grid-cols-[minmax(0,488px)_404px]">
+                <div className="relative aspect-[328/246] overflow-hidden rounded-lg desktop:h-[252px] desktop:aspect-auto">
+                  <StaticRegionMap
+                    boundary={regionBoundary}
+                    region={regionDetail}
                   />
                 </div>
+                <div className="hidden gap-5 desktop:grid">
+                  <DetailCard
+                    label="근처 지하철 역"
+                    lines={nearbyStationLines}
+                    showNextButton={false}
+                    stationName={nearbyStation?.station_name ?? "정보 없음"}
+                  />
+                  <DetailCard
+                    label={`${commuteTargetName}까지`}
+                    lines={[]}
+                    onNextClick={() => setOpenModal("map")}
+                    showNextButton
+                    stationName={commuteText}
+                  />
+                </div>
+                <MobileRegionSummary
+                  commuteTargetName={commuteTargetName}
+                  commuteText={commuteText}
+                  nearbyStationLines={nearbyStationLines}
+                  nearbyStationName={nearbyStation?.station_name ?? "정보 없음"}
+                  onMapClick={() => setOpenModal("map")}
+                />
               </div>
-              <div className="grid gap-2 desktop:grid-cols-[120px_1fr]">
-                <Button
-                  className="w-full"
-                  leftIcon={null}
-                  onClick={() => router.back()}
-                  rightIcon={null}
-                  size="l"
-                  variant="outline"
+
+              <div className="-mx-4 mt-8 border-t-[12px] border-gray-700 px-4 pt-8 desktop:mx-0 desktop:mt-0 desktop:border-0 desktop:px-0 desktop:pt-0">
+                <div
+                  aria-hidden="true"
+                  className="h-0 scroll-mt-[98px] desktop:scroll-mt-[var(--detail-header-height)]"
+                  ref={tabBarRef}
+                />
+                <div className="sticky top-[98px] z-20 w-full bg-gray-800 desktop:top-[var(--detail-header-height)]">
+                  <TabBar
+                    activeValue={activeTab}
+                    className="w-full"
+                    itemClassName="w-auto min-w-0 flex-1"
+                    items={TABS}
+                    onValueChange={handleTabChange}
+                    theme="dark"
+                  />
+                </div>
+                <div
+                  className={`${activeTab === "similar" ? "min-h-[var(--similar-panel-height,calc(100dvh_-_162px_-_var(--footer-height)))]" : "min-h-[calc(100dvh_-_162px_-_var(--footer-height))]"} desktop:min-h-0`}
+                  style={
+                    {
+                      "--footer-height": `${footerHeight}px`,
+                    } as CSSProperties
+                  }
                 >
-                  이전
-                </Button>
+                  {activeTab === "rent" && (
+                    <RentPanel
+                      housingAnalysis={housingAnalysis}
+                      onEstateClick={() => setOpenModal("estate")}
+                      regionDetail={regionDetail}
+                    />
+                  )}
+                  {activeTab === "score" && (
+                    <ScorePanel
+                      populationAnalysis={populationAnalysis}
+                      regionDetail={regionDetail}
+                      scoreAnalyses={scoreAnalyses}
+                    />
+                  )}
+                  {activeTab === "similar" && (
+                    <SimilarPanel
+                      regionDetail={regionDetail}
+                      commuteTargetName={commuteTargetName}
+                      isCommuteTargetMatched={isCommuteTargetMatched}
+                    />
+                  )}
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div
+            aria-hidden="true"
+            className="shrink-0 [overflow-anchor:none]"
+            style={{ height: footerHeight }}
+          />
+
+          <footer
+            className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 [overflow-anchor:none] desktop:left-[84px] desktop:pb-5 desktop:pt-5"
+            ref={footerRef}
+          >
+            <div className="mx-auto w-full max-w-[572px]">
+              <div className="flex w-full flex-col gap-3 desktop:hidden">
+                {isCompareBarOpen && (
+                  <CompareBar
+                    className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
+                    items={displayedCompareItems}
+                    onRemoveItem={removeCompareItem}
+                  />
+                )}
                 <Button
                   className="w-full"
                   leftIcon={null}
@@ -585,9 +548,53 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                   비교함에 담기
                 </Button>
               </div>
+
+              <div className="hidden desktop:grid">
+                <div
+                  aria-hidden={!isCompareBarOpen}
+                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    isCompareBarOpen
+                      ? "grid-rows-[1fr] opacity-100"
+                      : "pointer-events-none grid-rows-[0fr] opacity-0"
+                  }`}
+                >
+                  <div
+                    className={`min-h-0 overflow-hidden pb-2 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                      isCompareBarOpen ? "translate-y-0" : "translate-y-4"
+                    }`}
+                  >
+                    <CompareBar
+                      className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
+                      items={displayedCompareItems.slice(0, 1)}
+                      onRemoveItem={removeCompareItem}
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-2 desktop:grid-cols-[120px_1fr]">
+                  <Button
+                    className="w-full"
+                    leftIcon={null}
+                    onClick={() => router.back()}
+                    rightIcon={null}
+                    size="l"
+                    variant="outline"
+                  >
+                    이전
+                  </Button>
+                  <Button
+                    className="w-full"
+                    leftIcon={null}
+                    onClick={addCurrentRegion}
+                    rightIcon={null}
+                    size="l"
+                    variant="pri"
+                  >
+                    비교함에 담기
+                  </Button>
+                </div>
+              </div>
             </div>
-          </div>
-        </footer>
+          </footer>
         </div>
       </div>
       <PopupModal
@@ -639,15 +646,15 @@ function MobileRegionSummary({
         <dt className="typo-body1-r-15">근처 지하철 역</dt>
         <dd className="flex h-8 items-center gap-2 rounded bg-gray-700 px-2 typo-body1-r-15">
           {nearbyStationLines.length > 0 && (
-          <span className="flex gap-0">
-            {nearbyStationLines.map((line) => (
-              <StationTag
-                className="[--station-tag-surface:var(--color-gray-700)]"
-                key={line}
-                line={line}
-              />
-            ))}
-          </span>
+            <span className="flex gap-0">
+              {nearbyStationLines.map((line) => (
+                <StationTag
+                  className="[--station-tag-surface:var(--color-gray-700)]"
+                  key={line}
+                  line={line}
+                />
+              ))}
+            </span>
           )}
           {nearbyStationName}
         </dd>
@@ -747,11 +754,17 @@ function RentPanel({
       </div>
       <div className="mb-4 flex items-center gap-4 typo-body1-r-15 desktop:typo-body3-r-13">
         <span className="flex items-center gap-1 whitespace-nowrap text-pri-500">
-          <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-pri-500" />
+          <span
+            aria-hidden="true"
+            className="size-3 shrink-0 rounded-full bg-pri-500"
+          />
           {regionDetail.region_name} 평균
         </span>
         <span className="flex items-center gap-1 whitespace-nowrap text-gray-100">
-          <span aria-hidden="true" className="size-3 shrink-0 rounded-full bg-gray-100" />
+          <span
+            aria-hidden="true"
+            className="size-3 shrink-0 rounded-full bg-gray-100"
+          />
           서울시 평균
         </span>
       </div>
@@ -1087,33 +1100,54 @@ function SimilarPanel({
     const tabBar = panel?.parentElement?.previousElementSibling;
     const pagination = panel?.lastElementChild;
     const section = carousel?.closest("section");
-    if (!carousel || !panel || !footer || !tabBar || !pagination || !section) return;
+    if (!carousel || !panel || !footer || !tabBar || !pagination || !section)
+      return;
 
     let frame = 0;
     const updateMapVisibility = () => {
       if (!carousel.clientWidth) return;
-      const cards = Array.from(carousel.querySelectorAll<HTMLElement>("[data-map-measurement]"));
+      const cards = Array.from(
+        carousel.querySelectorAll<HTMLElement>("[data-map-measurement]"),
+      );
       if (!cards.length) return;
       // 실제 지도는 생성하지 않고, 동일한 카드와 지도 자리의 전체 높이를 먼저 측정합니다.
-      const fullCardHeight = Math.max(...cards.map((card) => card.getBoundingClientRect().height));
+      const fullCardHeight = Math.max(
+        ...cards.map((card) => card.getBoundingClientRect().height),
+      );
       // 스크롤 도중 위치 대신 탭이 sticky top에 도착했을 때의 공간을 사용합니다.
       const stickyTabTop = parseFloat(getComputedStyle(tabBar).top) || 0;
       const panelTop = stickyTabTop + tabBar.getBoundingClientRect().height;
       const viewport = window.visualViewport;
-      const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
-      const contentBottom = Math.min(viewportBottom, footer.getBoundingClientRect().top);
-      const bottomPadding = parseFloat(getComputedStyle(section).paddingBottom) || 0;
+      const viewportBottom = viewport
+        ? viewport.offsetTop + viewport.height
+        : window.innerHeight;
+      const contentBottom = Math.min(
+        viewportBottom,
+        footer.getBoundingClientRect().top,
+      );
+      const bottomPadding =
+        parseFloat(getComputedStyle(section).paddingBottom) || 0;
       const panelHeight = Math.max(0, contentBottom - panelTop - bottomPadding);
       const contentFrame = panel.parentElement!;
-      contentFrame.style.setProperty("--similar-panel-height", `${panelHeight}px`);
-      const cardOffset = carousel.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-      const paginationSpace = (parseFloat(getComputedStyle(panel).rowGap) || 0)
-        + pagination.getBoundingClientRect().height;
+      contentFrame.style.setProperty(
+        "--similar-panel-height",
+        `${panelHeight}px`,
+      );
+      const cardOffset =
+        carousel.getBoundingClientRect().top -
+        panel.getBoundingClientRect().top;
+      const paginationSpace =
+        (parseFloat(getComputedStyle(panel).rowGap) || 0) +
+        pagination.getBoundingClientRect().height;
       const availableHeight = panelHeight - cardOffset - paginationSpace;
-      const isTabPinned = Math.abs(tabBar.getBoundingClientRect().top - stickyTabTop) <= 1;
+      const isTabPinned =
+        Math.abs(tabBar.getBoundingClientRect().top - stickyTabTop) <= 1;
       const actualCardTop = carousel.getBoundingClientRect().top;
-      const actualAvailableHeight = contentBottom - actualCardTop - paginationSpace - bottomPadding;
-      const safeAvailableHeight = isTabPinned ? Math.min(availableHeight, actualAvailableHeight) : availableHeight;
+      const actualAvailableHeight =
+        contentBottom - actualCardTop - paginationSpace - bottomPadding;
+      const safeAvailableHeight = isTabPinned
+        ? Math.min(availableHeight, actualAvailableHeight)
+        : availableHeight;
       setShowMap(Math.ceil(fullCardHeight) <= Math.floor(safeAvailableHeight));
     };
 
@@ -1122,7 +1156,15 @@ function SimilarPanel({
       frame = requestAnimationFrame(updateMapVisibility);
     };
     const observer = new ResizeObserver(scheduleUpdate);
-    for (const element of [carousel, panel, footer, tabBar, pagination, section, ...carousel.querySelectorAll("article")]) {
+    for (const element of [
+      carousel,
+      panel,
+      footer,
+      tabBar,
+      pagination,
+      section,
+      ...carousel.querySelectorAll("article"),
+    ]) {
       observer.observe(element);
     }
     window.addEventListener("resize", scheduleUpdate);
@@ -1155,8 +1197,14 @@ function SimilarPanel({
     const slides = Array.from(carousel.children) as HTMLElement[];
     const nearestIndex = slides.reduce(
       (closestIndex, slide, index) =>
-        Math.abs(slide.offsetLeft - slides[0].offsetLeft - carousel.scrollLeft) <
-        Math.abs(slides[closestIndex].offsetLeft - slides[0].offsetLeft - carousel.scrollLeft)
+        Math.abs(
+          slide.offsetLeft - slides[0].offsetLeft - carousel.scrollLeft,
+        ) <
+        Math.abs(
+          slides[closestIndex].offsetLeft -
+            slides[0].offsetLeft -
+            carousel.scrollLeft,
+        )
           ? index
           : closestIndex,
       0,
@@ -1171,7 +1219,10 @@ function SimilarPanel({
     const carousel = carouselRef.current;
     const firstSlide = carousel?.firstElementChild as HTMLElement | null;
     if (!carousel || !slide || !firstSlide) return;
-    carousel.scrollTo({ left: slide.offsetLeft - firstSlide.offsetLeft, behavior: "smooth" });
+    carousel.scrollTo({
+      left: slide.offsetLeft - firstSlide.offsetLeft,
+      behavior: "smooth",
+    });
   };
 
   const moveToRegionMap = (regionCode: string) => {
@@ -1220,11 +1271,16 @@ function SimilarPanel({
             mapRegionName: region.region_name,
             rank: index + 1,
             regionName: region.region_name,
-            travelTime: formatCommuteTime(isCommuteTargetMatched ? region.commute_minutes : null),
+            travelTime: formatCommuteTime(
+              isCommuteTargetMatched ? region.commute_minutes : null,
+            ),
             variant: "map" as const,
           };
           return (
-            <div className="relative w-full shrink-0 snap-center" key={region.region_code}>
+            <div
+              className="relative w-full shrink-0 snap-center"
+              key={region.region_code}
+            >
               <RegionCard
                 {...cardProps}
                 className="w-full max-w-none"
@@ -1261,7 +1317,9 @@ function SimilarPanel({
             onMapClick={() => moveToRegionMap(region.region_code)}
             rank={index + 1}
             regionName={region.region_name}
-            travelTime={formatCommuteTime(isCommuteTargetMatched ? region.commute_minutes : null)}
+            travelTime={formatCommuteTime(
+              isCommuteTargetMatched ? region.commute_minutes : null,
+            )}
             variant="map"
           />
         ))}
@@ -1311,27 +1369,26 @@ function createRentDistributions(
     : [];
   const sourceItems = [...analysisRentItems, ...detailRentItems];
 
-  const rentDistributions = sourceItems.reduce<Record<string, RentDistributionValue>>(
-    (accumulator, item) => {
-      const label = getHousingTypeLabel(item);
-      const previousValue = accumulator[label];
-      const cityAverage = getNullableFiniteNumber(
-        item.seoul_average_monthly_rent,
-      );
-      const neighborhoodAverage = getNullableFiniteNumber(
-        item.average_monthly_rent,
-      );
+  const rentDistributions = sourceItems.reduce<
+    Record<string, RentDistributionValue>
+  >((accumulator, item) => {
+    const label = getHousingTypeLabel(item);
+    const previousValue = accumulator[label];
+    const cityAverage = getNullableFiniteNumber(
+      item.seoul_average_monthly_rent,
+    );
+    const neighborhoodAverage = getNullableFiniteNumber(
+      item.average_monthly_rent,
+    );
 
-      accumulator[label] = {
-        cityAverage: cityAverage ?? previousValue?.cityAverage ?? null,
-        neighborhoodAverage:
-          neighborhoodAverage ?? previousValue?.neighborhoodAverage ?? null,
-      };
+    accumulator[label] = {
+      cityAverage: cityAverage ?? previousValue?.cityAverage ?? null,
+      neighborhoodAverage:
+        neighborhoodAverage ?? previousValue?.neighborhoodAverage ?? null,
+    };
 
-      return accumulator;
-    },
-    {},
-  );
+    return accumulator;
+  }, {});
 
   if (Object.keys(rentDistributions).length > 0) {
     return rentDistributions;
@@ -1440,7 +1497,9 @@ function createFallbackRentItems(
  * @note 월세 데이터가 없을 때 0으로 대체하지 않기 위해 사용합니다.
  * @author 목소연
  */
-function getNullableFiniteNumber(value: number | null | undefined): number | null {
+function getNullableFiniteNumber(
+  value: number | null | undefined,
+): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 

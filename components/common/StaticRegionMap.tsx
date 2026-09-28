@@ -214,7 +214,9 @@ function getBoundaryRings(boundary: MapBoundary): RegionCoordinate[][] {
     return boundary.geometry.coordinates.slice(0, 1);
   }
 
-  return boundary.geometry.coordinates.flatMap((polygon) => polygon.slice(0, 1));
+  return boundary.geometry.coordinates.flatMap((polygon) =>
+    polygon.slice(0, 1),
+  );
 }
 
 /**

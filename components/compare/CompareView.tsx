@@ -1,4 +1,7 @@
 "use client";
+import ShareIcon from "@/components/common/ShareIcon";
+import DownloadIcon from "@/components/common/DownloadIcon";
+import BackButton from "@/components/common/BackButton";
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,10 +13,7 @@ import CustomLoadingView from "@/components/custom/CustomLoadingView";
 import MenuBar from "@/components/common/MenuBar";
 import Tooltip from "@/components/common/Tooltip";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
-import IcBack from "@/src/assets/icon/ic_back.svg";
-import IcDownload from "@/src/assets/icon/ic_download.svg";
 import IcErrorX from "@/src/assets/icon/ic_error_x.svg";
-import IcShare from "@/src/assets/icon/ic_share.svg";
 import { createComparison, getComparison } from "@/src/apis/comparison";
 import { COLORS } from "@/src/lib/colors";
 import { getOnboardingSetup } from "@/src/lib/onboarding";
@@ -226,21 +226,7 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
 
       <main className="flex min-h-dvh min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-12 items-center bg-gray-800 px-1 desktop:hidden">
-          <button
-            aria-label="이전 페이지로 이동"
-            className="flex h-11 w-9 items-center justify-center text-white"
-            onClick={() => router.back()}
-            type="button"
-          >
-            <IcBack
-              aria-hidden="true"
-              className="size-5 stroke-current"
-              focusable="false"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-            />
-          </button>
+          <BackButton className="text-white" onClick={() => router.back()} />
         </header>
 
         <div className="mx-auto flex w-full flex-1 flex-col px-4 pb-24 pt-4 desktop:h-dvh desktop:w-[908px] desktop:max-w-none desktop:justify-center desktop:px-0 desktop:pb-[128px] desktop:pt-10">
@@ -346,7 +332,9 @@ function ComparisonRow({ metric, regions, slotCount }: ComparisonRowProps) {
         {Array.from({ length: slotCount }, (_, index) => {
           const region = regions[index];
           const value = region?.[metric.key];
-          const isBest = region !== undefined && highlightedRegionCodes.includes(region.region_code);
+          const isBest =
+            region !== undefined &&
+            highlightedRegionCodes.includes(region.region_code);
           const valueClassName =
             value === undefined
               ? "typo-body1-sb-15 text-white"
@@ -371,7 +359,9 @@ interface CategorySummaryProps {
 }
 
 function CategorySummary({ data }: CategorySummaryProps) {
-  const [openCategory, setOpenCategory] = useState<ComparisonCategory["key"] | null>(null);
+  const [openCategory, setOpenCategory] = useState<
+    ComparisonCategory["key"] | null
+  >(null);
 
   return (
     <section aria-labelledby="category-summary-title">
@@ -392,7 +382,11 @@ function CategorySummary({ data }: CategorySummaryProps) {
                 open={openCategory === category.key}
                 onOpenChange={(isOpen) => {
                   setOpenCategory((current) =>
-                    isOpen ? category.key : current === category.key ? null : current,
+                    isOpen
+                      ? category.key
+                      : current === category.key
+                        ? null
+                        : current,
                   );
                 }}
                 triggerLabel={`${category.label} 설명 보기`}
@@ -504,16 +498,7 @@ function CompareActions({
           <>
             <Button
               aria-label="비교 결과 다운로드"
-              leftIcon={
-                <IcDownload
-                  aria-hidden="true"
-                  className="size-5 stroke-current"
-                  focusable="false"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={1.2}
-                />
-              }
+              leftIcon={<DownloadIcon size={20} />}
               onClick={onDownload}
               size="l"
               state="icon"
@@ -521,16 +506,7 @@ function CompareActions({
             />
             <Button
               aria-label="비교 결과 공유"
-              leftIcon={
-                <IcShare
-                  aria-hidden="true"
-                  className="size-5 stroke-current"
-                  focusable="false"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={1.2}
-                />
-              }
+              leftIcon={<ShareIcon />}
               onClick={onShare}
               size="l"
               state="icon"
@@ -601,7 +577,9 @@ function createCompareDownloadDateStamp(): string {
  * @note 실제 API는 2~3개 지역만 허용하므로 비어 있는 비교함 상태는 클라이언트에서 처리합니다.
  * @author 목소연
  */
-function createEmptyComparisonData(): NonNullable<ComparisonPageStatus["data"]> {
+function createEmptyComparisonData(): NonNullable<
+  ComparisonPageStatus["data"]
+> {
   return {
     ai_summary: "",
     category_top_regions: {},

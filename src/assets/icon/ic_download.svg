@@ -1,3 +1,5 @@
-<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M14 9.5V12.5C14 12.8978 13.8595 13.2794 13.6095 13.5607C13.3594 13.842 13.0203 14 12.6667 14H3.33333C2.97971 14 2.64057 13.842 2.39052 13.5607C2.14048 13.2794 2 12.8978 2 12.5V9.5M11 6.5L8 9.5L5 6.5M8 9.5V2" stroke-linecap="round" stroke-linejoin="round"/>
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="ic">
+<path id="Vector" d="M14 9.5V12.5C14 12.8978 13.8595 13.2794 13.6095 13.5607C13.3594 13.842 13.0203 14 12.6667 14H3.33333C2.97971 14 2.64057 13.842 2.39052 13.5607C2.14048 13.2794 2 12.8978 2 12.5V9.5M11 6.5L8 9.5L5 6.5M8 9.5V2" stroke="black" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
 </svg>

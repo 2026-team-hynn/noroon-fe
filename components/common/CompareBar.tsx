@@ -3,7 +3,8 @@
 import type { CSSProperties, HTMLAttributes } from "react";
 
 import Button from "@/components/common/Button";
-import IcRight from "@/src/assets/icon/ic_right.svg";
+import IcRight16 from "@/src/assets/icon/ic_right_16.svg";
+import IcRight20 from "@/src/assets/icon/ic_right_20.svg";
 import IcX from "@/src/assets/icon/ic_x.svg";
 import { COLORS } from "@/src/lib/colors";
 
@@ -182,15 +183,9 @@ export default function CompareBar({
           onClick={onCompareClick}
           type="button"
         >
-          <IcRight
+          <IcRight20
             aria-hidden="true"
-            className="size-5"
-            height={20}
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={ICON_STROKE_WIDTH}
-            width={20}
+            className="shrink-0 [&_path]:stroke-current"
           />
         </button>
       ) : (
@@ -200,15 +195,9 @@ export default function CompareBar({
           leftIcon={null}
           onClick={onCompareClick}
           rightIcon={
-            <IcRight
+            <IcRight16
               aria-hidden="true"
-              className="size-4"
-              height={16}
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={ICON_STROKE_WIDTH}
-              width={16}
+              className="shrink-0 [&_path]:stroke-current"
             />
           }
           size="s"

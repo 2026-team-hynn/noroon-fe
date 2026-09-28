@@ -1,4 +1,7 @@
 "use client";
+import ShareIcon from "@/components/common/ShareIcon";
+import DownloadIcon from "@/components/common/DownloadIcon";
+import BackButton from "@/components/common/BackButton";
 
 import Image from "next/image";
 import type { StaticImageData } from "next/image";
@@ -21,9 +24,6 @@ import RabbitImage from "@/src/assets/character/img_char_rabbit.png";
 import TurtleImage from "@/src/assets/character/img_char_seaturtle.png";
 import SnailImage from "@/src/assets/character/img_char_snail.png";
 import TortoiseImage from "@/src/assets/character/img_char_tortoise.png";
-import IcBack from "@/src/assets/icon/ic_back.svg";
-import IcDownload from "@/src/assets/icon/ic_download.svg";
-import IcShare from "@/src/assets/icon/ic_share.svg";
 import { COLORS } from "@/src/lib/colors";
 import { downloadElementAsImage } from "@/src/lib/downloadElementAsImage";
 import { getOnboardingSetup } from "@/src/lib/onboarding";
@@ -141,7 +141,9 @@ export default function CustomResultsView() {
   const goDetail = (regionId: string) =>
     router.push(createRegionDetailRoute(regionId), { scroll: true });
   const goMap = (regionId: string) =>
-    router.push(`${ROUTES.home}?region=${encodeURIComponent(regionId)}&focus=region`);
+    router.push(
+      `${ROUTES.home}?region=${encodeURIComponent(regionId)}&focus=region`,
+    );
   const handleDownloadImage = async () => {
     const captureElement =
       window.innerWidth >= 1024
@@ -204,21 +206,7 @@ export default function CustomResultsView() {
     <main className="h-dvh overflow-hidden bg-gray-800 text-white desktop:min-w-[1024px]">
       <div className="flex h-full flex-col overflow-hidden desktop:hidden">
         <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center bg-gray-800 px-1">
-          <button
-            aria-label="뒤로가기"
-            className="flex h-11 w-9 items-center justify-center"
-            onClick={() => router.back()}
-            type="button"
-          >
-            <IcBack
-              aria-hidden="true"
-              className="size-5 stroke-current"
-              focusable="false"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-            />
-          </button>
+          <BackButton className="text-white" onClick={() => router.back()} />
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-4">
           <div className="flex flex-col gap-[52px] pb-7" ref={mobileCaptureRef}>
@@ -236,8 +224,12 @@ export default function CustomResultsView() {
                     }
                     districtName={region.districtName}
                     key={region.id}
-                    onDetailClick={() => goDetail(getRecommendationRegionCode(region))}
-                    onMapClick={() => goMap(getRecommendationRegionCode(region))}
+                    onDetailClick={() =>
+                      goDetail(getRecommendationRegionCode(region))
+                    }
+                    onMapClick={() =>
+                      goMap(getRecommendationRegionCode(region))
+                    }
                     rank={region.rank}
                     regionName={region.regionName}
                     theme="dark"
@@ -291,7 +283,9 @@ export default function CustomResultsView() {
                       onDetailClick={() =>
                         goDetail(getRecommendationRegionCode(region))
                       }
-                      onMapClick={() => goMap(getRecommendationRegionCode(region))}
+                      onMapClick={() =>
+                        goMap(getRecommendationRegionCode(region))
+                      }
                       rank={region.rank}
                       regionName={region.regionName}
                       travelTime={region.travelTime}
@@ -595,13 +589,7 @@ function ResultActions({
     >
       <Button
         aria-label="결과 저장"
-        leftIcon={
-          <IcDownload
-            aria-hidden="true"
-            className="size-5 stroke-current"
-            strokeWidth={1.2}
-          />
-        }
+        leftIcon={<DownloadIcon size={20} />}
         onClick={onDownload}
         size="l"
         state="icon"
@@ -609,13 +597,7 @@ function ResultActions({
       />
       <Button
         aria-label="결과 공유"
-        leftIcon={
-          <IcShare
-            aria-hidden="true"
-            className="size-5 stroke-current"
-            strokeWidth={1.5}
-          />
-        }
+        leftIcon={<ShareIcon />}
         onClick={onShare}
         size="l"
         state="icon"

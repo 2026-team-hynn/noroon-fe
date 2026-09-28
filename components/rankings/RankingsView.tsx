@@ -1,4 +1,5 @@
 "use client";
+import BackButton from "@/components/common/BackButton";
 
 import { useRouter } from "next/navigation";
 import {
@@ -23,7 +24,6 @@ import {
   type MapCenter,
 } from "@/providers/MapViewportProvider";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
-import IcBack from "@/src/assets/icon/ic_back.svg";
 import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
 import { getRankings } from "@/src/lib/ranking";
 import { getHomeMapRegions } from "@/src/lib/regions";
@@ -275,21 +275,7 @@ interface MobileHeaderProps {
 function MobileHeader({ onBack }: MobileHeaderProps) {
   return (
     <header className="flex h-12 items-center px-1">
-      <button
-        aria-label="뒤로가기"
-        className="flex h-11 w-9 items-center justify-center text-white"
-        onClick={onBack}
-        type="button"
-      >
-        <IcBack
-          aria-hidden="true"
-          className="size-5 stroke-current"
-          focusable="false"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-        />
-      </button>
+      <BackButton className="text-white" onClick={onBack} />
     </header>
   );
 }
@@ -464,7 +450,8 @@ function RankingMap({
         onRemoveItem={onRemoveCompareItem}
       />
       <FloatingActionButton
-        className="flex size-11 items-center justify-center absolute right-5 bottom-5 z-30"
+        className="absolute right-5 bottom-5 z-30"
+        size="l"
         onClick={onCurrentLocationClick}
         variant="location"
       />

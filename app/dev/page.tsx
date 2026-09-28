@@ -1,30 +1,31 @@
 import { notFound } from "next/navigation";
 
-import AreaChip from "@/components/common/AreaChip";
 import AppHeader from "@/components/common/AppHeader";
+import AreaChip from "@/components/common/AreaChip";
 import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
 import CancelButton from "@/components/common/CancelButton";
 import CompareBar from "@/components/common/CompareBar";
 import CompareResultChip from "@/components/common/CompareResultChip";
 import DetailCard from "@/components/common/DetailCard";
+import DownloadIcon from "@/components/common/DownloadIcon";
 import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
 import InfoButton from "@/components/common/InfoButton";
 import Input from "@/components/common/Input";
-import ModalTab from "@/components/common/ModalTab";
 import MenuBar from "@/components/common/MenuBar";
+import ModalTab from "@/components/common/ModalTab";
 import PopupModal from "@/components/common/PopupModal";
 import PriorityItem from "@/components/common/PriorityItem";
 import RegionCard from "@/components/common/RegionCard";
 import Search from "@/components/common/Search";
+import ShareIcon from "@/components/common/ShareIcon";
 import SidePanel from "@/components/common/SidePanel";
 import StationTag from "@/components/common/StationTag";
 import TabBar from "@/components/common/TabBar";
 import TagButton from "@/components/common/TagButton";
 import Tooltip from "@/components/common/Tooltip";
 import IcCheck from "@/src/assets/icon/ic_check.svg";
-import IcDownload from "@/src/assets/icon/ic_download.svg";
 import IcNext from "@/src/assets/icon/ic_next.svg";
 import IcSearch from "@/src/assets/icon/ic_search.svg";
 
@@ -601,6 +602,20 @@ export default function DevPage() {
           title="Assigned common components"
         >
           <div className="grid gap-6">
+            <ButtonStateRow title="Share / Download icons">
+              <div className="grid justify-items-center gap-2">
+                <ShareIcon />
+                <span>공유 20px</span>
+              </div>
+              <div className="grid justify-items-center gap-2">
+                <DownloadIcon size={20} />
+                <span>저장 20px</span>
+              </div>
+              <div className="grid justify-items-center gap-2">
+                <DownloadIcon size={16} />
+                <span>저장 16px</span>
+              </div>
+            </ButtonStateRow>
             <ButtonStateRow title="Utility buttons">
               <div className="grid justify-items-center gap-2">
                 <CancelButton />
@@ -626,6 +641,12 @@ export default function DevPage() {
                   FAB / location
                 </span>
               </div>
+              <div className="grid justify-items-center gap-2">
+                <FloatingActionButton variant="location" size="l" />
+                <span className="typo-caption1-r-11 text-gray-500">
+                  FAB / location / desktop 52px
+                </span>
+              </div>
             </ButtonStateRow>
 
             <ButtonStateRow title="EggScore">
@@ -635,7 +656,9 @@ export default function DevPage() {
               </div>
               <div className="grid justify-items-center gap-2">
                 <EggScore variant="desktop" score={82} />
-                <span className="typo-caption1-r-11 text-gray-500">desktop</span>
+                <span className="typo-caption1-r-11 text-gray-500">
+                  desktop
+                </span>
               </div>
             </ButtonStateRow>
 
@@ -1096,5 +1119,5 @@ function ButtonIcon({ icon }: ButtonIconProps) {
     return <IcSearch {...iconProps} />;
   }
 
-  return <IcDownload {...iconProps} />;
+  return <DownloadIcon size={16} />;
 }

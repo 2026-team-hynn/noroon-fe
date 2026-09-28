@@ -307,6 +307,7 @@ export default function SearchFlow() {
     >
       <section className="flex h-dvh flex-col overflow-hidden bg-[var(--search-page-bg)] desktop:hidden">
         <form
+          className="shrink-0 pt-5"
           onSubmit={(event) => {
             event.preventDefault();
             void handleSearchSubmit();
@@ -487,7 +488,8 @@ function DesktopSearchMapView({
           zoom={zoom}
         />
         <FloatingActionButton
-          className="flex size-11 items-center justify-center absolute right-5 bottom-5 z-30"
+          className="absolute right-5 bottom-5 z-30"
+          size="l"
           onClick={onMoveToCurrentLocation}
           variant="location"
         />
@@ -565,7 +567,7 @@ function DesktopSearchPanelContent({
   return (
     <>
       <form
-        className="flex h-20 w-full shrink-0 items-start bg-white px-4 py-5"
+        className="flex w-full shrink-0 items-start bg-white px-4 py-5"
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();

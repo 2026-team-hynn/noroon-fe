@@ -2,8 +2,8 @@
 
 import type { ComponentPropsWithoutRef } from "react";
 
-import IcCrosshair from "@/src/assets/icon/ic_crosshair.svg";
 import IcCrosshairDesktop from "@/src/assets/icon/ic_crosshair_desktop.svg";
+import IcCrosshair from "@/src/assets/icon/ic_crosshair.svg";
 import IcUp from "@/src/assets/icon/ic_up.svg";
 
 type FloatingActionButtonVariant = "up" | "location";
@@ -56,11 +56,11 @@ export default function FloatingActionButton({
       {...props}
     >
       <span
-        className={`flex ${size === "l" ? "size-12" : "size-10"} items-center justify-center rounded-full shadow-[2px_4px_4px_rgb(0_0_0/10%)] ${VARIANT_STYLES[variant]}`}
+        className={`flex ${size === "l" ? "size-[52px]" : "size-10"} items-center justify-center rounded-full shadow-[2px_4px_4px_rgb(0_0_0/10%)] ${VARIANT_STYLES[variant]}`}
       >
         <Icon
           aria-hidden="true"
-          className={`${size === "l" && variant === "location" ? "size-[26px]" : "size-6"} ${iconColor}`}
+          className={`size-6 ${iconColor}`}
           focusable="false"
         />
       </span>

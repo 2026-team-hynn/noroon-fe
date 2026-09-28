@@ -181,15 +181,20 @@ export default function RegionCard({
       <div className="flex w-full flex-col gap-5">
         <RegionCardContent {...contentProps} />
         {variant === "map" && showMap && (
-          <div data-region-card-map className="relative aspect-[304/200] w-full shrink-0 [&>button]:absolute [&>button]:inset-0">
-          {!mapPlaceholder && <MapPreview
-            className="h-full w-full"
-            imageAlt={mapImageAlt}
-            imageClassName={mapImageClassName}
-            imageSrc={mapImageSrc}
-            onClick={onMapClick}
-            region={mapRegion}
-          />}
+          <div
+            data-region-card-map
+            className="relative aspect-[304/200] w-full shrink-0 [&>button]:absolute [&>button]:inset-0"
+          >
+            {!mapPlaceholder && (
+              <MapPreview
+                className="h-full w-full"
+                imageAlt={mapImageAlt}
+                imageClassName={mapImageClassName}
+                imageSrc={mapImageSrc}
+                onClick={onMapClick}
+                region={mapRegion}
+              />
+            )}
           </div>
         )}
         <RegionCardActions
@@ -234,7 +239,9 @@ function RegionCardContent({
             {districtName}
           </span>
         </div>
-        {eggScore !== undefined && <EggScore score={eggScore} variant={layout} />}
+        {eggScore !== undefined && (
+          <EggScore score={eggScore} variant={layout} />
+        )}
       </div>
 
       <div className="flex h-16 w-full gap-2">
