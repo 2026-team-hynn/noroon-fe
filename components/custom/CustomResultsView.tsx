@@ -1,17 +1,19 @@
 "use client";
-import PageError from "@/components/common/PageError";
-import ShareIcon from "@/components/common/ShareIcon";
-import DownloadIcon from "@/components/common/DownloadIcon";
-import BackButton from "@/components/common/BackButton";
+
+import { useEffect, useRef, useState } from "react";
 
 import Image from "next/image";
 import type { StaticImageData } from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
 
+import BackButton from "@/components/common/BackButton";
 import Button from "@/components/common/Button";
+import DownloadIcon from "@/components/common/DownloadIcon";
+import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
+import PageError from "@/components/common/PageError";
 import RegionCard from "@/components/common/RegionCard";
+import ShareIcon from "@/components/common/ShareIcon";
 import { createRecommendation } from "@/src/apis/recommendation";
 import CatImage from "@/src/assets/character/img_char_cat.png";
 import ChickenImage from "@/src/assets/character/img_char_chicken.png";
@@ -209,7 +211,7 @@ export default function CustomResultsView() {
         <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center bg-gray-800 px-1">
           <BackButton className="text-white" onClick={() => router.back()} />
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4">
+        <ListScrollArea className="flex-1 px-4">
           <div className="flex flex-col gap-[52px] pb-7" ref={mobileCaptureRef}>
             <ResultHero mobile summary={summary} />
             <section className="flex flex-col gap-7">
@@ -241,7 +243,7 @@ export default function CustomResultsView() {
               </div>
             </section>
           </div>
-        </div>
+        </ListScrollArea>
         <div className="sticky bottom-0 z-30 shrink-0 bg-gray-800 px-4 pt-2 pb-6">
           <ResultActions
             onDownload={handleDownloadImage}
@@ -258,7 +260,10 @@ export default function CustomResultsView() {
           theme="dark"
         />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-[100px] pb-10">
+          <ListScrollArea
+            className="flex-1 px-4"
+            contentClassName="pt-[100px] pb-10"
+          >
             <div
               className="flex w-full flex-col items-center gap-[100px]"
               ref={desktopCaptureRef}
@@ -296,7 +301,7 @@ export default function CustomResultsView() {
                 </div>
               </section>
             </div>
-          </div>
+          </ListScrollArea>
           <div className="sticky bottom-0 z-30 shrink-0 bg-gray-800 px-4 py-5">
             <ResultActions
               desktop

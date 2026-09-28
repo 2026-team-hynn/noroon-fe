@@ -1,29 +1,30 @@
 "use client";
-import PageError from "@/components/common/PageError";
-import ShareIcon from "@/components/common/ShareIcon";
-import DownloadIcon from "@/components/common/DownloadIcon";
-import BackButton from "@/components/common/BackButton";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { useRouter } from "next/navigation";
+
+import BackButton from "@/components/common/BackButton";
 import Button from "@/components/common/Button";
-import CompareResultChip from "@/components/common/CompareResultChip";
 import type { CompareBarItem } from "@/components/common/CompareBar";
-import CustomLoadingView from "@/components/custom/CustomLoadingView";
+import CompareResultChip from "@/components/common/CompareResultChip";
+import DownloadIcon from "@/components/common/DownloadIcon";
 import MenuBar from "@/components/common/MenuBar";
+import PageError from "@/components/common/PageError";
+import ShareIcon from "@/components/common/ShareIcon";
 import Tooltip from "@/components/common/Tooltip";
+import CustomLoadingView from "@/components/custom/CustomLoadingView";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
-import IcErrorX from "@/src/assets/icon/ic_error_x.svg";
 import { createComparison, getComparison } from "@/src/apis/comparison";
+import IcErrorX from "@/src/assets/icon/ic_error_x.svg";
 import { COLORS } from "@/src/lib/colors";
-import { getOnboardingSetup } from "@/src/lib/onboarding";
 import {
   COMPARISON_METRICS,
   EMPTY_SLOT_COUNT,
   getBestComparisonRegionIds,
 } from "@/src/lib/comparison";
 import { downloadElementAsImage } from "@/src/lib/downloadElementAsImage";
+import { getOnboardingSetup } from "@/src/lib/onboarding";
 import { ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import type {

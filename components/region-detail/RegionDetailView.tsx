@@ -18,6 +18,7 @@ import CompareBar, {
 import DetailCard from "@/components/common/DetailCard";
 import EggScore from "@/components/common/EggScore";
 import InfoButton from "@/components/common/InfoButton";
+import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import PopupModal from "@/components/common/PopupModal";
@@ -767,7 +768,10 @@ function RentPanel({
         ref={chipAnchorRef}
       />
       <div className="flex items-center justify-between gap-3 bg-gray-800 py-6 desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800">
-        <div className="flex gap-2 overflow-x-auto">
+        <ListScrollArea
+          orientation="horizontal"
+          contentClassName="flex w-max min-w-full gap-2"
+        >
           {housingTypes.map((label) => (
             <TagButton
               aria-pressed={selectedHousing === label}
@@ -778,7 +782,7 @@ function RentPanel({
               state={selectedHousing === label ? "on" : "off"}
             />
           ))}
-        </div>
+        </ListScrollArea>
         <button
           aria-label="부동산 실거래 정보 보기"
           className="flex size-11 shrink-0 items-center justify-end hover:text-gray-200 active:text-gray-300"
@@ -874,7 +878,11 @@ function ScorePanel({
         className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[calc(var(--detail-header-height)+40px)]"
         ref={chipAnchorRef}
       />
-      <div className="flex gap-2 overflow-x-auto bg-gray-800 py-6 desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800">
+      <ListScrollArea
+        orientation="horizontal"
+        className="bg-gray-800 py-6 desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800"
+        contentClassName="flex w-max min-w-full gap-2"
+      >
         {categories.map((label) => (
           <TagButton
             aria-pressed={selectedCategory === label}
@@ -885,7 +893,7 @@ function ScorePanel({
             state={selectedCategory === label ? "on" : "off"}
           />
         ))}
-      </div>
+      </ListScrollArea>
       {selectedAnalysis ? (
         <div className="flex flex-col gap-[30px]">
           <h2 className="flex items-center gap-2 typo-head1-m-24">
@@ -1301,7 +1309,11 @@ function SimilarPanel({
         className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[calc(var(--detail-header-height)+40px)]"
         ref={chipAnchorRef}
       />
-      <div className="flex gap-2 overflow-x-auto bg-gray-800 pt-4 desktop:pt-6 [scrollbar-width:none] desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800 [&::-webkit-scrollbar]:hidden">
+      <ListScrollArea
+        orientation="horizontal"
+        className="bg-gray-800 pt-4 desktop:pt-6 desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800"
+        contentClassName="flex w-max min-w-full gap-2"
+      >
         {criteria.map((label) => (
           <TagButton
             aria-pressed={selectedCriterion === label}
@@ -1312,7 +1324,7 @@ function SimilarPanel({
             state={selectedCriterion === label ? "on" : "off"}
           />
         ))}
-      </div>
+      </ListScrollArea>
 
       <div
         aria-label="유사 지역 카드"

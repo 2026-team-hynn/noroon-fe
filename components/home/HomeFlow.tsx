@@ -21,6 +21,7 @@ import CompareBar, {
 } from "@/components/common/CompareBar";
 import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
+import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
@@ -1110,7 +1111,10 @@ function HomeSidePanelRegionSummary({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-2 pb-5">
+      <ListScrollArea
+        className="flex-1 px-4 pt-2 pb-5"
+        contentClassName="flex flex-col gap-6"
+      >
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-baseline gap-2">
@@ -1174,7 +1178,7 @@ function HomeSidePanelRegionSummary({
             variant="white"
           />
         </section>
-      </div>
+      </ListScrollArea>
 
       <div className="flex shrink-0 gap-2 bg-white px-4 pt-3 pb-5">
         <Button

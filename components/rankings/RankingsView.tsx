@@ -1,8 +1,5 @@
 "use client";
-import PageError from "@/components/common/PageError";
-import BackButton from "@/components/common/BackButton";
 
-import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -11,27 +8,32 @@ import {
   type FormEvent,
 } from "react";
 
+import { useRouter } from "next/navigation";
+
+import BackButton from "@/components/common/BackButton";
 import CompareBar, {
   type CompareBarItem,
 } from "@/components/common/CompareBar";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
+import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
+import PageError from "@/components/common/PageError";
 import RegionCard from "@/components/common/RegionCard";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
+import { useCompareItems } from "@/providers/CompareItemsProvider";
 import {
   useMapViewport,
   type MapCenter,
 } from "@/providers/MapViewportProvider";
-import { useCompareItems } from "@/providers/CompareItemsProvider";
 import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
 import { getRankings } from "@/src/lib/ranking";
 import { getHomeMapRegions } from "@/src/lib/regions";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
-import type { MapRegionFeature } from "@/src/types/region";
 import type { RankingRegionItem, RankingsRequest } from "@/src/types/ranking";
+import type { MapRegionFeature } from "@/src/types/region";
 
 export type RankingPageState = "default" | "error";
 
@@ -68,7 +70,6 @@ export default function RankingsView({ state }: RankingsViewProps) {
   const compareItems = useCompareItems((state) => state.items);
   const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
   const isError = rankingStatus === "error";
-
   const [hasRequestError, setHasRequestError] = useState(state === "error");
 
   const loadRankingRegions = useCallback(async (keyword?: string) => {
@@ -153,7 +154,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
     [router],
   );
 
-  if (hasRequestError)
+  if (hasRequestError) {
     return (
       <PageError
         theme="responsive"
@@ -161,18 +162,16 @@ export default function RankingsView({ state }: RankingsViewProps) {
         onRetry={() => void loadRankingRegions(query)}
       />
     );
+  }
 
   return (
     <main className="min-h-dvh bg-gray-800 desktop:min-h-[768px] desktop:min-w-[1024px] desktop:bg-white">
       <section className="desktop:hidden">
-        <div
-          className="h-dvh overflow-y-auto bg-gray-800 text-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          ref={mobileScrollRef}
-        >
+        <div className="flex h-dvh flex-col overflow-hidden bg-gray-800 text-white">
           <MobileHeader onBack={() => router.back()} />
 
-          <div className="flex min-h-[calc(100dvh-48px)] flex-col px-4 pb-8">
-            <h1 className="typo-head1-m-24 mb-4 text-pri-500">
+          <div className="flex min-h-0 flex-1 flex-col px-4 pb-8">
+            <h1 className="typo-head1-m-24 mb-4 shrink-0 text-pri-500">
               서울 노른자 랭킹
             </h1>
             <RankingSearch
@@ -189,7 +188,11 @@ export default function RankingsView({ state }: RankingsViewProps) {
             ) : isError ? (
               <ErrorMessage className="flex-1" showIcon={false} />
             ) : (
-              <div className="mt-5 flex flex-col gap-6 pb-16">
+              <ListScrollArea
+                className="mt-5 flex-1"
+                contentClassName="flex flex-col gap-6 pb-16"
+                ref={mobileScrollRef}
+              >
                 {rankingRegions.map((region) => (
                   <RankingCard
                     key={region.region_code}
@@ -199,7 +202,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
                     theme="dark"
                   />
                 ))}
-              </div>
+              </ListScrollArea>
             )}
           </div>
 
@@ -263,7 +266,10 @@ export default function RankingsView({ state }: RankingsViewProps) {
               ) : isError ? (
                 <ErrorMessage className="flex-1" showIcon />
               ) : (
-                <div className="mt-7 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <ListScrollArea
+                  className="mt-7 flex-1"
+                  contentClassName="flex flex-col gap-3"
+                >
                   {rankingRegions.map((region) => (
                     <RankingCard
                       key={region.region_code}
@@ -275,7 +281,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
                       theme="light"
                     />
                   ))}
-                </div>
+                </ListScrollArea>
               )}
             </div>
           </SidePanel>
@@ -291,7 +297,7 @@ interface MobileHeaderProps {
 
 function MobileHeader({ onBack }: MobileHeaderProps) {
   return (
-    <header className="flex h-12 items-center px-1">
+    <header className="flex h-12 shrink-0 items-center px-1">
       <BackButton className="text-white" onClick={onBack} />
     </header>
   );
@@ -315,7 +321,7 @@ function RankingSearch({
   setQuery,
 }: RankingSearchProps) {
   return (
-    <form className="w-full" onSubmit={onSubmit} role="search">
+    <form className="w-full shrink-0" onSubmit={onSubmit} role="search">
       <Search
         aria-label="지역구 또는 지하철 호선 검색"
         className="max-w-none"

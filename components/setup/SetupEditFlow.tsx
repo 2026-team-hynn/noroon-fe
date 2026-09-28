@@ -17,6 +17,7 @@ import AppHeader from "@/components/common/AppHeader";
 import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
+import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import StationTag from "@/components/common/StationTag";
@@ -397,7 +398,10 @@ export default function SetupEditFlow() {
       style={setupEditColorStyle}
     >
       <section className="relative flex h-dvh w-full flex-col justify-between overflow-hidden desktop:hidden">
-        <div className="flex min-h-0 w-full flex-col gap-2 overflow-y-auto">
+        <ListScrollArea
+          className="min-h-0 w-full"
+          contentClassName="flex flex-col gap-2"
+        >
           <AppHeader onBackClick={() => router.back()} variant="none" />
 
           <div className="flex w-full shrink-0 flex-col gap-5">
@@ -448,7 +452,7 @@ export default function SetupEditFlow() {
               </>
             )}
           </div>
-        </div>
+        </ListScrollArea>
 
         <div className="flex w-full shrink-0 flex-col px-4 pb-6">
           <Button

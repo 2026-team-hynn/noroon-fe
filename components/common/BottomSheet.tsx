@@ -9,6 +9,7 @@ import type {
 import { useLayoutEffect, useRef, useState } from "react";
 
 import Button from "@/components/common/Button";
+import ListScrollArea from "@/components/common/ListScrollArea";
 import IcRight16 from "@/src/assets/icon/ic_right_16.svg";
 import { COLORS } from "@/src/lib/colors";
 
@@ -459,6 +460,8 @@ export default function BottomSheet({
     setDragDeltaY(0);
   };
 
+  const ContentContainer = variant === "map" ? "div" : ListScrollArea;
+
   return (
     <section
       {...props}
@@ -513,13 +516,7 @@ export default function BottomSheet({
           </div>
         )}
 
-        <div
-          ref={contentRef}
-          className={joinClassNames(
-            "min-h-0 flex-1",
-            variant === "map" ? "overflow-visible" : "overflow-y-auto",
-          )}
-        >
+        <ContentContainer ref={contentRef} className="min-h-0 flex-1">
           {children ??
             (variant === "map" ? (
               <MapBottomSheetContent
@@ -530,7 +527,7 @@ export default function BottomSheet({
                 region={region}
               />
             ) : null)}
-        </div>
+        </ContentContainer>
 
         {footer && <div className="shrink-0">{footer}</div>}
       </div>
