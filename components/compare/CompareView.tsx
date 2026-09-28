@@ -165,7 +165,9 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   );
 
   const openRegionOnMap = (regionCode: string) => {
-    router.push(`${ROUTES.home}?region=${encodeURIComponent(regionCode)}`);
+    router.push(
+      `${ROUTES.home}?region=${encodeURIComponent(regionCode)}&focus=region`,
+    );
   };
 
   const handleShare = async () => {
