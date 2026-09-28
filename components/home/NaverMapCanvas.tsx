@@ -15,7 +15,9 @@ import { COLORS } from "@/src/lib/colors";
 import { getMapSigunguBoundaries } from "@/src/lib/regions";
 import type {
   NaverMap,
+  NaverMapFitBoundsOptions,
   NaverMapLatLng,
+  NaverMapLatLngBoundsLiteral,
   NaverMapListener,
   NaverMapMarker,
   NaverMapsNamespace,
@@ -39,6 +41,8 @@ interface NaverMapCanvasProps {
   currentLocation?: MapCenter | null;
   initialCenter?: MapCenter;
   initialPanOffsetX?: number;
+  focusedRegion?: MapRegionFeature | null;
+  focusBoundsOptions?: NaverMapFitBoundsOptions;
   regions: MapRegionFeature[];
   selectedRegionCode?: string;
   zoom?: number;
@@ -136,6 +140,8 @@ export default function NaverMapCanvas({
   center,
   centerUpdateKey = 0,
   currentLocation,
+  focusedRegion,
+  focusBoundsOptions,
   initialCenter,
   initialPanOffsetX = 0,
   onRegionSelect,
@@ -147,6 +153,8 @@ export default function NaverMapCanvas({
   const mapElementRef = useRef<HTMLDivElement | null>(null);
   const initialCenterRef = useRef(initialCenter ?? center);
   const lastAppliedCenterUpdateKeyRef = useRef(centerUpdateKey);
+  const lastFocusedRegionCodeRef = useRef<string | null>(null);
+  const isApplyingFocusedRegionRef = useRef(false);
   const zoomRef = useRef(zoom);
   const mapRef = useRef<NaverMap | null>(null);
   const sigunguOverlaysRef = useRef<SigunguBoundaryOverlay[]>([]);
@@ -644,7 +652,48 @@ export default function NaverMapCanvas({
   }, [center.lat, center.lng, centerUpdateKey, isMapReady]);
 
   useEffect(() => {
+    const maps = getNaverMaps();
+
+    if (!focusedRegion) {
+      lastFocusedRegionCodeRef.current = null;
+      return;
+    }
+
+    if (
+      !isMapReady ||
+      !maps ||
+      !mapRef.current ||
+      lastFocusedRegionCodeRef.current === focusedRegion.region_code
+    ) {
+      return;
+    }
+
+    const bounds = getGeometryBounds(focusedRegion.geometry);
+
+    lastFocusedRegionCodeRef.current = focusedRegion.region_code;
+    isApplyingFocusedRegionRef.current = true;
+
+    if (bounds && mapRef.current.fitBounds) {
+      mapRef.current.fitBounds(bounds, focusBoundsOptions);
+      return;
+    }
+
+    const labelCenter = getGeometryLabelCenter(focusedRegion.geometry, {
+      lat: focusedRegion.center_lat,
+      lng: focusedRegion.center_lng,
+    });
+
+    mapRef.current.setCenter(new maps.LatLng(labelCenter.lat, labelCenter.lng));
+    mapRef.current.setZoom(focusBoundsOptions?.maxZoom ?? 18, true);
+  }, [focusBoundsOptions, focusedRegion, isMapReady]);
+
+  useEffect(() => {
     if (!isMapReady || !mapRef.current) {
+      return;
+    }
+
+    if (isApplyingFocusedRegionRef.current) {
+      isApplyingFocusedRegionRef.current = false;
       return;
     }
 
@@ -723,6 +772,43 @@ function createNaverPolygonPaths(
       linearRing.map(([lng, lat]) => new maps.LatLng(lat, lng)),
     ),
   );
+}
+
+/**
+ * @function getGeometryBounds
+ *
+ * @param {RegionGeometry} geometry - 화면에 맞춰 표시할 지역 경계 geometry입니다.
+ * @returns {NaverMapLatLngBoundsLiteral | null} - 전체 Polygon을 감싸는 위경도 경계입니다.
+ * @example getGeometryBounds(region.geometry)
+ * @note Polygon과 MultiPolygon의 모든 좌표를 포함해 fitBounds에 전달할 범위를 계산합니다.
+ * @author 목소연
+ */
+function getGeometryBounds(
+  geometry: RegionGeometry,
+): NaverMapLatLngBoundsLiteral | null {
+  const polygons =
+    geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  let south = Number.POSITIVE_INFINITY;
+  let west = Number.POSITIVE_INFINITY;
+  let north = Number.NEGATIVE_INFINITY;
+  let east = Number.NEGATIVE_INFINITY;
+
+  polygons.forEach((polygon) => {
+    polygon.forEach((ring) => {
+      ring.forEach(([lng, lat]) => {
+        south = Math.min(south, lat);
+        west = Math.min(west, lng);
+        north = Math.max(north, lat);
+        east = Math.max(east, lng);
+      });
+    });
+  });
+
+  if (![south, west, north, east].every(Number.isFinite)) {
+    return null;
+  }
+
+  return { south, west, north, east };
 }
 
 /**

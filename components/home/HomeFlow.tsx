@@ -49,6 +49,7 @@ import {
 import { MEDIA_QUERIES } from "@/src/lib/responsive";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { clearStoredSession, getStoredSession } from "@/src/lib/session";
+import type { NaverMapFitBoundsOptions } from "@/src/types/naver-map";
 import type {
   MapRegionFeature,
   RegionDetailResponse,
@@ -74,6 +75,20 @@ const CUSTOM_SETUP_EDIT_ROUTE = `${ROUTES.setupEdit}?next=${encodeURIComponent(
 )}`;
 const DESKTOP_SIDE_PANEL_WIDTH = 436;
 const DESKTOP_INITIAL_MAP_PAN_OFFSET_X = -(DESKTOP_SIDE_PANEL_WIDTH / 2);
+const DESKTOP_REGION_FOCUS_BOUNDS_OPTIONS: NaverMapFitBoundsOptions = {
+  top: 40,
+  right: 40,
+  bottom: 40,
+  left: DESKTOP_SIDE_PANEL_WIDTH + 40,
+  maxZoom: 18,
+};
+const MOBILE_REGION_FOCUS_BOUNDS_OPTIONS: NaverMapFitBoundsOptions = {
+  top: 88,
+  right: 24,
+  bottom: 280,
+  left: 24,
+  maxZoom: 18,
+};
 const HOUSING_TYPES = ["연립다세대", "오피스텔", "아파트"] as const;
 const HOUSING_TYPE_LABEL: Record<string, HousingType> = {
   villa: "연립다세대",
@@ -397,6 +412,10 @@ export default function HomeFlow({
             center={center}
             centerUpdateKey={centerUpdateKey}
             currentLocation={currentLocation}
+            focusedRegion={
+              shouldFocusRequestedRegion ? routedSelectedRegion : null
+            }
+            focusBoundsOptions={MOBILE_REGION_FOCUS_BOUNDS_OPTIONS}
             isInitialLocationReady={isInitialLocationReady}
             onRegionSelect={handleRegionSelect}
             onViewportChange={updateViewport}
@@ -442,6 +461,10 @@ export default function HomeFlow({
               center={center}
               centerUpdateKey={centerUpdateKey}
               currentLocation={currentLocation}
+              focusedRegion={
+                shouldFocusRequestedRegion ? routedSelectedRegion : null
+              }
+              focusBoundsOptions={DESKTOP_REGION_FOCUS_BOUNDS_OPTIONS}
               initialCenter={DEFAULT_MAP_CENTER}
               initialPanOffsetX={DESKTOP_INITIAL_MAP_PAN_OFFSET_X}
               isInitialLocationReady={isInitialLocationReady}
@@ -476,6 +499,8 @@ interface MapLayerProps {
   center: MapCenter;
   centerUpdateKey: number;
   currentLocation: MapCenter | null;
+  focusedRegion?: MapRegionFeature | null;
+  focusBoundsOptions?: NaverMapFitBoundsOptions;
   initialCenter?: MapCenter;
   initialPanOffsetX?: number;
   isInitialLocationReady: boolean;
@@ -499,6 +524,8 @@ function MapLayer({
   center,
   centerUpdateKey,
   currentLocation,
+  focusedRegion,
+  focusBoundsOptions,
   initialCenter,
   initialPanOffsetX = 0,
   isInitialLocationReady,
@@ -518,6 +545,8 @@ function MapLayer({
         center={center}
         centerUpdateKey={centerUpdateKey}
         currentLocation={currentLocation}
+        focusedRegion={focusedRegion}
+        focusBoundsOptions={focusBoundsOptions}
         initialCenter={initialCenter}
         initialPanOffsetX={initialPanOffsetX}
         onRegionSelect={onRegionSelect}

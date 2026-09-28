@@ -8,7 +8,26 @@ export interface NaverMapBounds {
   getSW(): NaverMapLatLng;
 }
 
+export interface NaverMapLatLngBoundsLiteral {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
+export interface NaverMapFitBoundsOptions {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+  maxZoom?: number;
+}
+
 export interface NaverMap {
+  fitBounds?(
+    bounds: NaverMapLatLngBoundsLiteral,
+    options?: NaverMapFitBoundsOptions,
+  ): void;
   getBounds(): NaverMapBounds;
   getCenter(): NaverMapLatLng;
   getZoom(): number;
