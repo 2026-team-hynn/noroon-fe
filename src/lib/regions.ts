@@ -607,9 +607,9 @@ async function loadHomeMapRegions(
     return [];
   }
 
-  const regionCodes = regionsResponse.regions
-    .map((region) => region.region_code)
-    .join(",");
+  const regionCodes = Array.from(
+    new Set(regionsResponse.regions.map((region) => region.region_code)),
+  ).join(",");
   const boundariesResponse = await getMapBoundaries({
     region_codes: regionCodes,
     include_score: true,
@@ -742,7 +742,7 @@ function createMockSigunguBoundariesResponse(): MapSigunguBoundariesResponse {
  * @param {MapBoundary[]} boundaries - /map/boundaries 응답 경계 목록입니다.
  * @returns {MapRegionFeature[]} - 지도 렌더링에 사용할 병합 데이터입니다.
  * @example mergeMapRegionsAndBoundaries(regions, boundaries)
- * @note 경계가 없는 지역은 polygon 렌더링 대상에서 제외합니다.
+ * @note 경계가 없는 지역은 제외하고 역 매핑 등으로 중복된 법정동은 region_code 기준으로 한 번만 병합합니다.
  * @author 목소연
  */
 function mergeMapRegionsAndBoundaries(
@@ -752,8 +752,15 @@ function mergeMapRegionsAndBoundaries(
   const boundaryMap = new Map(
     boundaries.map((boundary) => [boundary.region_code, boundary]),
   );
+  const uniqueRegionMap = new Map<string, MapRegion>();
 
-  return regions.flatMap((region) => {
+  regions.forEach((region) => {
+    if (!uniqueRegionMap.has(region.region_code)) {
+      uniqueRegionMap.set(region.region_code, region);
+    }
+  });
+
+  return Array.from(uniqueRegionMap.values()).flatMap((region) => {
     const boundary = boundaryMap.get(region.region_code);
 
     if (!boundary) {
