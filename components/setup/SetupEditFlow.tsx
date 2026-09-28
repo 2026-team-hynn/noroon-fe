@@ -328,30 +328,30 @@ export default function SetupEditFlow() {
       className="min-h-dvh bg-[var(--setup-edit-bg)] text-[var(--setup-edit-text)]"
       style={setupEditColorStyle}
     >
-      <section className="relative flex h-dvh w-full flex-col overflow-hidden desktop:hidden">
+      <section className="relative flex h-dvh w-full flex-col justify-between overflow-hidden desktop:hidden">
+        <div className="flex min-h-0 w-full flex-col gap-2 overflow-y-auto">
         <AppHeader
-          className="px-3 desktop:px-3"
           onBackClick={() => router.back()}
           variant="none"
         />
 
-        <div className="flex min-h-0 flex-1 flex-col px-5 pb-24 pt-3 desktop:px-6">
+        <div className="flex w-full shrink-0 flex-col gap-5">
           {isLoading ? (
             <p className="mt-12 text-center typo-body1-r-15 text-[var(--setup-edit-muted)]">
               설정 정보를 불러오는 중입니다.
             </p>
           ) : (
             <>
-              <div className="grid gap-2">
-                <h1 className="typo-head2-sb-20 text-[var(--setup-edit-primary)]">
-                  나의 노른자 동네 조건 수정
+              <div className="grid gap-1 px-4">
+                <h1 className="typo-head1-m-24 text-pri-800">
+                  나만의 노른자 동네 조건
                 </h1>
-                <p className="typo-caption1-r-11 text-[var(--setup-edit-muted)]">
-                  수정하고 싶은 항목을 터치해서 조건을 바꿀 수 있어요.
+                <p className="typo-body1-r-15 text-[var(--setup-edit-muted)]">
+                  수정하고 싶은 항목은 클릭해 변경할 수 있어요.
                 </p>
               </div>
 
-              <div className="mt-8 grid gap-4">
+              <div className="grid gap-0">
                 {SUMMARY_STEP_KEYS.map((stepKey) => {
                   const step = getSetupEditStep(stepKey);
 
@@ -368,7 +368,7 @@ export default function SetupEditFlow() {
                             .slice(0, 2)
                             .map((line) => (
                               <StationTag
-                                className="[--station-tag-surface:var(--setup-edit-row-bg)]"
+                                className="[--station-tag-surface:var(--color-gray-100)]"
                                 key={`${values.targetStation?.station_id}-${line}`}
                                 line={line}
                               />
@@ -383,7 +383,9 @@ export default function SetupEditFlow() {
           )}
         </div>
 
-        <div className="absolute inset-x-0 bottom-0 z-10 bg-[linear-gradient(180deg,rgb(255_255_255/0),var(--setup-edit-bg)_24px)] px-5 pb-6 pt-8 desktop:px-6">
+        </div>
+
+        <div className="flex w-full shrink-0 flex-col px-4 pb-6">
           <Button
             className="w-full"
             isDisabled={isLoading || isSaving}
@@ -960,14 +962,14 @@ function SetupEditSummaryRow({
 }: SetupEditSummaryRowProps) {
   return (
     <button
-      className="flex min-h-10 w-full items-center justify-between gap-4 rounded-lg px-2 py-1 text-left transition-colors hover:bg-[var(--setup-edit-row-hover)]"
+      className="flex h-11 w-full items-center justify-between gap-4 px-4 text-left transition-colors hover:bg-[var(--setup-edit-row-hover)]"
       onClick={onClick}
       type="button"
     >
-      <span className="shrink-0 typo-body3-r-13 text-[var(--setup-edit-muted)]">
+      <span className="shrink-0 typo-body1-r-15 text-[var(--setup-edit-text)]">
         {label}
       </span>
-      <span className="flex min-w-0 items-center gap-1 rounded bg-[var(--setup-edit-row-bg)] px-2 py-1 typo-caption1-r-11 text-[var(--setup-edit-text)]">
+      <span className="flex h-8 min-w-0 items-center justify-center gap-2 rounded bg-gray-100 px-2 py-1 typo-body1-r-15 text-[var(--setup-edit-text)]">
         {children}
         <span className="truncate">{value}</span>
       </span>
