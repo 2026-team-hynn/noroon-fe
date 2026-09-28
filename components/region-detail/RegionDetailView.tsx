@@ -10,9 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 
 import Button from "@/components/common/Button";
-import CompareBar, {
-  type CompareBarItem,
-} from "@/components/common/CompareBar";
+import CompareBar from "@/components/common/CompareBar";
 import DetailCard from "@/components/common/DetailCard";
 import EggScore from "@/components/common/EggScore";
 import InfoButton from "@/components/common/InfoButton";
@@ -181,12 +179,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   const compareItems = useCompareItems((state) => state.items);
   const addStoredCompareItem = useCompareItems((state) => state.addItem);
   const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
-  const [retainedCompareItems, setRetainedCompareItems] =
-    useState<CompareBarItem[]>([]);
   const isCompareBarOpen = compareItems.length > 0;
-  const displayedCompareItems = isCompareBarOpen
-    ? compareItems
-    : retainedCompareItems;
 
   const addCurrentRegion = () => {
     if (!regionDetail) {
@@ -197,16 +190,14 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
       id: regionDetail.region_code,
       label: regionDetail.region_name,
     });
-    setRetainedCompareItems(useCompareItems.getState().items);
   };
 
   const removeCompareItem = (id: string) => {
     removeStoredCompareItem(id);
-    const nextItems = useCompareItems.getState().items;
+  };
 
-    if (nextItems.length > 0) {
-      setRetainedCompareItems(nextItems);
-    }
+  const goToComparison = () => {
+    router.push(ROUTES.compare);
   };
 
   const handleTabChange = (value: string) => {
@@ -495,7 +486,8 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
               {isCompareBarOpen && (
                 <CompareBar
                   className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
-                  items={displayedCompareItems}
+                  items={compareItems}
+                  onCompareClick={goToComparison}
                   onRemoveItem={removeCompareItem}
                 />
               )}
@@ -527,7 +519,8 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                 >
                   <CompareBar
                     className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
-                    items={displayedCompareItems.slice(0, 1)}
+                    items={compareItems}
+                    onCompareClick={goToComparison}
                     onRemoveItem={removeCompareItem}
                   />
                 </div>

@@ -7,6 +7,7 @@ import type {
 
 const STORAGE_SESSION_KEY = "noroon:session";
 export const SESSION_STORAGE_CHANGE_EVENT = "noroon:session-storage-change";
+export const SESSION_CLEARED_EVENT = "noroon:session-cleared";
 
 /**
  * @function createGuestSession
@@ -93,7 +94,7 @@ export function setStoredSession(session: StoredSession): void {
  * @param {boolean} shouldNotify - 세션 변경 이벤트를 발생시킬지 여부입니다.
  * @returns {void}
  * @example clearStoredSession()
- * @note MenuBar의 캐시 삭제 액션에서 백엔드 세션 ID 저장값을 제거합니다.
+ * @note 세션 ID를 제거하고 비교함처럼 세션에 종속된 클라이언트 상태에 전용 삭제 이벤트를 알립니다.
  * @author 목소연
  */
 export function clearStoredSession(shouldNotify = true): void {
@@ -102,6 +103,7 @@ export function clearStoredSession(shouldNotify = true): void {
   }
 
   window.sessionStorage.removeItem(STORAGE_SESSION_KEY);
+  window.dispatchEvent(new Event(SESSION_CLEARED_EVENT));
 
   if (shouldNotify) {
     window.dispatchEvent(new Event(SESSION_STORAGE_CHANGE_EVENT));

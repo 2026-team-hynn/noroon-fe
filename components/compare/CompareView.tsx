@@ -81,6 +81,9 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   const router = useRouter();
   const captureRef = useRef<HTMLDivElement | null>(null);
   const compareItems = useCompareItems((state) => state.items);
+  const hasCompareItemsHydrated = useCompareItems(
+    (state) => state.hasHydrated,
+  );
   const [reloadKey, setReloadKey] = useState(0);
   const [targetStationName, setTargetStationName] = useState(
     DEFAULT_COMPARISON_TARGET_STATION_NAME,
@@ -93,6 +96,10 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
 
   useEffect(() => {
     const loadComparison = async () => {
+      if (!hasCompareItemsHydrated) {
+        return;
+      }
+
       try {
         const storedSession = getStoredSession();
         const regionCodes = compareItems.map((item) => item.id);
@@ -141,7 +148,7 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
     };
 
     loadComparison();
-  }, [compareItems, reloadKey]);
+  }, [compareItems, hasCompareItemsHydrated, reloadKey]);
 
   const regions = status.data?.regions ?? [];
   const metrics = useMemo(
