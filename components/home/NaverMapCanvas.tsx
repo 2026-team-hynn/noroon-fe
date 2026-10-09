@@ -413,11 +413,11 @@ export default function NaverMapCanvas({
 
       const polygon = new maps.Polygon({
         clickable: true,
-        fillColor: COLORS.pri[300],
+        fillColor: COLORS.secon[500],
         fillOpacity: DEFAULT_FILL_OPACITY,
         map: mapRef.current,
         paths: createNaverPolygonPaths(boundary.geometry, maps),
-        strokeColor: COLORS.pri[900],
+        strokeColor: COLORS.secon[500],
         strokeOpacity: DEFAULT_STROKE_OPACITY,
         strokeWeight: DEFAULT_STROKE_WEIGHT,
         zIndex: SIGUNGU_BOUNDARY_Z_INDEX,
