@@ -9,6 +9,7 @@ import Button from "@/components/common/Button";
 import type { CompareBarItem } from "@/components/common/CompareBar";
 import CompareResultChip from "@/components/common/CompareResultChip";
 import DownloadIcon from "@/components/common/DownloadIcon";
+import ImageSaveDialog from "@/components/common/ImageSaveDialog";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import ShareIcon from "@/components/common/ShareIcon";
@@ -23,7 +24,10 @@ import {
   EMPTY_SLOT_COUNT,
   getBestComparisonRegionIds,
 } from "@/src/lib/comparison";
-import { downloadElementAsImage } from "@/src/lib/downloadElementAsImage";
+import {
+  downloadElementAsImage,
+  type ImageSaveData,
+} from "@/src/lib/downloadElementAsImage";
 import { getOnboardingSetup } from "@/src/lib/onboarding";
 import { ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
@@ -82,6 +86,9 @@ const DEFAULT_COMPARISON_TARGET_STATION_NAME = "강남역";
 export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   const router = useRouter();
   const captureRef = useRef<HTMLDivElement | null>(null);
+  const [imageToSave, setImageToSave] = useState<ImageSaveData | null>(null);
+  const [isSavingImage, setIsSavingImage] = useState(false);
+  const [imageSaveError, setImageSaveError] = useState(false);
   const compareItems = useCompareItems((state) => state.items);
   const hasCompareItemsHydrated = useCompareItems(
     (state) => state.hasHydrated,
@@ -186,18 +193,24 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   };
 
   const handleDownloadImage = async () => {
-    if (!captureRef.current) {
+    if (!captureRef.current || isSavingImage) {
       return;
     }
 
+    setImageSaveError(false);
+    setIsSavingImage(true);
     try {
       await downloadElementAsImage({
         backgroundColor: COLORS.gray[800],
         element: captureRef.current,
         fileName: `noroon-compare-${createCompareDownloadDateStamp()}.png`,
+        onMobileImageReady: setImageToSave,
       });
     } catch (error) {
       console.error("비교 결과 이미지 저장에 실패했습니다.", error);
+      setImageSaveError(true);
+    } finally {
+      setIsSavingImage(false);
     }
   };
 
@@ -286,6 +299,15 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
           />
         </div>
       </main>
+      <ImageSaveDialog
+        error={imageSaveError}
+        image={imageToSave}
+        loading={isSavingImage}
+        onClose={() => {
+          setImageToSave(null);
+          setImageSaveError(false);
+        }}
+      />
     </div>
   );
 }

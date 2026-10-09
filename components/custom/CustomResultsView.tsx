@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import BackButton from "@/components/common/BackButton";
 import Button from "@/components/common/Button";
 import DownloadIcon from "@/components/common/DownloadIcon";
+import ImageSaveDialog from "@/components/common/ImageSaveDialog";
 import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
@@ -29,7 +30,10 @@ import TurtleImage from "@/src/assets/character/img_char_seaturtle.png";
 import SnailImage from "@/src/assets/character/img_char_snail.png";
 import TortoiseImage from "@/src/assets/character/img_char_tortoise.png";
 import { COLORS } from "@/src/lib/colors";
-import { downloadElementAsImage } from "@/src/lib/downloadElementAsImage";
+import {
+  downloadElementAsImage,
+  type ImageSaveData,
+} from "@/src/lib/downloadElementAsImage";
 import { getOnboardingSetup } from "@/src/lib/onboarding";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
@@ -73,6 +77,9 @@ export default function CustomResultsView() {
   const router = useRouter();
   const desktopCaptureRef = useRef<HTMLDivElement | null>(null);
   const mobileCaptureRef = useRef<HTMLDivElement | null>(null);
+  const [imageToSave, setImageToSave] = useState<ImageSaveData | null>(null);
+  const [isSavingImage, setIsSavingImage] = useState(false);
+  const [imageSaveError, setImageSaveError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [onboardingSetup, setOnboardingSetup] =
     useState<OnboardingDetailResponse | null>(null);
@@ -154,18 +161,24 @@ export default function CustomResultsView() {
         ? desktopCaptureRef.current
         : mobileCaptureRef.current;
 
-    if (!captureElement) {
+    if (!captureElement || isSavingImage) {
       return;
     }
 
+    setImageSaveError(false);
+    setIsSavingImage(true);
     try {
       await downloadElementAsImage({
         backgroundColor: COLORS.gray[800],
         element: captureElement,
         fileName: `noroon-custom-results-${createDownloadDateStamp()}.png`,
+        onMobileImageReady: setImageToSave,
       });
     } catch (error) {
       console.error("결과 화면 이미지 저장에 실패했습니다.", error);
+      setImageSaveError(true);
+    } finally {
+      setIsSavingImage(false);
     }
   };
   const handleShare = async () => {
@@ -313,6 +326,15 @@ export default function CustomResultsView() {
           </div>
         </div>
       </div>
+      <ImageSaveDialog
+        error={imageSaveError}
+        image={imageToSave}
+        loading={isSavingImage}
+        onClose={() => {
+          setImageToSave(null);
+          setImageSaveError(false);
+        }}
+      />
     </main>
   );
 }
