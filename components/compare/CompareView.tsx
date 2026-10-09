@@ -206,6 +206,7 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
         element: captureRef.current,
         fileName: `noroon-compare-${createCompareDownloadDateStamp()}.png`,
         onMobileImageReady: setImageToSave,
+        padding: window.innerWidth >= 1024 ? 32 : 20,
       });
     } catch (error) {
       console.error("비교 결과 이미지 저장에 실패했습니다.", error);

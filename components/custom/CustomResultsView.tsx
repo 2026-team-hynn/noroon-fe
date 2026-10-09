@@ -173,6 +173,7 @@ export default function CustomResultsView() {
         element: captureElement,
         fileName: `noroon-custom-results-${createDownloadDateStamp()}.png`,
         onMobileImageReady: setImageToSave,
+        padding: window.innerWidth >= 1024 ? 32 : 20,
       });
     } catch (error) {
       console.error("결과 화면 이미지 저장에 실패했습니다.", error);
@@ -520,6 +521,7 @@ function ResultHero({ mobile = false, summary }: ResultHeroProps) {
       <Image
         alt={summary.persona.imageAlt}
         className="size-[168px] object-contain"
+        data-export-overlay
         height={168}
         priority
         src={personaImage}
