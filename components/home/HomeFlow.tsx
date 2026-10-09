@@ -77,6 +77,7 @@ interface HomeFlowProps {
 }
 
 const COMPARE_LIMIT_TOAST_DURATION_MS = TOAST_DURATION_MS;
+const CACHE_CLEAR_REDIRECT_DELAY_MS = 2000;
 const CUSTOM_SETUP_EDIT_ROUTE = `${ROUTES.setupEdit}?next=${encodeURIComponent(
   ROUTES.customSettings,
 )}`;
@@ -473,15 +474,15 @@ export default function HomeFlow({
   };
 
   const handleMobileCacheClearClick = () => {
-    clearStoredSession();
+    clearStoredSession(false);
     setIsMobileSideMenuOpen(false);
     setCacheToastKey((key) => key + 1);
     setIsCacheToastVisible(true);
     if (cacheToastTimer.current !== null) clearTimeout(cacheToastTimer.current);
-    cacheToastTimer.current = setTimeout(
-      () => setIsCacheToastVisible(false),
-      TOAST_DURATION_MS,
-    );
+    cacheToastTimer.current = setTimeout(() => {
+      setIsCacheToastVisible(false);
+      router.replace(ROUTES.splash);
+    }, CACHE_CLEAR_REDIRECT_DELAY_MS);
   };
 
   return (
