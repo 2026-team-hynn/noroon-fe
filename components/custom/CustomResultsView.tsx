@@ -233,7 +233,8 @@ export default function CustomResultsView() {
               <div className="flex flex-col gap-6">
                 {regions.map((region) => (
                   <RegionCard
-                    averageRent={region.averageRent}
+                    housingCost={region.housingCost}
+                    housingCostLabel={region.housingCostLabel}
                     categoryScores={region.categoryScores}
                     className="!max-w-none"
                     destinationLabel={
@@ -288,7 +289,8 @@ export default function CustomResultsView() {
                 <div className="flex w-full flex-col gap-6 desktop:gap-10">
                   {regions.map((region) => (
                     <RegionCard
-                      averageRent={region.averageRent}
+                      housingCost={region.housingCost}
+                      housingCostLabel={region.housingCostLabel}
                       categoryScores={region.categoryScores}
                       className="mx-auto"
                       destinationLabel={

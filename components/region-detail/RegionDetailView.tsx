@@ -3,6 +3,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -36,6 +37,11 @@ import {
   getRegionAnalysis,
   getRegionDetail,
 } from "@/src/lib/regions";
+import {
+  formatHousingBudget,
+  formatHousingCost,
+  getHousingCostLabel,
+} from "@/src/lib/housing";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import type { OnboardingDetailResponse } from "@/src/types/onboarding";
@@ -46,9 +52,9 @@ import type {
   RegionAnalysisResponse,
   RegionDetailResponse,
   RegionDemographics,
-  RegionRentByHousingType,
   RegionSimilarItem,
 } from "@/src/types/region";
+import type { HousingCost, HousingCostByHousingType } from "@/src/types/housing";
 
 import RentDistributionChart from "./RentDistributionChart";
 
@@ -92,23 +98,13 @@ interface ScoreMetricView {
   value: string;
 }
 
-const TABS = [
-  { label: "평균 월세", value: "rent" },
-  { label: "세부 점수", value: "score" },
-  { label: "유사 지역", value: "similar" },
-] as const;
-
-const FALLBACK_DEMOGRAPHICS: RegionDemographics = {
-  age_groups: [
-    { label: "10대 이하", ratio: 12 },
-    { label: "20 · 30대", ratio: 8 },
-    { label: "40 · 50대", ratio: 14 },
-    { label: "60 · 70대", ratio: 42 },
-    { label: "80대 이상", ratio: 7 },
-  ],
-  foreign_resident_ratio: 18,
-  single_household_ratio: 48.5,
-};
+function createDetailTabs(contractType: "jeonse" | "monthly") {
+  return [
+    { label: getHousingCostLabel(contractType), value: "rent" },
+    { label: "세부 점수", value: "score" },
+    { label: "유사 지역", value: "similar" },
+  ] as const;
+}
 
 const POPULATION_AGE_BACKGROUND_CLASSES = [
   "bg-gray-500",
@@ -240,6 +236,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
           safetyResponse,
           noiseResponse,
           housingResponse,
+          demographicsResponse,
           onboardingSetupResponse,
           boundaryResponse,
         ] = await Promise.all([
@@ -247,21 +244,34 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
           getRegionAnalysis({
             category: "traffic",
             region_code: regionId,
+            session_id: storedSession?.sessionId,
           }).catch(() => null),
           getRegionAnalysis({
             category: "convenience",
             region_code: regionId,
+            session_id: storedSession?.sessionId,
           }).catch(() => null),
           getRegionAnalysis({
             category: "safety",
             region_code: regionId,
+            session_id: storedSession?.sessionId,
           }).catch(() => null),
-          getRegionAnalysis({ category: "noise", region_code: regionId }).catch(
+          getRegionAnalysis({
+            category: "noise",
+            region_code: regionId,
+            session_id: storedSession?.sessionId,
+          }).catch(
             () => null,
           ),
           getRegionAnalysis({
             category: "housing",
             region_code: regionId,
+            session_id: storedSession?.sessionId,
+          }).catch(() => null),
+          getRegionAnalysis({
+            category: "demographics",
+            region_code: regionId,
+            session_id: storedSession?.sessionId,
           }).catch(() => null),
           storedSession
             ? (getStoredOnboardingDetail(storedSession.sessionId) ??
@@ -283,7 +293,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
             ...(safetyResponse ? { 안전: safetyResponse } : {}),
             ...(noiseResponse ? { 소음: noiseResponse } : {}),
           });
-          setPopulationAnalysis(null);
+          setPopulationAnalysis(demographicsResponse);
           setHousingAnalysis(housingResponse);
           setLoadErrorMessage(null);
         }
@@ -390,10 +400,13 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   const commuteText = formatCommuteTime(
     isCommuteTargetMatched ? (regionDetail.commute?.minutes ?? null) : null,
   );
-  const estateDepositText = formatBudgetAmount(onboardingSetup?.deposit_budget);
-  const estatePeriodText = formatResidencePeriod(
-    onboardingSetup?.residence_period_months,
-  );
+  const estateDepositText = onboardingSetup
+    ? formatHousingBudget(
+        onboardingSetup.contract_type,
+        onboardingSetup.housing_budget,
+      )
+    : "상관 없음";
+  const detailTabs = createDetailTabs(regionDetail.housing_cost.contract_type);
 
   return (
     <main
@@ -485,7 +498,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                     activeValue={activeTab}
                     className="w-full"
                     itemClassName="w-auto min-w-0 flex-1"
-                    items={TABS}
+                    items={detailTabs}
                     onValueChange={handleTabChange}
                     theme="dark"
                   />
@@ -514,6 +527,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                   )}
                   {activeTab === "similar" && (
                     <SimilarPanel
+                      key={regionDetail.region_code}
                       regionDetail={regionDetail}
                       commuteTargetName={commuteTargetName}
                       isCommuteTargetMatched={isCommuteTargetMatched}
@@ -619,10 +633,10 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
         variant="map"
       />
       <PopupModal
-        deposit={estateDepositText}
+        budget={estateDepositText}
+        contractType={regionDetail.housing_cost.contract_type}
         onClose={() => setOpenModal(null)}
         open={openModal === "estate"}
-        period={estatePeriodText}
         services={[
           { href: "https://new.land.naver.com", service: "npay" },
           { href: "https://www.zigbang.com", service: "zigbang" },
@@ -739,7 +753,7 @@ function RentPanel({
 }) {
   const rentDistributions = createRentDistributions(
     regionDetail,
-    housingAnalysis?.rent_by_housing_type,
+    housingAnalysis?.housing_cost_by_housing_type,
   );
   const [selectedHousing, setSelectedHousing] = useState("연립다세대");
   const chipAnchorRef = useRef<HTMLDivElement>(null);
@@ -802,6 +816,7 @@ function RentPanel({
       </div>
       <RentDistributionChart
         cityAverage={selectedRent.cityAverage}
+        contractType={regionDetail.housing_cost.contract_type}
         housingType={selectedHousing}
         neighborhoodAverage={selectedRent.neighborhoodAverage}
       />
@@ -834,7 +849,7 @@ function ScorePanel({
       ? null
       : (scoreAnalyses[selectedCategory] ??
         createFallbackScoreAnalysis(regionDetail, selectedCategory));
-  const selectedScore = selectedAnalysis
+  const selectedScore = selectedAnalysis?.score !== null && selectedAnalysis
     ? Math.round(selectedAnalysis.score)
     : null;
   const comparisonItems = selectedAnalysis
@@ -951,13 +966,20 @@ function PopulationPanel({
 }: {
   analysis: RegionAnalysisResponse | null;
 }) {
-  const demographics = analysis?.demographics ?? FALLBACK_DEMOGRAPHICS;
+  const demographics = analysis?.demographics;
+  if (!demographics || demographics.age_groups.length === 0) {
+    return (
+      <div className="grid gap-5">
+        <h2 className="typo-head1-m-24 text-pri-600">인구 특성</h2>
+        <p className="typo-body1-r-15 text-gray-300">정보 없음</p>
+      </div>
+    );
+  }
+
   const ageGroups = createAgeGroups(demographics);
   const nativeRatio = Math.max(0, 100 - demographics.foreign_resident_ratio);
-  const metrics = createPopulationMetrics(analysis?.metrics, ageGroups);
-  const summary =
-    analysis?.summary?.description ??
-    "중장년 가족 세대 비율이 높고 고령 인구도 상위권이에요. 조용하고 정주 성격이 강한 주거지로, 활발한 상권보다 생활 안정성에 유리해요.";
+  const metrics = createPopulationMetrics(analysis?.metrics);
+  const summary = analysis?.summary?.description;
 
   return (
     <div className="grid gap-5">
@@ -965,11 +987,7 @@ function PopulationPanel({
       <div className="grid gap-3">
         <div
           className="grid overflow-x-auto rounded-xl bg-gray-600"
-          style={{
-            gridTemplateColumns: createPopulationColumns(
-              ageGroups.map(({ ratio }) => ratio),
-            ),
-          }}
+          style={{ gridTemplateColumns: `repeat(${ageGroups.length}, minmax(0, 1fr))` }}
         >
           {ageGroups.map(({ backgroundClassName, label, ratio }) => (
             <div
@@ -994,7 +1012,7 @@ function PopulationPanel({
             ]),
           }}
         >
-          <span className="flex h-[60px] flex-col items-center justify-center bg-gray-500 px-1 py-0.5 text-center text-white">
+          <span className="flex h-[60px] flex-col items-center justify-center bg-gray-500 px-[10px] py-0.5 text-center text-white">
             <span className="typo-caption1-m-11 whitespace-nowrap">외국인</span>
             <span className="typo-body1-m-15 whitespace-nowrap">
               {formatRatio(demographics.foreign_resident_ratio)}
@@ -1020,7 +1038,7 @@ function PopulationPanel({
           </div>
         ))}
       </div>
-      <p className="typo-body3-r-13">▶ {summary}</p>
+      {summary && <p className="typo-body3-r-13">▶ {summary}</p>}
     </div>
   );
 }
@@ -1045,59 +1063,48 @@ function createPopulationColumns(ratios: number[]): string {
  * @param {RegionDemographics} demographics - 인구 구성 응답입니다.
  * @returns {PopulationAgeGroupView[]} - 연령별 비율 그래프에 표시할 값입니다.
  * @example createAgeGroups(demographics)
- * @note 응답 연령 값이 부족하면 fallback 값으로 5개 영역을 유지합니다.
+ * @note 응답된 연령 그룹만 같은 폭으로 표시합니다.
  * @author 목소연
  */
 function createAgeGroups(
   demographics: RegionDemographics,
 ): PopulationAgeGroupView[] {
-  const fallbackAgeGroups = FALLBACK_DEMOGRAPHICS.age_groups;
-  const sourceAgeGroups =
-    demographics.age_groups.length > 0
-      ? demographics.age_groups
-      : fallbackAgeGroups;
-
-  return fallbackAgeGroups.map((fallbackAgeGroup, index) => {
-    const sourceAgeGroup = sourceAgeGroups[index] ?? fallbackAgeGroup;
-
-    return {
-      backgroundClassName: POPULATION_AGE_BACKGROUND_CLASSES[index],
-      label: sourceAgeGroup.label,
-      ratio: sourceAgeGroup.ratio,
-    };
-  });
+  return demographics.age_groups.map((ageGroup, index) => ({
+    backgroundClassName:
+      POPULATION_AGE_BACKGROUND_CLASSES[index % POPULATION_AGE_BACKGROUND_CLASSES.length],
+    label: ageGroup.label,
+    ratio: ageGroup.ratio,
+  }));
 }
 
 /**
  * @function createPopulationMetrics
  *
  * @param {RegionAnalysisMetric[] | undefined} metrics - 인구 특성 분석 지표 응답입니다.
- * @param {PopulationAgeGroupView[]} ageGroups - 화면에 표시 중인 연령 그룹입니다.
  * @returns {PopulationMetricView[]} - 퍼센타일 배지와 함께 표시할 인구 지표 목록입니다.
- * @example createPopulationMetrics(metrics, ageGroups)
- * @note metric 응답이 없으면 연령 그룹 기준 fallback 지표를 사용합니다.
+ * @example createPopulationMetrics(metrics)
+ * @note 퍼센타일이 없는 지표는 순위 목록에서 제외합니다.
  * @author 목소연
  */
 function createPopulationMetrics(
   metrics: RegionAnalysisMetric[] | undefined,
-  ageGroups: PopulationAgeGroupView[],
 ): PopulationMetricView[] {
   if (metrics && metrics.length > 0) {
-    return metrics.map((metric) => ({
-      label: metric.name,
-      tone: metric.percentile?.direction === "bottom" ? "low" : "high",
-      value: formatPercentile(
-        metric.percentile?.direction,
-        metric.percentile?.percent,
-      ),
-    }));
+    return metrics
+      .filter(
+        (metric) =>
+          (metric.percentile_label === "top" ||
+            metric.percentile_label === "bottom") &&
+          typeof metric.display_percent === "number",
+      )
+      .map((metric) => ({
+        label: metric.display_name,
+        tone: metric.percentile_label === "bottom" ? "low" : "high",
+        value: formatPercentile(metric.percentile_label, metric.display_percent),
+      }));
   }
 
-  return ageGroups.map(({ label }, index) => ({
-    label: `${label} 비율`,
-    tone: index === 1 || index === 2 ? "low" : "high",
-    value: index === 0 ? "상위 26%" : index === 1 ? "하위 19%" : "상위 89%",
-  }));
+  return [];
 }
 
 /**
@@ -1145,6 +1152,9 @@ function SimilarPanel({
   const [selectedCriterion, setSelectedCriterion] = useState("노른 점수");
   const [activeRegionIndex, setActiveRegionIndex] = useState(0);
   const [showMap, setShowMap] = useState(false);
+  const [fetchedHousingCosts, setFetchedHousingCosts] = useState<
+    Record<string, HousingCost | null>
+  >({});
   const carouselRef = useRef<HTMLDivElement>(null);
   const chipAnchorRef = useRef<HTMLDivElement>(null);
   const criteria = ["노른 점수", "주거비", "교통"] as const;
@@ -1152,6 +1162,77 @@ function SimilarPanel({
     regionDetail,
     selectedCriterion,
   );
+  const knownHousingCosts = useMemo(() => {
+    const costs = new Map<string, HousingCost>();
+
+    for (const regions of Object.values(regionDetail.similar_regions)) {
+      for (const region of regions) {
+        if (region.housing_cost.value !== null) {
+          costs.set(region.region_code, region.housing_cost);
+        }
+      }
+    }
+
+    return costs;
+  }, [regionDetail]);
+
+  useEffect(() => {
+    const missingRegions = similarRegions.filter(
+      (region) =>
+        region.housing_cost.value === null &&
+        !knownHousingCosts.has(region.region_code) &&
+        fetchedHousingCosts[region.region_code] === undefined,
+    );
+    if (missingRegions.length === 0) return;
+
+    let active = true;
+    const sessionId = getStoredSession()?.sessionId;
+
+    void Promise.all(
+      missingRegions.map(async (region) => {
+        try {
+          const detail = await getRegionDetail(
+            region.region_code,
+            sessionId,
+            regionDetail.housing_cost.contract_type,
+          );
+          return [region.region_code, detail.housing_cost] as const;
+        } catch {
+          return [region.region_code, null] as const;
+        }
+      }),
+    ).then((costs) => {
+      if (active) {
+        setFetchedHousingCosts((current) => ({
+          ...current,
+          ...Object.fromEntries(costs),
+        }));
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchedHousingCosts, knownHousingCosts, regionDetail, similarRegions]);
+
+  const getCardHousingCost = (region: RegionSimilarItem) => {
+    const housingCost =
+      region.housing_cost.value !== null
+        ? region.housing_cost
+        : (knownHousingCosts.get(region.region_code) ??
+          fetchedHousingCosts[region.region_code] ??
+          region.housing_cost);
+
+    return {
+      label: getHousingCostLabel(housingCost.contract_type),
+      value:
+        housingCost.value === null &&
+        fetchedHousingCosts[region.region_code] === undefined &&
+        !knownHousingCosts.has(region.region_code)
+          ? "불러오는 중"
+          : formatHousingCost(housingCost, "데이터 없음"),
+    };
+  };
 
   useLayoutEffect(() => {
     const carousel = carouselRef.current;
@@ -1325,8 +1406,10 @@ function SimilarPanel({
         ref={carouselRef}
       >
         {similarRegions.map((region, index) => {
+          const housingCost = getCardHousingCost(region);
           const cardProps = {
-            averageRent: formatRentAmount(region.average_monthly_rent),
+            housingCost: housingCost.value,
+            housingCostLabel: housingCost.label,
             categoryScores: region.scores,
             destinationLabel: `${commuteTargetName}까지`,
             districtName: region.sigungu_name,
@@ -1368,28 +1451,33 @@ function SimilarPanel({
       </div>
 
       <div className="hidden gap-10 desktop:grid">
-        {similarRegions.map((region, index) => (
-          <RegionCard
-            averageRent={formatRentAmount(region.average_monthly_rent)}
-            categoryScores={region.scores}
-            destinationLabel={`${commuteTargetName}까지`}
-            districtName={region.sigungu_name}
-            eggScore={Math.round(region.score)}
-            key={region.region_code}
-            layout="desktop"
-            mapRegionCode={region.region_code}
-            mapRegionName={region.region_name}
-            showMapLabel={false}
-            onDetailClick={() => moveToRegionDetail(region.region_code)}
-            onMapClick={() => moveToRegionMap(region.region_code)}
-            rank={index + 1}
-            regionName={region.region_name}
-            travelTime={formatCommuteTime(
-              isCommuteTargetMatched ? region.commute_minutes : null,
-            )}
-            variant="map"
-          />
-        ))}
+        {similarRegions.map((region, index) => {
+          const housingCost = getCardHousingCost(region);
+
+          return (
+            <RegionCard
+              housingCost={housingCost.value}
+              housingCostLabel={housingCost.label}
+              categoryScores={region.scores}
+              destinationLabel={`${commuteTargetName}까지`}
+              districtName={region.sigungu_name}
+              eggScore={Math.round(region.score)}
+              key={region.region_code}
+              layout="desktop"
+              mapRegionCode={region.region_code}
+              mapRegionName={region.region_name}
+              showMapLabel={false}
+              onDetailClick={() => moveToRegionDetail(region.region_code)}
+              onMapClick={() => moveToRegionMap(region.region_code)}
+              rank={index + 1}
+              regionName={region.region_name}
+              travelTime={formatCommuteTime(
+                isCommuteTargetMatched ? region.commute_minutes : null,
+              )}
+              variant="map"
+            />
+          );
+        })}
       </div>
       <div
         aria-label={`유사 지역 ${activeRegionIndex + 1} / ${similarRegions.length}`}
@@ -1421,56 +1509,48 @@ interface RentDistributionValue {
  * @param {RegionDetailResponse} regionDetail - 지역 상세 조회 응답입니다.
  * @returns {Record<string, RentDistributionValue>} - 주거 유형 라벨별 월세 그래프 값입니다.
  * @example createRentDistributions(regionDetail)
- * @note rent_by_housing_type 응답이 없으면 평균 월세 기반 fallback을 사용합니다.
+ * @note 분석 응답의 명시적 null은 유지하며 데이터가 없는 유형은 빈 그래프로 표시합니다.
  * @author 목소연
  */
 function createRentDistributions(
   regionDetail: RegionDetailResponse,
-  housingRentItems?: RegionRentByHousingType[] | null,
+  housingRentItems?: HousingCostByHousingType[] | null,
 ): Record<string, RentDistributionValue> {
-  const detailRentItems = Array.isArray(regionDetail.rent_by_housing_type)
-    ? regionDetail.rent_by_housing_type
+  const detailRentItems = Array.isArray(regionDetail.housing_cost_by_housing_type)
+    ? regionDetail.housing_cost_by_housing_type
     : [];
   const analysisRentItems = Array.isArray(housingRentItems)
     ? housingRentItems
     : [];
-  const sourceItems = [...analysisRentItems, ...detailRentItems];
+  const sourceItems = [...detailRentItems, ...analysisRentItems];
 
   const rentDistributions = sourceItems.reduce<
     Record<string, RentDistributionValue>
   >((accumulator, item) => {
     const label = getHousingTypeLabel(item);
-    const previousValue = accumulator[label];
     const cityAverage = getNullableFiniteNumber(
-      item.seoul_average_monthly_rent,
+      item.seoul_average_value,
     );
     const neighborhoodAverage = getNullableFiniteNumber(
-      item.average_monthly_rent,
+      item.average_value,
     );
 
     accumulator[label] = {
-      cityAverage: cityAverage ?? previousValue?.cityAverage ?? null,
-      neighborhoodAverage:
-        neighborhoodAverage ?? previousValue?.neighborhoodAverage ?? null,
+      cityAverage,
+      neighborhoodAverage,
     };
 
     return accumulator;
   }, {});
 
-  if (Object.keys(rentDistributions).length > 0) {
-    return rentDistributions;
+  for (const label of Object.values(HOUSING_TYPE_LABELS)) {
+    rentDistributions[label] ??= {
+      cityAverage: null,
+      neighborhoodAverage: null,
+    };
   }
 
-  return createFallbackRentItems(regionDetail.average_monthly_rent).reduce<
-    Record<string, RentDistributionValue>
-  >((accumulator, item) => {
-    accumulator[getHousingTypeLabel(item)] = {
-      cityAverage: getNullableFiniteNumber(item.seoul_average_monthly_rent),
-      neighborhoodAverage: getNullableFiniteNumber(item.average_monthly_rent),
-    };
-
-    return accumulator;
-  }, {});
+  return rentDistributions;
 }
 
 /**
@@ -1478,11 +1558,11 @@ function createRentDistributions(
  *
  * @param {RegionRentByHousingType} item - 주거 유형별 월세 응답 항목입니다.
  * @returns {string} - 화면에 표시할 주거 유형 라벨입니다.
- * @example getHousingTypeLabel({ housing_type: "villa", average_monthly_rent: 41, seoul_average_monthly_rent: 48 })
+ * @example getHousingTypeLabel({ housing_type: "villa", average_value: 3.1, seoul_average_value: 3.4 })
  * @note 명세서의 영문 housing_type을 디자인 시스템 한글 라벨로 변환합니다.
  * @author 목소연
  */
-function getHousingTypeLabel(item: RegionRentByHousingType): string {
+function getHousingTypeLabel(item: HousingCostByHousingType): string {
   const normalizedHousingType = normalizeHousingType(item.housing_type);
 
   return normalizedHousingType
@@ -1516,46 +1596,6 @@ function normalizeHousingType(
 }
 
 /**
- * @function createFallbackRentItems
- *
- * @param {number} averageMonthlyRent - 지역 평균 월세입니다.
- * @returns {RegionRentByHousingType[]} - fallback 주거 유형별 월세 목록입니다.
- * @example createFallbackRentItems(56)
- * @note 서버 응답에 주거 유형별 월세가 비어있을 때 그래프를 유지합니다.
- * @author 목소연
- */
-function createFallbackRentItems(
-  averageMonthlyRent: number | null,
-): RegionRentByHousingType[] {
-  const fallbackAverageMonthlyRent =
-    getNullableFiniteNumber(averageMonthlyRent) ?? null;
-
-  return [
-    {
-      housing_type: "villa",
-      average_monthly_rent: fallbackAverageMonthlyRent,
-      seoul_average_monthly_rent: 67,
-    },
-    {
-      housing_type: "officetel",
-      average_monthly_rent:
-        fallbackAverageMonthlyRent === null
-          ? null
-          : Math.round(fallbackAverageMonthlyRent * 1.2),
-      seoul_average_monthly_rent: 74,
-    },
-    {
-      housing_type: "apartment",
-      average_monthly_rent:
-        fallbackAverageMonthlyRent === null
-          ? null
-          : Math.round(fallbackAverageMonthlyRent * 1.65),
-      seoul_average_monthly_rent: 105,
-    },
-  ];
-}
-
-/**
  * @function getNullableFiniteNumber
  *
  * @param {number | null | undefined} value - API에서 받은 숫자 값입니다.
@@ -1570,20 +1610,6 @@ function getNullableFiniteNumber(
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-/**
- * @function formatRentAmount
- *
- * @param {number | null | undefined} value - 평균 월세 값입니다.
- * @returns {string} - 화면에 표시할 평균 월세 문구입니다.
- * @example formatRentAmount(56)
- * @note API 응답이 null이면 데이터 없음으로 표시합니다.
- * @author 목소연
- */
-function formatRentAmount(value: number | null | undefined): string {
-  const rentAmount = getNullableFiniteNumber(value);
-
-  return rentAmount === null ? "데이터 없음" : `${Math.round(rentAmount)}만 원`;
-}
 
 /**
  * @function createScoreComparisonItems
@@ -1600,6 +1626,10 @@ function createScoreComparisonItems(
   analysis: RegionAnalysisResponse,
 ): ScoreComparisonView[] {
   const comparison = analysis.comparison;
+
+  if (analysis.score === null) {
+    return [];
+  }
 
   return [
     {
@@ -1635,12 +1665,12 @@ function createScoreMetrics(
   metrics: RegionAnalysisMetric[] | undefined,
 ): ScoreMetricView[] {
   return (metrics ?? []).map((metric) => ({
-    hasInfo: Boolean(metric.description || metric.tooltip_key),
-    label: metric.name,
-    tone: metric.percentile?.direction === "bottom" ? "low" : "high",
+    hasInfo: Boolean(metric.metric_key),
+    label: metric.display_name,
+    tone: metric.percentile_label === "bottom" ? "low" : "high",
     value: formatPercentile(
-      metric.percentile?.direction,
-      metric.percentile?.percent,
+      metric.percentile_label ?? undefined,
+      metric.display_percent ?? undefined,
     ),
   }));
 }
@@ -1708,42 +1738,9 @@ function createFallbackScoreAnalysis(
     metrics: [],
     summary: {
       description: regionDetail.summary.summary_text,
+      mentioned_metrics: [],
     },
   };
-}
-
-/**
- * @function formatBudgetAmount
- *
- * @param {number | null | undefined} budget - setup에서 입력한 보증금 예산입니다.
- * @returns {string} - 부동산 팝업에 표시할 보증금 문구입니다.
- * @example formatBudgetAmount(5000)
- * @note API 명세의 deposit_budget은 만원 단위 값으로 표시합니다.
- * @author 목소연
- */
-function formatBudgetAmount(budget: number | null | undefined): string {
-  if (budget == null) {
-    return "상관없음";
-  }
-
-  return `${budget.toLocaleString("ko-KR")}만원`;
-}
-
-/**
- * @function formatResidencePeriod
- *
- * @param {number | null | undefined} months - setup에서 입력한 예상 거주 기간입니다.
- * @returns {string} - 부동산 팝업에 표시할 기간 문구입니다.
- * @example formatResidencePeriod(24)
- * @note 값이 없으면 최근 실거래 문장을 유지할 수 있는 fallback을 사용합니다.
- * @author 목소연
- */
-function formatResidencePeriod(months: number | null | undefined): string {
-  if (months == null) {
-    return "설정한 기간";
-  }
-
-  return `${months.toLocaleString("ko-KR")}개월`;
 }
 
 /**
@@ -1788,7 +1785,7 @@ function getSimilarRegionsByCriterion(
   criterion: string,
 ): RegionSimilarItem[] {
   if (criterion === "주거비") {
-    return regionDetail.similar_regions.rent;
+    return regionDetail.similar_regions.housing_cost;
   }
 
   if (criterion === "교통") {

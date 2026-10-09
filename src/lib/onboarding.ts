@@ -85,7 +85,7 @@ const MOCK_STATIONS: StationSearchResult[] = [
  *
  * @param {OnboardingSaveRequest} request - 저장할 셋업 입력값입니다.
  * @returns {Promise<OnboardingMutationResponse>} - 온보딩 저장 결과입니다.
- * @example await saveOnboardingSetup({ session_id, deposit_budget: 5000 })
+ * @example await saveOnboardingSetup({ session_id, contract_type: "monthly", housing_budget: 80 })
  * @note API 서버가 연결되지 않은 개발 단계에서는 데모 응답을 반환합니다.
  * @author 목소연
  */
@@ -103,15 +103,6 @@ export async function saveOnboardingSetup(
     };
   }
 
-  if (!hasOnboardingPreference(request)) {
-    setStoredOnboardingDetail(onboardingDetail);
-
-    return {
-      session_id: request.session_id,
-      message: "온보딩 정보가 저장되었습니다.",
-    };
-  }
-
   const response = await apiFetch<OnboardingMutationResponse>("/onboarding", {
     method: "POST",
     body: request,
@@ -120,26 +111,6 @@ export async function saveOnboardingSetup(
   setStoredOnboardingDetail(onboardingDetail);
 
   return response;
-}
-
-/**
- * @function hasOnboardingPreference
- *
- * @param {OnboardingSaveRequest} request - 저장할 온보딩 요청 body입니다.
- * @returns {boolean} - session_id 외에 실제 설정값이 있는지 여부입니다.
- * @example hasOnboardingPreference({ session_id: "demo" })
- * @note 모든 항목이 상관 없음이면 백엔드 입력 검증을 피하고 로컬 상태만 저장합니다.
- * @author 목소연
- */
-function hasOnboardingPreference(request: OnboardingSaveRequest): boolean {
-  return Boolean(
-    request.deposit_budget !== undefined ||
-      request.monthly_budget !== undefined ||
-      request.residence_period_months !== undefined ||
-      request.target_station_id !== undefined ||
-      request.target_station_name !== undefined ||
-      request.max_commute_minutes !== undefined,
-  );
 }
 
 /**
@@ -176,7 +147,7 @@ export async function getOnboardingSetup(
  * @param {string} sessionId - 수정할 비로그인 사용자 세션 ID입니다.
  * @param {OnboardingUpdateRequest} request - 수정할 셋업 입력값입니다.
  * @returns {Promise<OnboardingMutationResponse>} - 온보딩 수정 결과입니다.
- * @example await updateOnboardingSetup(sessionId, { monthly_budget: 90 })
+ * @example await updateOnboardingSetup(sessionId, { contract_type: "monthly", housing_budget: 90 })
  * @note PATCH 성공 후 같은 세션의 로컬 상세값도 갱신해 화면 간 상태를 동기화합니다.
  * @author 목소연
  */
@@ -263,9 +234,9 @@ function createMockOnboardingDetail(
 ): OnboardingDetailResponse {
   return {
     session_id: sessionId,
-    deposit_budget: 5000,
-    monthly_budget: 80,
-    residence_period_months: 24,
+    contract_type: "monthly",
+    housing_budget: 80,
+    housing_budget_unit: "만원/월",
     target_station: MOCK_STATIONS[1],
     max_commute_minutes: null,
     created_at: new Date().toISOString(),
@@ -289,9 +260,10 @@ function createMockOnboardingDetailFromSaveRequest(
 
   return {
     session_id: request.session_id,
-    deposit_budget: request.deposit_budget,
-    monthly_budget: request.monthly_budget,
-    residence_period_months: request.residence_period_months,
+    contract_type: request.contract_type,
+    housing_budget: request.housing_budget,
+    housing_budget_unit:
+      request.contract_type === "jeonse" ? "억원" : "만원/월",
     target_station: createMockStationFromRequest(
       request.target_station_id,
       request.target_station_name,
@@ -321,18 +293,15 @@ function createMockOnboardingDetailFromUpdateRequest(
 
   return {
     ...currentDetail,
-    deposit_budget:
-      request.deposit_budget !== undefined
-        ? request.deposit_budget
-        : currentDetail.deposit_budget,
-    monthly_budget:
-      request.monthly_budget !== undefined
-        ? request.monthly_budget
-        : currentDetail.monthly_budget,
-    residence_period_months:
-      request.residence_period_months !== undefined
-        ? request.residence_period_months
-        : currentDetail.residence_period_months,
+    contract_type: request.contract_type ?? currentDetail.contract_type,
+    housing_budget:
+      request.housing_budget !== undefined
+        ? request.housing_budget
+        : currentDetail.housing_budget,
+    housing_budget_unit:
+      (request.contract_type ?? currentDetail.contract_type) === "jeonse"
+        ? "억원"
+        : "만원/월",
     target_station:
       request.target_station_id !== undefined ||
       request.target_station_name !== undefined
@@ -441,9 +410,12 @@ function parseMockOnboardingDetail(
   rawDetail: string,
 ): OnboardingDetailResponse | null {
   try {
-    const parsedDetail = JSON.parse(
-      rawDetail,
-    ) as Partial<OnboardingDetailResponse>;
+    const parsedDetail = JSON.parse(rawDetail) as Partial<
+      OnboardingDetailResponse & {
+        monthly_budget: number;
+        deposit_budget: number;
+      }
+    >;
 
     if (
       typeof parsedDetail.session_id === "string" &&
@@ -452,9 +424,13 @@ function parseMockOnboardingDetail(
     ) {
       return {
         session_id: parsedDetail.session_id,
-        deposit_budget: parsedDetail.deposit_budget,
-        monthly_budget: parsedDetail.monthly_budget,
-        residence_period_months: parsedDetail.residence_period_months,
+        contract_type: parsedDetail.contract_type ?? "monthly",
+        housing_budget:
+          parsedDetail.housing_budget !== undefined
+            ? parsedDetail.housing_budget
+            : (parsedDetail.monthly_budget ?? 80),
+        housing_budget_unit:
+          parsedDetail.contract_type === "jeonse" ? "억원" : "만원/월",
         target_station: parsedDetail.target_station,
         max_commute_minutes: parsedDetail.max_commute_minutes,
         created_at: parsedDetail.created_at,

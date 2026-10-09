@@ -16,7 +16,8 @@ const BOTTOM_SHEET_STATES: BottomSheetState[] = [
 ];
 
 const REGION_PREVIEW_DATA = {
-  averageRent: "56만 원",
+  housingCost: "56만 원",
+  housingCostLabel: "평균 월세",
   categoryScores: {
     traffic: 43,
     convenience: 58,

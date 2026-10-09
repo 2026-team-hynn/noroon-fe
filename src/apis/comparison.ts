@@ -10,6 +10,8 @@ import type {
   ComparisonResponse,
 } from "@/src/types/comparison";
 import { apiFetch, hasApiBaseUrl } from "@/src/lib/api";
+import { createMockHousingCost, resolveSessionContractType } from "@/src/lib/mockHousing";
+import type { ContractType } from "@/src/types/housing";
 import {
   MOCK_COMPARISON_CATEGORIES,
   MOCK_COMPARISON_REGIONS,
@@ -31,10 +33,17 @@ export async function getComparison(
   }
 
   const regionCodes = parseMockComparisonRegionCodes(comparisonId);
-  const regions = getMockComparisonRegions(regionCodes);
+  const contractType: ContractType = comparisonId.startsWith("mock_jeonse_")
+    ? "jeonse"
+    : "monthly";
+  const regions = getMockComparisonRegions(regionCodes).map((region) => ({
+    ...region,
+    housing_cost: createMockHousingCost(region.housing_cost.value, contractType),
+  }));
 
   return {
     comparison_id: comparisonId,
+    contract_type: contractType,
     regions,
     category_top_regions: createMockCategoryTopRegions(regions),
     ai_summary: MOCK_COMPARISON_SUMMARY.join("\n"),
@@ -59,7 +68,7 @@ export async function createComparison(
   }
 
   return {
-    comparison_id: `mock_${request.region_codes.join(",")}`,
+    comparison_id: `mock_${resolveSessionContractType(request.session_id, request.contract_type)}_${request.region_codes.join(",")}`,
   };
 }
 
@@ -68,7 +77,10 @@ function parseMockComparisonRegionCodes(comparisonId: string): string[] {
     return MOCK_COMPARISON_REGIONS.map((region) => region.region_code);
   }
 
-  return comparisonId.replace("mock_", "").split(",").filter(Boolean);
+  return comparisonId
+    .replace(/^mock_(?:jeonse_|monthly_)?/, "")
+    .split(",")
+    .filter(Boolean);
 }
 
 function getMockComparisonRegions(regionCodes: string[]): typeof MOCK_COMPARISON_REGIONS {
@@ -97,7 +109,11 @@ function createFallbackComparisonRegion(
     ...fallbackRegion,
     region_code: regionCode,
     score: Math.max(72, 82 - scoreOffset),
-    average_monthly_rent: 56 + index * 3,
+    housing_cost: {
+      contract_type: "monthly",
+      value: 56 + index * 3,
+      unit: "만원/월",
+    },
     commute_minutes: [52, 91, 23][index] ?? fallbackRegion.commute_minutes,
     scores: {
       traffic: Math.max(40, 76 - index * 5),

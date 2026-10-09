@@ -23,9 +23,9 @@ export const COMPARISON_METRICS: ComparisonMetric[] = [
     preferredValue: "lower",
   },
   {
-    key: "average_monthly_rent",
-    label: "평균 월세",
-    suffix: "만원",
+    key: "housing_cost",
+    label: "평균 거주비",
+    suffix: "",
     preferredValue: "lower",
   },
 ];
@@ -44,17 +44,22 @@ export function getBestComparisonRegionIds(
   regions: ComparisonRegion[],
   metric: ComparisonMetric,
 ): string[] {
+  const getMetricValue = (region: ComparisonRegion): number | null => {
+    const value = region[metric.key];
+    if (value === null || value === undefined) return null;
+    return typeof value === "number" ? value : value.value;
+  };
   const validRegions = regions.filter((region) =>
-    Number.isFinite(region[metric.key]),
+    Number.isFinite(getMetricValue(region)),
   );
 
   if (validRegions.length === 0) return [];
 
-  const values = validRegions.map((region) => region[metric.key]);
+  const values = validRegions.map((region) => getMetricValue(region) as number);
   const bestValue =
     metric.preferredValue === "higher" ? Math.max(...values) : Math.min(...values);
 
   return validRegions
-    .filter((region) => region[metric.key] === bestValue)
+    .filter((region) => getMetricValue(region) === bestValue)
     .map((region) => region.region_code);
 }

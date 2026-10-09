@@ -1,4 +1,10 @@
 import { apiFetch, hasApiBaseUrl } from "@/src/lib/api";
+import { formatHousingCost, getHousingCostLabel } from "@/src/lib/housing";
+import {
+  createMockHousingCost,
+  createMockHousingCostItems,
+  resolveSessionContractType,
+} from "@/src/lib/mockHousing";
 import type {
   MapBoundariesRequest,
   MapBoundariesResponse,
@@ -28,7 +34,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5516,
     center_lng: 127.1327,
     score: 82,
-    average_monthly_rent: 56,
+    housing_cost: { contract_type: "monthly", value: 56, unit: "만원/월" },
     commute_minutes: 100,
     is_compared: false,
   },
@@ -40,7 +46,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5443,
     center_lng: 127.1289,
     score: 78,
-    average_monthly_rent: 60,
+    housing_cost: { contract_type: "monthly", value: 60, unit: "만원/월" },
     commute_minutes: 96,
     is_compared: false,
   },
@@ -52,7 +58,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5289,
     center_lng: 127.1261,
     score: 74,
-    average_monthly_rent: 63,
+    housing_cost: { contract_type: "monthly", value: 63, unit: "만원/월" },
     commute_minutes: 105,
     is_compared: false,
   },
@@ -64,7 +70,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.522,
     center_lng: 127.1415,
     score: 77,
-    average_monthly_rent: 58,
+    housing_cost: { contract_type: "monthly", value: 58, unit: "만원/월" },
     commute_minutes: 102,
     is_compared: false,
   },
@@ -76,7 +82,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5528,
     center_lng: 127.1448,
     score: 85,
-    average_monthly_rent: 55,
+    housing_cost: { contract_type: "monthly", value: 55, unit: "만원/월" },
     commute_minutes: 93,
     is_compared: false,
   },
@@ -88,7 +94,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5386,
     center_lng: 127.1436,
     score: 80,
-    average_monthly_rent: 57,
+    housing_cost: { contract_type: "monthly", value: 57, unit: "만원/월" },
     commute_minutes: 98,
     is_compared: false,
   },
@@ -100,7 +106,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5598,
     center_lng: 127.1518,
     score: 81,
-    average_monthly_rent: 62,
+    housing_cost: { contract_type: "monthly", value: 62, unit: "만원/월" },
     commute_minutes: 106,
     is_compared: false,
   },
@@ -112,7 +118,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5512,
     center_lng: 127.1645,
     score: 76,
-    average_monthly_rent: 59,
+    housing_cost: { contract_type: "monthly", value: 59, unit: "만원/월" },
     commute_minutes: 112,
     is_compared: false,
   },
@@ -124,7 +130,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5654,
     center_lng: 127.1734,
     score: 73,
-    average_monthly_rent: 54,
+    housing_cost: { contract_type: "monthly", value: 54, unit: "만원/월" },
     commute_minutes: 118,
     is_compared: false,
   },
@@ -136,7 +142,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5368,
     center_lng: 127.1642,
     score: 71,
-    average_monthly_rent: 50,
+    housing_cost: { contract_type: "monthly", value: 50, unit: "만원/월" },
     commute_minutes: 121,
     is_compared: false,
   },
@@ -148,7 +154,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5606,
     center_lng: 127.1872,
     score: 79,
-    average_monthly_rent: 61,
+    housing_cost: { contract_type: "monthly", value: 61, unit: "만원/월" },
     commute_minutes: 115,
     is_compared: false,
   },
@@ -160,7 +166,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5331,
     center_lng: 127.1176,
     score: 75,
-    average_monthly_rent: 64,
+    housing_cost: { contract_type: "monthly", value: 64, unit: "만원/월" },
     commute_minutes: 91,
     is_compared: false,
   },
@@ -172,7 +178,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5154,
     center_lng: 127.1189,
     score: 84,
-    average_monthly_rent: 70,
+    housing_cost: { contract_type: "monthly", value: 70, unit: "만원/월" },
     commute_minutes: 88,
     is_compared: false,
   },
@@ -184,7 +190,7 @@ const MOCK_MAP_REGIONS: MapRegion[] = [
     center_lat: 37.5033,
     center_lng: 127.1284,
     score: 72,
-    average_monthly_rent: 58,
+    housing_cost: { contract_type: "monthly", value: 58, unit: "만원/월" },
     commute_minutes: 99,
     is_compared: false,
   },
@@ -292,25 +298,25 @@ const MOCK_MAP_BOUNDARIES: MapBoundary[] = [
   ]),
 ];
 
-const MOCK_RENT_BY_REGION_CODE: Record<
+const MOCK_HOUSING_COST_BY_REGION_CODE: Record<
   string,
-  RegionAnalysisResponse["rent_by_housing_type"]
+  RegionAnalysisResponse["housing_cost_by_housing_type"]
 > = {
   "1174010700": [
     {
       housing_type: "villa",
-      average_monthly_rent: 41,
-      seoul_average_monthly_rent: 48,
+      average_value: 41,
+      seoul_average_value: 48,
     },
     {
       housing_type: "officetel",
-      average_monthly_rent: 56,
-      seoul_average_monthly_rent: 74,
+      average_value: 56,
+      seoul_average_value: 74,
     },
     {
       housing_type: "apartment",
-      average_monthly_rent: 90,
-      seoul_average_monthly_rent: 105,
+      average_value: 90,
+      seoul_average_value: 105,
     },
   ],
 };
@@ -336,6 +342,7 @@ function createHomeMapRegionsCacheKey(request: MapRegionsRequest): string {
   return createQueryString({
     session_id: request.session_id,
     bounds: request.bounds,
+    contract_type: resolveSessionContractType(request.session_id, request.contract_type),
   });
 }
 
@@ -352,8 +359,13 @@ export async function getMapRegions(
   request: MapRegionsRequest = {},
 ): Promise<MapRegionsResponse> {
   if (!hasApiBaseUrl()) {
+    const contractType = resolveSessionContractType(request.session_id, request.contract_type);
     return {
-      regions: MOCK_MAP_REGIONS,
+      contract_type: contractType,
+      regions: MOCK_MAP_REGIONS.map((region) => ({
+        ...region,
+        housing_cost: createMockHousingCost(region.housing_cost.value, contractType),
+      })),
     };
   }
 
@@ -481,13 +493,37 @@ export async function getRegions(
 export async function getRegionDetail(
   regionCode: string,
   sessionId?: string,
+  contractType?: MapRegionsRequest["contract_type"],
 ): Promise<RegionDetailResponse> {
   if (!hasApiBaseUrl()) {
-    return MOCK_REGION_DETAILS[regionCode] ?? MOCK_REGION_DETAILS["1174010700"];
+    const detail = MOCK_REGION_DETAILS[regionCode] ?? MOCK_REGION_DETAILS["1174010700"];
+    const resolvedType = resolveSessionContractType(sessionId, contractType);
+    const convertSimilar = (regions: typeof detail.similar_regions.score) =>
+      regions.map((region) => ({
+        ...region,
+        housing_cost: createMockHousingCost(region.housing_cost.value, resolvedType),
+      }));
+
+    return {
+      ...detail,
+      housing_cost: createMockHousingCost(detail.housing_cost.value, resolvedType),
+      housing_cost_by_housing_type: createMockHousingCostItems(
+        detail.housing_cost_by_housing_type,
+        resolvedType,
+      ),
+      similar_regions: {
+        score: convertSimilar(detail.similar_regions.score),
+        housing_cost: convertSimilar(detail.similar_regions.housing_cost),
+        traffic: convertSimilar(detail.similar_regions.traffic),
+      },
+    };
   }
 
   return apiFetch<RegionDetailResponse>(
-    `/regions/${regionCode}?${createQueryString({ session_id: sessionId })}`,
+    `/regions/${regionCode}?${createQueryString({
+      session_id: sessionId,
+      contract_type: contractType,
+    })}`,
   );
 }
 
@@ -502,9 +538,12 @@ export async function getRegionDetail(
  */
 export async function getRegionAnalysis({
   category,
+  contract_type: contractType,
   region_code: regionCode,
+  session_id: sessionId,
 }: RegionAnalysisRequest): Promise<RegionAnalysisResponse> {
   if (!hasApiBaseUrl()) {
+    const resolvedType = resolveSessionContractType(sessionId, contractType);
     const region =
       MOCK_MAP_REGIONS.find((mapRegion) => mapRegion.region_code === regionCode) ??
       MOCK_MAP_REGIONS[0];
@@ -521,8 +560,9 @@ export async function getRegionAnalysis({
       data_version: "2026.06",
       score: analysisScore,
       percentile: {
-        direction: "top",
-        percent: Math.max(1, 100 - analysisScore),
+        top_percent: Math.max(1, 100 - analysisScore),
+        percentile_label: "top",
+        display_percent: Math.max(1, 100 - analysisScore),
       },
       comparison: {
         region_average: analysisScore,
@@ -532,12 +572,22 @@ export async function getRegionAnalysis({
       metrics: createMockAnalysisMetrics(category),
       summary: {
         description: createMockAnalysisSummary(category),
+        mentioned_metrics: [],
       },
-      rent_by_housing_type:
-        MOCK_RENT_BY_REGION_CODE[region.region_code] ??
-        createMockRentByHousingType(region.average_monthly_rent),
+      housing_cost:
+        category === "housing"
+          ? createMockHousingCost(region.housing_cost.value, resolvedType)
+          : null,
+      housing_cost_by_housing_type:
+        category === "housing"
+          ? createMockHousingCostItems(
+              MOCK_HOUSING_COST_BY_REGION_CODE[region.region_code] ??
+                createMockHousingCostByHousingType(region.housing_cost.value) ?? [],
+              resolvedType,
+            )
+          : [],
       demographics:
-        category === "population"
+        category === "demographics"
           ? {
               age_groups: [
                 { label: "10대 이하", ratio: 12 },
@@ -554,7 +604,11 @@ export async function getRegionAnalysis({
   }
 
   return apiFetch<RegionAnalysisResponse>(
-    `/regions/${regionCode}/analysis?${createQueryString({ category })}`,
+    `/regions/${regionCode}/analysis?${createQueryString({
+      category,
+      session_id: sessionId,
+      contract_type: contractType,
+    })}`,
   );
 }
 
@@ -634,7 +688,8 @@ export function createRegionSheetData(region: MapRegionFeature) {
   return {
     regionName: region.region_name,
     districtName: region.sigungu_name,
-    averageRent: formatNullableRentAmount(region.average_monthly_rent),
+    housingCost: formatHousingCost(region.housing_cost, "데이터 없음"),
+    housingCostLabel: getHousingCostLabel(region.housing_cost.contract_type),
     destinationLabel: `${DEFAULT_TARGET_STATION_NAME}까지`,
     travelTime:
       region.commute_minutes === null
@@ -642,21 +697,6 @@ export function createRegionSheetData(region: MapRegionFeature) {
         : formatCommuteTime(region.commute_minutes),
     eggScore: Math.round(region.score),
   };
-}
-
-/**
- * @function formatNullableRentAmount
- *
- * @param {number | null | undefined} value - 평균 월세 값입니다.
- * @returns {string} - 화면에 표시할 평균 월세 문구입니다.
- * @example formatNullableRentAmount(56)
- * @note 월세 응답이 없을 때 0으로 대체하지 않습니다.
- * @author 목소연
- */
-function formatNullableRentAmount(value: number | null | undefined): string {
-  return typeof value === "number" && Number.isFinite(value)
-    ? `${Math.round(value)}만 원`
-    : "데이터 없음";
 }
 
 /**
@@ -780,40 +820,40 @@ function mergeMapRegionsAndBoundaries(
  * @function createMockRentByHousingType
  *
  * @param {number | null} averageMonthlyRent - 지도 조회 응답의 평균 월세입니다.
- * @returns {RegionAnalysisResponse["rent_by_housing_type"]} - mock 주거 유형별 월세 목록입니다.
- * @example createMockRentByHousingType(56)
- * @note 서버 배포 전 사이드패널 월세 차트 데모를 위한 fallback 데이터입니다.
+ * @returns {RegionAnalysisResponse["housing_cost_by_housing_type"]} - mock 주거 유형별 거주비 목록입니다.
+ * @example createMockHousingCostByHousingType(56)
+ * @note API가 없는 환경의 월세 fixture이며 전세 fixture는 계약 유형별로 변환합니다.
  * @author 목소연
  */
-function createMockRentByHousingType(
-  averageMonthlyRent: number | null,
-): RegionAnalysisResponse["rent_by_housing_type"] {
-  const fallbackAverageMonthlyRent =
-    typeof averageMonthlyRent === "number" && Number.isFinite(averageMonthlyRent)
-      ? averageMonthlyRent
+function createMockHousingCostByHousingType(
+  averageHousingCost: number | null,
+): RegionAnalysisResponse["housing_cost_by_housing_type"] {
+  const fallbackAverageHousingCost =
+    typeof averageHousingCost === "number" && Number.isFinite(averageHousingCost)
+      ? averageHousingCost
       : null;
 
   return [
     {
       housing_type: "villa",
-      average_monthly_rent: fallbackAverageMonthlyRent,
-      seoul_average_monthly_rent: 67,
+      average_value: fallbackAverageHousingCost,
+      seoul_average_value: 67,
     },
     {
       housing_type: "officetel",
-      average_monthly_rent:
-        fallbackAverageMonthlyRent === null
+      average_value:
+        fallbackAverageHousingCost === null
           ? null
-          : Math.round(fallbackAverageMonthlyRent * 1.2),
-      seoul_average_monthly_rent: 74,
+          : Math.round(fallbackAverageHousingCost * 1.2),
+      seoul_average_value: 74,
     },
     {
       housing_type: "apartment",
-      average_monthly_rent:
-        fallbackAverageMonthlyRent === null
+      average_value:
+        fallbackAverageHousingCost === null
           ? null
-          : Math.round(fallbackAverageMonthlyRent * 1.65),
-      seoul_average_monthly_rent: 105,
+          : Math.round(fallbackAverageHousingCost * 1.65),
+      seoul_average_value: 105,
     },
   ];
 }
@@ -828,9 +868,9 @@ function createMockRentByHousingType(
  * @author 목소연
  */
 function createMockRegionDetail(region: MapRegion): RegionDetailResponse {
-  const rentByHousingType =
-    MOCK_RENT_BY_REGION_CODE[region.region_code] ??
-    createMockRentByHousingType(region.average_monthly_rent);
+  const housingCostByHousingType =
+    MOCK_HOUSING_COST_BY_REGION_CODE[region.region_code] ??
+    createMockHousingCostByHousingType(region.housing_cost.value);
 
   return {
     region_code: region.region_code,
@@ -844,10 +884,11 @@ function createMockRegionDetail(region: MapRegion): RegionDetailResponse {
     data_version: "2026.06",
     score: region.score,
     rank_percentile: {
-      direction: "top",
-      percent: Math.max(1, 100 - region.score),
+      top_percent: Math.max(1, 100 - region.score),
+      percentile_label: "top",
+      display_percent: Math.max(1, 100 - region.score),
     },
-    average_monthly_rent: region.average_monthly_rent,
+    housing_cost: region.housing_cost,
     commute: {
       target_station_id: "station_0028",
       target_station_name: DEFAULT_TARGET_STATION_NAME,
@@ -868,7 +909,7 @@ function createMockRegionDetail(region: MapRegion): RegionDetailResponse {
       education: 78,
     },
     top_features: ["traffic", "housing"],
-    rent_by_housing_type: rentByHousingType ?? [],
+    housing_cost_by_housing_type: housingCostByHousingType ?? [],
     nearby_stations: [
       {
         station_id: "station_0028",
@@ -883,7 +924,7 @@ function createMockRegionDetail(region: MapRegion): RegionDetailResponse {
       )
         .slice(0, 3)
         .map(createMockSimilarRegion),
-      rent: MOCK_MAP_REGIONS.filter(
+      housing_cost: MOCK_MAP_REGIONS.filter(
         (mapRegion) => mapRegion.region_code !== region.region_code,
       )
         .slice(1, 4)
@@ -913,7 +954,7 @@ function createMockSimilarRegion(region: MapRegion, index: number) {
     region_name: region.region_name,
     sigungu_name: region.sigungu_name,
     score: Math.max(70, region.score - index),
-    average_monthly_rent: region.average_monthly_rent,
+    housing_cost: region.housing_cost,
     commute_minutes: region.commute_minutes,
     scores: {
       traffic: Math.min(100, 54 + index * 7),
@@ -942,7 +983,7 @@ function getMockAnalysisScore(
     convenience: 58,
     housing: 82,
     noise: region.score,
-    population: region.score,
+    demographics: region.score,
     safety: 92,
     traffic: 54,
   };
@@ -962,7 +1003,7 @@ function getMockAnalysisScore(
 function createMockAnalysisMetrics(
   category: RegionAnalysisRequest["category"],
 ): NonNullable<RegionAnalysisResponse["metrics"]> {
-  if (category === "population") {
+  if (category === "demographics") {
     return [
       createMockPopulationMetric("10대 이하 비율", 12, "top", 26),
       createMockPopulationMetric("20 · 30대 비율", 8, "bottom", 19),
@@ -973,7 +1014,7 @@ function createMockAnalysisMetrics(
   }
 
   const metricMap: Record<
-    Exclude<RegionAnalysisRequest["category"], "population">,
+    Exclude<RegionAnalysisRequest["category"], "demographics">,
     Array<{
       direction: "top" | "bottom";
       name: string;
@@ -1009,15 +1050,13 @@ function createMockAnalysisMetrics(
   };
 
   return metricMap[category].map(({ direction, name, percent, value }) => ({
-    description: `${name}을 나타내는 지표입니다.`,
-    name,
-    percentile: {
-      direction,
-      percent,
-    },
-    tooltip_key: name,
+    metric_key: name,
+    display_name: name,
     unit: "점",
-    value,
+    display_value: value,
+    top_percent: percent,
+    percentile_label: direction,
+    display_percent: percent,
   }));
 }
 
@@ -1039,7 +1078,7 @@ function createMockAnalysisSummary(
       "서울 평균 대비 월세 부담이 낮고 주거 선택지도 비교적 안정적이에요.",
     noise:
       "생활 소음은 안정적인 편이지만 일부 교통 소음 지표는 함께 확인이 필요해요.",
-    population:
+    demographics:
       "중장년 가족 세대 비율이 높고 고령 인구도 상위권이에요. 조용하고 정주 성격이 강한 주거지로, 활발한 상권보다 생활 안정성에 유리해요.",
     safety:
       "범죄 신고 건수가 유사 생활권 대비 낮고 안전 인프라 접근성이 양호해요.",
@@ -1069,15 +1108,13 @@ function createMockPopulationMetric(
   percent: number,
 ): NonNullable<RegionAnalysisResponse["metrics"]>[number] {
   return {
-    name,
+    metric_key: name,
+    display_name: name,
     unit: "%",
-    value,
-    percentile: {
-      direction,
-      percent,
-    },
-    tooltip_key: name,
-    description: `${name}을 나타내는 지표입니다.`,
+    display_value: value,
+    top_percent: percent,
+    percentile_label: direction,
+    display_percent: percent,
   };
 }
 

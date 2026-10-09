@@ -12,6 +12,9 @@ import type {
   RecommendationResponse,
 } from "@/src/types/recommendation";
 import { apiFetch, hasApiBaseUrl } from "@/src/lib/api";
+import { formatHousingCost, getHousingCostLabel } from "@/src/lib/housing";
+import { createMockHousingCost, resolveSessionContractType } from "@/src/lib/mockHousing";
+import type { ContractType } from "@/src/types/housing";
 import { MOCK_RANKING_REGIONS, MOCK_RECOMMENDATION_SUMMARY } from "./mockData";
 
 const MOCK_RECOMMENDATION_REGION_COUNT = 3;
@@ -34,9 +37,16 @@ export async function getRecommendation(
     return adaptRecommendationResponse(response);
   }
 
+  const contractType: ContractType = requestId.startsWith("rec_jeonse_")
+    ? "jeonse"
+    : "monthly";
+  const regions = MOCK_RANKING_REGIONS.slice(0, MOCK_RECOMMENDATION_REGION_COUNT)
+    .map((region) => adaptMockRecommendationRegion(region, contractType));
+
   return {
     request_id: requestId,
-    regions: MOCK_RANKING_REGIONS.slice(0, MOCK_RECOMMENDATION_REGION_COUNT),
+    contractType,
+    regions,
     summary: MOCK_RECOMMENDATION_SUMMARY,
     total_count: MOCK_RECOMMENDATION_REGION_COUNT,
     created_at: new Date().toISOString(),
@@ -70,20 +80,40 @@ export async function createRecommendation(
       scoreOffset + getMockPriorityScoreOffset(category, index),
     0,
   );
+  const contractType = resolveSessionContractType(request.session_id);
   const filteredRegions = MOCK_RANKING_REGIONS.slice(
     0,
     MOCK_RECOMMENDATION_REGION_COUNT,
   ).map((region, index) => ({
-    ...region,
+    ...adaptMockRecommendationRegion(region, contractType),
     eggScore: Math.min(100, region.eggScore + priorityScoreOffset - index),
   }));
 
   return {
-    request_id: `rec_${Date.now()}`,
+    request_id: `rec_${contractType}_${Date.now()}`,
+    contractType,
     regions: filteredRegions,
     summary: MOCK_RECOMMENDATION_SUMMARY,
     total_count: filteredRegions.length,
     created_at: new Date().toISOString(),
+  };
+}
+
+/** 개발용 추천 카드만 세션의 계약 유형에 맞춰 표시합니다. */
+function adaptMockRecommendationRegion(
+  region: RecommendationRegion,
+  contractType: ContractType,
+): RecommendationRegion {
+  const monthlyValue = Number(region.housingCost.replace(/[^\d.]/g, ""));
+  const housingCost = createMockHousingCost(
+    Number.isFinite(monthlyValue) ? monthlyValue : null,
+    contractType,
+  );
+
+  return {
+    ...region,
+    housingCost: formatHousingCost(housingCost, "데이터 없음"),
+    housingCostLabel: getHousingCostLabel(contractType),
   };
 }
 
@@ -108,6 +138,7 @@ function adaptRecommendationResponse(
 
   return {
     request_id: response.request_id,
+    contractType: response.contract_type,
     regions: response.recommendations.map(adaptRecommendationRegion),
     summary: {
       description: personaDescription,
@@ -141,7 +172,8 @@ function adaptRecommendationRegion(
   region: RecommendationApiResponse["recommendations"][number],
 ): RecommendationRegion {
   return {
-    averageRent: formatRecommendationRent(region.average_monthly_rent),
+    housingCost: formatHousingCost(region.housing_cost, "데이터 없음"),
+    housingCostLabel: getHousingCostLabel(region.housing_cost.contract_type),
     categoryScores: {
       convenience: region.category_scores?.convenience ?? 0,
       noise: region.category_scores?.noise ?? 0,
@@ -173,20 +205,6 @@ function splitRecommendationDescription(description: string): string[] {
     .split(/(?<=\.)\s+/)
     .map((sentence) => sentence.trim())
     .filter(Boolean);
-}
-
-/**
- * @function formatRecommendationRent
- *
- * @param {number | null} rent - 평균 월세 값입니다.
- * @returns {string} - 추천 카드 월세 표기입니다.
- * @example formatRecommendationRent(56)
- * @author 목소연
- */
-function formatRecommendationRent(rent: number | null): string {
-  return typeof rent === "number" && Number.isFinite(rent)
-    ? `${Math.round(rent)}만 원`
-    : "데이터 없음";
 }
 
 /**

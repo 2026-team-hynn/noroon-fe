@@ -4,10 +4,16 @@
  * @author 송은지
  */
 
+import type {
+  ContractType,
+  HousingCost,
+  HousingCostByHousingType,
+} from "@/src/types/housing";
+
 /**
  * 비교 지표 카테고리
  */
-export type ComparisonMetricKey = "score" | "commute_minutes" | "average_monthly_rent";
+export type ComparisonMetricKey = "score" | "commute_minutes" | "housing_cost";
 
 /**
  * 비교 세부 점수 카테고리
@@ -38,9 +44,14 @@ export interface ComparisonRegion {
   region_name: string;
   sigungu_name: string;
   score: number;
-  average_monthly_rent: number;
-  commute_minutes: number;
+  housing_cost: HousingCost;
+  commute_minutes: number | null;
   scores: Partial<Record<ComparisonScoreKey, number>>;
+  housing_cost_by_housing_type?: Array<
+    Omit<HousingCostByHousingType, "seoul_average_value"> & {
+      seoul_average_value?: number | null;
+    }
+  >;
 }
 
 /**
@@ -69,6 +80,7 @@ export interface ComparisonCategory {
  */
 export interface ComparisonResponse {
   comparison_id: string;
+  contract_type: ContractType;
   regions: ComparisonRegion[];
   category_top_regions: Partial<Record<ComparisonTopCategoryKey, string>>;
   ai_summary: string;
@@ -86,6 +98,7 @@ export interface ComparisonCreateResponse {
  */
 export interface ComparisonCreateRequest {
   session_id?: string;
+  contract_type?: ContractType;
   region_codes: string[];
 }
 

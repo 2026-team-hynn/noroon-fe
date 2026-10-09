@@ -4,6 +4,8 @@
  * @author 송은지
  */
 
+import type { ContractType, HousingCost } from "@/src/types/housing";
+
 /**
  * 카테고리별 점수 항목
  */
@@ -29,7 +31,8 @@ export interface RecommendationRegion {
   regionName: string;
   districtName: string;
   categoryScores: CategoryScores;
-  averageRent: string;
+  housingCost: string;
+  housingCostLabel: string;
   destinationLabel: string;
   travelTime: string;
   eggScore: number;
@@ -59,6 +62,7 @@ export interface RecommendationSummary {
  */
 export interface RecommendationResponse {
   request_id: string;
+  contractType: ContractType;
   regions: RecommendationRegion[];
   summary: RecommendationSummary;
   total_count: number;
@@ -79,7 +83,7 @@ export interface RecommendationApiRegion {
   region_name: string;
   sigungu_name: string;
   matching_score?: number;
-  average_monthly_rent: number | null;
+  housing_cost: HousingCost;
   commute_minutes: number | null;
   category_scores?: Partial<CategoryScores>;
   summary: string;
@@ -87,6 +91,7 @@ export interface RecommendationApiRegion {
 
 export interface RecommendationApiResponse {
   request_id: string;
+  contract_type: ContractType;
   session_id?: string;
   persona_type?: string;
   persona_title?: string;

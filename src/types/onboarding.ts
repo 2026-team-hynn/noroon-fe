@@ -1,17 +1,17 @@
+import type { ContractType, HousingCostUnit } from "@/src/types/housing";
+
 export interface OnboardingSaveRequest {
   session_id: string;
-  deposit_budget?: number;
-  monthly_budget?: number;
-  residence_period_months?: number;
-  target_station_id?: string;
-  target_station_name?: string;
+  contract_type: ContractType;
+  housing_budget: number | null;
+  target_station_id?: string | null;
+  target_station_name?: string | null;
   max_commute_minutes?: number | null;
 }
 
 export interface OnboardingUpdateRequest {
-  deposit_budget?: number | null;
-  monthly_budget?: number | null;
-  residence_period_months?: number | null;
+  contract_type?: ContractType;
+  housing_budget?: number | null;
   target_station_id?: string | null;
   target_station_name?: string | null;
   max_commute_minutes?: number | null;
@@ -30,9 +30,9 @@ export interface OnboardingStation {
 
 export interface OnboardingDetailResponse {
   session_id: string;
-  deposit_budget?: number | null;
-  monthly_budget?: number | null;
-  residence_period_months?: number | null;
+  contract_type: ContractType;
+  housing_budget: number | null;
+  housing_budget_unit: HousingCostUnit;
   target_station?: OnboardingStation | null;
   max_commute_minutes?: number | null;
   created_at: string;

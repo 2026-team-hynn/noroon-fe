@@ -1,3 +1,9 @@
+import type {
+  ContractType,
+  HousingCost,
+  HousingCostByHousingType,
+} from "@/src/types/housing";
+
 export type RegionCoordinate = [lng: number, lat: number];
 export type RegionPolygonCoordinates = RegionCoordinate[][];
 export type RegionMultiPolygonCoordinates = RegionCoordinate[][][];
@@ -20,20 +26,15 @@ export interface MapRegion {
   center_lat: number;
   center_lng: number;
   score: number;
-  average_monthly_rent: number | null;
+  housing_cost: HousingCost;
   commute_minutes: number | null;
   is_compared: boolean;
 }
 
-export interface RegionRentByHousingType {
-  housing_type: "villa" | "officetel" | "apartment" | string;
-  average_monthly_rent: number | null;
-  seoul_average_monthly_rent: number | null;
-}
-
 export interface RegionRankPercentile {
-  direction: "top" | "bottom";
-  percent: number;
+  top_percent: number;
+  percentile_label: "top" | "bottom";
+  display_percent: number;
 }
 
 export interface RegionCommute {
@@ -76,14 +77,14 @@ export interface RegionSimilarItem {
   region_name: string;
   sigungu_name: string;
   score: number;
-  average_monthly_rent: number | null;
+  housing_cost: HousingCost;
   commute_minutes: number | null;
   scores: RegionCategoryScores;
 }
 
 export interface RegionSimilarRegions {
   score: RegionSimilarItem[];
-  rent: RegionSimilarItem[];
+  housing_cost: RegionSimilarItem[];
   traffic: RegionSimilarItem[];
 }
 
@@ -99,12 +100,12 @@ export interface RegionDetailResponse {
   data_version: string;
   score: number;
   rank_percentile: RegionRankPercentile | null;
-  average_monthly_rent: number | null;
+  housing_cost: HousingCost;
   commute: RegionCommute | null;
   summary: RegionSummary;
   scores: RegionScores;
   top_features: string[];
-  rent_by_housing_type: RegionRentByHousingType[];
+  housing_cost_by_housing_type: HousingCostByHousingType[];
   nearby_stations: RegionNearbyStation[];
   similar_regions: RegionSimilarRegions;
 }
@@ -114,31 +115,35 @@ export type RegionAnalysisCategory =
   | "convenience"
   | "safety"
   | "noise"
-  | "population"
+  | "demographics"
   | "housing";
 
 export interface RegionAnalysisRequest {
   region_code: string;
   category: RegionAnalysisCategory;
+  session_id?: string;
+  contract_type?: ContractType;
 }
 
 export interface RegionAnalysisComparison {
-  region_average: number;
-  sigungu_average: number;
-  sido_average: number;
+  region_average: number | null;
+  sigungu_average: number | null;
+  sido_average: number | null;
 }
 
 export interface RegionAnalysisMetric {
-  name: string;
+  metric_key: string;
+  display_name: string;
   unit: string;
-  value: number;
-  percentile: RegionRankPercentile | null;
-  tooltip_key: string;
-  description: string;
+  display_value: number | null;
+  top_percent: number | null;
+  percentile_label: "top" | "bottom" | null;
+  display_percent: number | null;
 }
 
 export interface RegionAnalysisSummary {
-  description: string;
+  description: string | null;
+  mentioned_metrics: string[];
 }
 
 export interface RegionAgeGroup {
@@ -161,13 +166,14 @@ export interface RegionAnalysisResponse {
   sigungu_name: string;
   category: RegionAnalysisCategory;
   data_version: string;
-  score: number;
-  percentile?: RegionRankPercentile;
-  comparison?: RegionAnalysisComparison;
+  score: number | null;
+  percentile?: RegionRankPercentile | null;
+  comparison?: RegionAnalysisComparison | null;
   metrics?: RegionAnalysisMetric[];
   summary?: RegionAnalysisSummary;
-  rent_by_housing_type?: RegionRentByHousingType[];
-  demographics?: RegionDemographics;
+  housing_cost?: HousingCost | null;
+  housing_cost_by_housing_type?: HousingCostByHousingType[];
+  demographics?: RegionDemographics | null;
 }
 
 export interface MapRegionsRequest {
@@ -176,9 +182,11 @@ export interface MapRegionsRequest {
   sigungu_code?: string;
   bounds?: string;
   keyword?: string;
+  contract_type?: ContractType;
 }
 
 export interface MapRegionsResponse {
+  contract_type: ContractType;
   regions: MapRegion[];
 }
 

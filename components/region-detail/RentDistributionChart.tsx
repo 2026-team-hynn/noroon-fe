@@ -12,11 +12,13 @@ import {
 } from "recharts";
 
 import { COLORS } from "@/src/lib/colors";
+import type { ContractType } from "@/src/types/housing";
 
 type RentDistributionChartVariant = "dark" | "white";
 
 interface RentDistributionChartProps {
   cityAverage: number | null;
+  contractType?: ContractType;
   neighborhoodAverage: number | null;
   housingType: string;
   variant?: RentDistributionChartVariant;
@@ -105,6 +107,7 @@ function createDistributionData(
  */
 export default function RentDistributionChart({
   cityAverage,
+  contractType = "monthly",
   housingType,
   neighborhoodAverage,
   variant = "dark",
@@ -118,8 +121,11 @@ export default function RentDistributionChart({
   const cityMarkerGradientId = `${gradientId}-city-marker`;
   const bottomFadeGradientId = `${gradientId}-bottom-fade`;
   const bottomFadeMaskId = `${gradientId}-bottom-fade-mask`;
-  const neighborhoodValueText = formatRentChartValue(neighborhoodAverage);
-  const cityValueText = formatRentChartValue(cityAverage);
+  const neighborhoodValueText = formatRentChartValue(
+    neighborhoodAverage,
+    contractType,
+  );
+  const cityValueText = formatRentChartValue(cityAverage, contractType);
   const chartMetrics = createRentChartMetrics({
     cityAverage,
     neighborhoodAverage,
@@ -152,7 +158,7 @@ export default function RentDistributionChart({
 
   return (
     <figure
-      aria-label={`${housingType} 월세 분포. 동네 평균 ${neighborhoodValueText}, 서울시 평균 ${cityValueText}`}
+      aria-label={`${housingType} ${contractType === "jeonse" ? "전세" : "월세"} 분포. 동네 평균 ${neighborhoodValueText}, 서울시 평균 ${cityValueText}`}
       className="pointer-events-none relative h-[207px] select-none overflow-hidden rounded-xl bg-[var(--rent-chart-bg)]"
       role="img"
       style={chartStyle}
@@ -611,9 +617,14 @@ function isFiniteNumber(value: unknown): value is number {
  * @note 값이 없을 때 0으로 대체하지 않고 데이터 없음 상태를 표시합니다.
  * @author 목소연
  */
-function formatRentChartValue(value: number | null): string {
+function formatRentChartValue(
+  value: number | null,
+  contractType: ContractType,
+): string {
   return typeof value === "number" && Number.isFinite(value)
-    ? `${Math.round(value)}만 원`
+    ? contractType === "jeonse"
+      ? `${value.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}억 원`
+      : `${Math.round(value).toLocaleString("ko-KR")}만 원`
     : "데이터 없음";
 }
 

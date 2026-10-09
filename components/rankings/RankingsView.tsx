@@ -28,6 +28,7 @@ import {
   type MapCenter,
 } from "@/providers/MapViewportProvider";
 import { getRankings } from "@/src/lib/ranking";
+import { formatHousingCost, getHousingCostLabel } from "@/src/lib/housing";
 import { getHomeMapRegions } from "@/src/lib/regions";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
@@ -350,7 +351,8 @@ function RankingCard({
 }: RankingCardProps) {
   return (
     <RegionCard
-      averageRent={formatRentAmount(region.average_monthly_rent)}
+      housingCost={formatHousingCost(region.housing_cost, "데이터 없음")}
+      housingCostLabel={getHousingCostLabel(region.housing_cost.contract_type)}
       categoryScores={region.scores}
       className="!max-w-none"
       destinationLabel="수유역까지"
@@ -495,21 +497,6 @@ function formatCommuteMinutes(minutes: number): string {
   const restMinutes = minutes % 60;
 
   return restMinutes > 0 ? `${hours}시간 ${restMinutes}분` : `${hours}시간`;
-}
-
-/**
- * @function formatRentAmount
- *
- * @param {number | null} rent - 평균 월세 값입니다.
- * @returns {string} - 랭킹 카드에 표시할 평균 월세 문구입니다.
- * @example formatRentAmount(56)
- * @note 월세 값이 없으면 0으로 대체하지 않습니다.
- * @author 목소연
- */
-function formatRentAmount(rent: number | null): string {
-  return typeof rent === "number" && Number.isFinite(rent)
-    ? `${Math.round(rent)}만 원`
-    : "데이터 없음";
 }
 
 const SUBWAY_LINE_ALIAS_MAP: Record<string, string> = {

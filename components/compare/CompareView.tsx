@@ -28,6 +28,7 @@ import {
   downloadElementAsImage,
   type ImageSaveData,
 } from "@/src/lib/downloadElementAsImage";
+import { formatHousingCost, getHousingCostLabel } from "@/src/lib/housing";
 import { getOnboardingSetup } from "@/src/lib/onboarding";
 import { ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
@@ -357,11 +358,15 @@ interface ComparisonRowProps {
 
 function ComparisonRow({ metric, regions, slotCount }: ComparisonRowProps) {
   const highlightedRegionCodes = getBestComparisonRegionIds(regions, metric);
+  const metricLabel =
+    metric.key === "housing_cost" && regions[0]
+      ? getHousingCostLabel(regions[0].housing_cost.contract_type)
+      : metric.label;
 
   return (
     <div className="grid gap-1">
       <h2 className="flex h-8 items-center justify-center rounded bg-gray-700 px-2 text-center typo-body1-r-15">
-        {metric.label}
+        {metricLabel}
       </h2>
       <div
         className={`grid h-10 ${slotCount === 2 ? "grid-cols-2" : "grid-cols-3"}`}
@@ -369,6 +374,10 @@ function ComparisonRow({ metric, regions, slotCount }: ComparisonRowProps) {
         {Array.from({ length: slotCount }, (_, index) => {
           const region = regions[index];
           const value = region?.[metric.key];
+          const displayValue =
+            metric.key === "housing_cost"
+              ? formatHousingCost(region?.housing_cost, "정보 없음")
+              : value;
           const isBest =
             region !== undefined &&
             highlightedRegionCodes.includes(region.region_code);
@@ -382,7 +391,11 @@ function ComparisonRow({ metric, regions, slotCount }: ComparisonRowProps) {
               className={`flex items-center justify-center ${valueClassName}`}
               key={region?.region_code ?? `empty-${index}`}
             >
-              {value === undefined ? "?" : `${value}${metric.suffix}`}
+              {value === undefined
+                ? "?"
+                : value === null
+                  ? "정보 없음"
+                  : `${displayValue}${metric.suffix}`}
             </span>
           );
         })}
@@ -614,6 +627,7 @@ function createEmptyComparisonData(): NonNullable<
     ai_summary: "",
     category_top_regions: {},
     comparison_id: "empty",
+    contract_type: "monthly",
     regions: [],
   };
 }

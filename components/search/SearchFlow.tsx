@@ -66,7 +66,7 @@ const SEARCH_SORT_TABS: TabBarItem[] = [
   },
   {
     label: "거주비순",
-    value: "rent",
+    value: "housing_cost",
   },
   {
     label: "기준 역순",

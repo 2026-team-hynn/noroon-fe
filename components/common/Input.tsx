@@ -153,7 +153,7 @@ export default function Input({
   const placeholderText = String(placeholder ?? "");
   const inputSizingText =
     inputValueText ||
-    (isPlaceholderState && !isFocused ? placeholderText : "") ||
+    (!isFocused ? placeholderText : "") ||
     " ";
 
   const handleClear = () => {
