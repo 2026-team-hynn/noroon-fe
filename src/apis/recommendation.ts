@@ -13,7 +13,10 @@ import type {
 } from "@/src/types/recommendation";
 import { apiFetch, hasApiBaseUrl } from "@/src/lib/api";
 import { formatHousingCost, getHousingCostLabel } from "@/src/lib/housing";
-import { createMockHousingCost, resolveSessionContractType } from "@/src/lib/mockHousing";
+import {
+  createMockHousingCost,
+  resolveSessionContractType,
+} from "@/src/lib/mockHousing";
 import type { ContractType } from "@/src/types/housing";
 import { MOCK_RANKING_REGIONS, MOCK_RECOMMENDATION_SUMMARY } from "./mockData";
 
@@ -32,6 +35,7 @@ export async function getRecommendation(
   if (hasApiBaseUrl()) {
     const response = await apiFetch<RecommendationApiResponse>(
       `/recommendations/${requestId}`,
+      { cache: "no-store" },
     );
 
     return adaptRecommendationResponse(response);
@@ -40,12 +44,16 @@ export async function getRecommendation(
   const contractType: ContractType = requestId.startsWith("rec_jeonse_")
     ? "jeonse"
     : "monthly";
-  const regions = MOCK_RANKING_REGIONS.slice(0, MOCK_RECOMMENDATION_REGION_COUNT)
-    .map((region) => adaptMockRecommendationRegion(region, contractType));
+  const regions = MOCK_RANKING_REGIONS.slice(
+    0,
+    MOCK_RECOMMENDATION_REGION_COUNT,
+  ).map((region) => adaptMockRecommendationRegion(region, contractType));
 
   return {
     request_id: requestId,
     contractType,
+    targetStation: null,
+    expiresAt: null,
     regions,
     summary: MOCK_RECOMMENDATION_SUMMARY,
     total_count: MOCK_RECOMMENDATION_REGION_COUNT,
@@ -92,6 +100,8 @@ export async function createRecommendation(
   return {
     request_id: `rec_${contractType}_${Date.now()}`,
     contractType,
+    targetStation: null,
+    expiresAt: null,
     regions: filteredRegions,
     summary: MOCK_RECOMMENDATION_SUMMARY,
     total_count: filteredRegions.length,
@@ -139,17 +149,19 @@ function adaptRecommendationResponse(
   return {
     request_id: response.request_id,
     contractType: response.contract_type,
+    targetStation: response.target_station ?? null,
+    expiresAt: response.expires_at ?? null,
     regions: response.recommendations.map(adaptRecommendationRegion),
     summary: {
       description: personaDescription,
       highlights: response.priority_categories ?? [],
       persona: {
         description: personaDescription,
-        descriptionSentences: splitRecommendationDescription(personaDescription),
+        descriptionSentences:
+          splitRecommendationDescription(personaDescription),
         imageAlt: `${personaAnimal} 캐릭터`,
-        mobileDescriptionLines: splitRecommendationDescription(
-          personaDescription,
-        ),
+        mobileDescriptionLines:
+          splitRecommendationDescription(personaDescription),
         name: personaAnimal,
         tagline: personaTitle,
       },

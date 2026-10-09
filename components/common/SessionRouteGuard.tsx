@@ -98,7 +98,10 @@ function SessionCheckPlaceholder({ theme }: SessionCheckPlaceholderProps) {
  * @author 목소연
  */
 function isPublicSessionRoute(pathname: string): boolean {
-  return pathname === ROUTES.splash;
+  return (
+    pathname === ROUTES.splash ||
+    /^\/share\/(?:recommendations|comparisons)\/[^/]+$/.test(pathname)
+  );
 }
 
 /**

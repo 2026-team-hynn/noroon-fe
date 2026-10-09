@@ -10,7 +10,10 @@ import type {
   ComparisonResponse,
 } from "@/src/types/comparison";
 import { apiFetch, hasApiBaseUrl } from "@/src/lib/api";
-import { createMockHousingCost, resolveSessionContractType } from "@/src/lib/mockHousing";
+import {
+  createMockHousingCost,
+  resolveSessionContractType,
+} from "@/src/lib/mockHousing";
 import type { ContractType } from "@/src/types/housing";
 import {
   MOCK_COMPARISON_CATEGORIES,
@@ -29,7 +32,9 @@ export async function getComparison(
   comparisonId: string,
 ): Promise<ComparisonResponse> {
   if (hasApiBaseUrl()) {
-    return apiFetch<ComparisonResponse>(`/comparisons/${comparisonId}`);
+    return apiFetch<ComparisonResponse>(`/comparisons/${comparisonId}`, {
+      cache: "no-store",
+    });
   }
 
   const regionCodes = parseMockComparisonRegionCodes(comparisonId);
@@ -38,12 +43,17 @@ export async function getComparison(
     : "monthly";
   const regions = getMockComparisonRegions(regionCodes).map((region) => ({
     ...region,
-    housing_cost: createMockHousingCost(region.housing_cost.value, contractType),
+    housing_cost: createMockHousingCost(
+      region.housing_cost.value,
+      contractType,
+    ),
   }));
 
   return {
     comparison_id: comparisonId,
     contract_type: contractType,
+    target_station: null,
+    expires_at: null,
     regions,
     category_top_regions: createMockCategoryTopRegions(regions),
     ai_summary: MOCK_COMPARISON_SUMMARY.join("\n"),
@@ -83,7 +93,9 @@ function parseMockComparisonRegionCodes(comparisonId: string): string[] {
     .filter(Boolean);
 }
 
-function getMockComparisonRegions(regionCodes: string[]): typeof MOCK_COMPARISON_REGIONS {
+function getMockComparisonRegions(
+  regionCodes: string[],
+): typeof MOCK_COMPARISON_REGIONS {
   if (regionCodes.length === 0) {
     return [];
   }
@@ -102,7 +114,8 @@ function createFallbackComparisonRegion(
   regionCode: string,
   index: number,
 ): (typeof MOCK_COMPARISON_REGIONS)[number] {
-  const fallbackRegion = MOCK_COMPARISON_REGIONS[index % MOCK_COMPARISON_REGIONS.length];
+  const fallbackRegion =
+    MOCK_COMPARISON_REGIONS[index % MOCK_COMPARISON_REGIONS.length];
   const scoreOffset = index * 2;
 
   return {

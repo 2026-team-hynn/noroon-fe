@@ -12,12 +12,14 @@ import DownloadIcon from "@/components/common/DownloadIcon";
 import ImageSaveDialog from "@/components/common/ImageSaveDialog";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
+import SharedResultErrorView from "@/components/common/SharedResultErrorView";
 import ShareIcon from "@/components/common/ShareIcon";
 import Tooltip from "@/components/common/Tooltip";
 import CustomLoadingView from "@/components/custom/CustomLoadingView";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
 import { createComparison, getComparison } from "@/src/apis/comparison";
 import IcErrorX from "@/src/assets/icon/ic_error_x.svg";
+import { hasApiBaseUrl } from "@/src/lib/api";
 import { COLORS } from "@/src/lib/colors";
 import {
   COMPARISON_METRICS,
@@ -29,8 +31,7 @@ import {
   type ImageSaveData,
 } from "@/src/lib/downloadElementAsImage";
 import { formatHousingCost, getHousingCostLabel } from "@/src/lib/housing";
-import { getOnboardingSetup } from "@/src/lib/onboarding";
-import { ROUTES } from "@/src/lib/routes";
+import { createComparisonShareRoute, ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import type {
   ComparisonCategory,
@@ -42,6 +43,7 @@ import type {
 
 export type CompareViewProps = {
   regionCount?: CompareRegionCount;
+  sharedResultId?: string;
 };
 
 const COMPARISON_CATEGORY_META: ComparisonCategory[] = [
@@ -84,20 +86,20 @@ const DEFAULT_COMPARISON_TARGET_STATION_NAME = "강남역";
  * @returns {JSX.Element}
  * @author 목소연
  */
-export default function CompareView({ regionCount = 3 }: CompareViewProps) {
+export default function CompareView({
+  regionCount = 3,
+  sharedResultId,
+}: CompareViewProps) {
   const router = useRouter();
   const captureRef = useRef<HTMLDivElement | null>(null);
   const [imageToSave, setImageToSave] = useState<ImageSaveData | null>(null);
   const [isSavingImage, setIsSavingImage] = useState(false);
   const [imageSaveError, setImageSaveError] = useState(false);
   const compareItems = useCompareItems((state) => state.items);
-  const hasCompareItemsHydrated = useCompareItems(
-    (state) => state.hasHydrated,
-  );
+  const hasCompareItemsHydrated = useCompareItems((state) => state.hasHydrated);
+  const sourceCompareItems = sharedResultId ? null : compareItems;
+  const isResultSourceReady = sharedResultId ? true : hasCompareItemsHydrated;
   const [reloadKey, setReloadKey] = useState(0);
-  const [targetStationName, setTargetStationName] = useState(
-    DEFAULT_COMPARISON_TARGET_STATION_NAME,
-  );
   const [status, setStatus] = useState<ComparisonPageStatus>({
     state: "loading",
     error: null,
@@ -105,32 +107,35 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   });
 
   useEffect(() => {
+    let active = true;
     const loadComparison = async () => {
-      if (!hasCompareItemsHydrated) {
+      if (!isResultSourceReady) {
         return;
       }
 
       try {
-        const storedSession = getStoredSession();
-        const regionCodes = compareItems.map((item) => item.id);
-
-        if (storedSession) {
-          getOnboardingSetup(storedSession.sessionId)
-            .then((setup) => {
-              setTargetStationName(
-                setup.target_station?.station_name ??
-                  DEFAULT_COMPARISON_TARGET_STATION_NAME,
-              );
-            })
-            .catch(() => undefined);
+        if (sharedResultId) {
+          const data = await getComparison(sharedResultId);
+          if (active) {
+            setStatus({
+              state: data.regions.length > 1 ? "success" : "empty",
+              error: null,
+              data,
+            });
+          }
+          return;
         }
 
+        const storedSession = getStoredSession();
+        const regionCodes = sourceCompareItems?.map((item) => item.id) ?? [];
+
         if (regionCodes.length < 2) {
-          setStatus({
-            state: "empty",
-            error: null,
-            data: createEmptyComparisonData(),
-          });
+          if (active)
+            setStatus({
+              state: "empty",
+              error: null,
+              data: createEmptyComparisonData(),
+            });
           return;
         }
 
@@ -138,29 +143,37 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
           session_id: storedSession?.sessionId,
           region_codes: regionCodes,
         });
-        const data = hydrateComparisonRegionLabels(
-          await getComparison(comparison.comparison_id),
-          compareItems,
-        );
+        const result = await getComparison(comparison.comparison_id);
+        const data = hasApiBaseUrl()
+          ? result
+          : hydrateComparisonRegionLabels(result, sourceCompareItems ?? []);
 
-        setStatus({
-          state: "success",
-          error: null,
-          data,
-        });
+        if (active)
+          setStatus({
+            state: "success",
+            error: null,
+            data,
+          });
       } catch (error) {
-        setStatus({
-          state: "error",
-          error: error instanceof Error ? error : new Error("Unknown error"),
-          data: null,
-        });
+        if (active)
+          setStatus({
+            state: "error",
+            error: error instanceof Error ? error : new Error("Unknown error"),
+            data: null,
+          });
       }
     };
 
-    loadComparison();
-  }, [compareItems, hasCompareItemsHydrated, reloadKey]);
+    void loadComparison();
+    return () => {
+      active = false;
+    };
+  }, [sourceCompareItems, isResultSourceReady, reloadKey, sharedResultId]);
 
   const regions = status.data?.regions ?? [];
+  const targetStationName =
+    status.data?.target_station?.station_name ??
+    DEFAULT_COMPARISON_TARGET_STATION_NAME;
   const metrics = useMemo(
     () =>
       COMPARISON_METRICS.map((metric) =>
@@ -176,21 +189,29 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
 
   const openRegionOnMap = (regionCode: string) => {
     router.push(
-      `${ROUTES.home}?region=${encodeURIComponent(regionCode)}&focus=region`,
+      getStoredSession()
+        ? `${ROUTES.home}?region=${encodeURIComponent(regionCode)}&focus=region`
+        : ROUTES.splash,
     );
   };
+  const goHome = () =>
+    router.push(getStoredSession() ? ROUTES.home : ROUTES.splash);
 
   const handleShare = async () => {
+    if (status.state !== "success") return;
+
     if (navigator.share) {
       await navigator.share({
         title: "노른 지역 비교",
         text: `${regions.map((region) => region.region_name).join(", ")} 비교 결과`,
-        url: window.location.href,
+        url: `${window.location.origin}${createComparisonShareRoute(status.data.comparison_id)}`,
       });
       return;
     }
 
-    await navigator.clipboard.writeText(window.location.href);
+    await navigator.clipboard.writeText(
+      `${window.location.origin}${createComparisonShareRoute(status.data.comparison_id)}`,
+    );
   };
 
   const handleDownloadImage = async () => {
@@ -228,6 +249,19 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
   }
 
   if (status.state === "error") {
+    if (sharedResultId) {
+      return (
+        <SharedResultErrorView
+          error={status.error}
+          onHome={goHome}
+          onRetry={() => {
+            setStatus({ state: "loading", data: null, error: null });
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      );
+    }
+
     return (
       <ComparisonStateView
         onRetry={() => {
@@ -295,8 +329,8 @@ export default function CompareView({ regionCount = 3 }: CompareViewProps) {
           <CompareActions
             canCompare={canCompare}
             onDownload={handleDownloadImage}
-            onBrowse={() => router.push(ROUTES.home)}
-            onHome={() => router.push(ROUTES.home)}
+            onBrowse={goHome}
+            onHome={goHome}
             onShare={handleShare}
           />
         </div>
@@ -455,11 +489,11 @@ function CategorySummary({ data }: CategorySummaryProps) {
 }
 
 interface AiSummaryProps {
-  summary: string;
+  summary: string | null;
 }
 
 function AiSummary({ summary }: AiSummaryProps) {
-  const paragraphs = summary.split("\n").filter(Boolean);
+  const paragraphs = summary?.split("\n").filter(Boolean) ?? [];
 
   return (
     <section aria-labelledby="ai-summary-title">
@@ -467,6 +501,7 @@ function AiSummary({ summary }: AiSummaryProps) {
         AI 비교 요약
       </h2>
       <div className="grid gap-2 text-gray-300 typo-body1-r-15">
+        {paragraphs.length === 0 && <p>비교 요약 정보가 없어요.</p>}
         {paragraphs.map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}
@@ -629,6 +664,8 @@ function createEmptyComparisonData(): NonNullable<
     category_top_regions: {},
     comparison_id: "empty",
     contract_type: "monthly",
+    target_station: null,
+    expires_at: null,
     regions: [],
   };
 }

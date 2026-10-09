@@ -5,6 +5,7 @@
  */
 
 import type { ContractType, HousingCost } from "@/src/types/housing";
+import type { OnboardingStation } from "@/src/types/onboarding";
 
 /**
  * 카테고리별 점수 항목
@@ -63,6 +64,8 @@ export interface RecommendationSummary {
 export interface RecommendationResponse {
   request_id: string;
   contractType: ContractType;
+  targetStation: OnboardingStation | null;
+  expiresAt: string | null;
   regions: RecommendationRegion[];
   summary: RecommendationSummary;
   total_count: number;
@@ -92,6 +95,8 @@ export interface RecommendationApiRegion {
 export interface RecommendationApiResponse {
   request_id: string;
   contract_type: ContractType;
+  target_station?: OnboardingStation | null;
+  expires_at?: string | null;
   session_id?: string;
   persona_type?: string;
   persona_title?: string;
