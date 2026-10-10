@@ -22,6 +22,7 @@ import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
+import SetupSummaryTag from "@/components/setup/SetupSummaryTag";
 import StationSearchResults from "@/components/setup/StationSearchResults";
 import ContractTypeSelector from "@/components/setup/ContractTypeSelector";
 import NumericAmountInput from "@/components/setup/NumericAmountInput";
@@ -120,10 +121,10 @@ const SETUP_EDIT_STEPS: SetupEditStepConfig[] = [
 ];
 
 const SUMMARY_STEP_KEYS: SetupEditStepKey[] = [
-  "maxCommuteMinutes",
-  "targetStation",
-  "housingBudget",
   "contractType",
+  "housingBudget",
+  "targetStation",
+  "maxCommuteMinutes",
 ];
 
 const DEFAULT_VALUES: SetupEditValues = {
@@ -209,7 +210,7 @@ function createSetupEditColorStyle(): SetupEditColorStyle {
     "--setup-edit-text": COLORS.common.black,
     "--setup-edit-muted": COLORS.gray[500],
     "--setup-edit-primary": COLORS.pri[700],
-    "--setup-edit-row-bg": COLORS.gray[50],
+    "--setup-edit-row-bg": COLORS.gray[100],
     "--setup-edit-row-hover": COLORS.gray[100],
     "--setup-edit-sheet-bg": COLORS.common.white,
     "--setup-edit-dim": createAlphaColor(COLORS.common.black, 0.6),
@@ -500,10 +501,8 @@ export default function SetupEditFlow({
                       >
                         {step.key === "targetStation" &&
                           values.targetStation && (
-                            <span className="flex -space-x-0.5">
-                              {values.targetStation.lines
-                                .slice(0, 2)
-                                .map((line) => (
+                            <span className="flex shrink-0 -space-x-0.5">
+                              {values.targetStation.lines.map((line) => (
                                   <StationTag
                                     className="[--station-tag-surface:var(--color-gray-100)]"
                                     key={`${values.targetStation?.station_id}-${line}`}
@@ -791,7 +790,11 @@ function DesktopSetupEditNumericSection({
   value,
 }: DesktopSetupEditNumericSectionProps) {
   return (
-    <section className="flex flex-col gap-6">
+    <section
+      className="flex scroll-mt-10 flex-col gap-6"
+      id={`setup-edit-question-${step.key}`}
+      tabIndex={-1}
+    >
       <DesktopSetupEditQuestionHeader step={step} />
       <div className="flex flex-col gap-3">
         <DesktopSetupEditPresetRow
@@ -839,7 +842,11 @@ function DesktopSetupEditStationSection({
   step,
 }: DesktopSetupEditStationSectionProps) {
   return (
-    <section className="flex flex-col gap-6">
+    <section
+      className="flex scroll-mt-10 flex-col gap-6"
+      id={`setup-edit-question-${step.key}`}
+      tabIndex={-1}
+    >
       <DesktopSetupEditQuestionHeader step={step} />
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
@@ -886,7 +893,7 @@ interface DesktopSetupEditQuestionHeaderProps {
  * @param {DesktopSetupEditQuestionHeaderProps} props - 질문 섹션 정보입니다.
  * @returns {JSX.Element} - 데스크탑 질문 제목과 설명입니다.
  * @example <DesktopSetupEditQuestionHeader step={SETUP_EDIT_STEPS[0]} />
- * @note 데스크탑 Figma 기준 head1_m_24와 body1_r_15를 적용합니다.
+ * @note 초기 설정과 동일하게 head2_m_20과 body1_r_15를 적용합니다.
  * @author 목소연
  */
 function DesktopSetupEditQuestionHeader({
@@ -894,7 +901,7 @@ function DesktopSetupEditQuestionHeader({
 }: DesktopSetupEditQuestionHeaderProps) {
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="typo-head1-m-24">{step.title}</h1>
+      <h1 className="typo-head2-m-20">{step.title}</h1>
       <p className="typo-body1-r-15 text-[var(--setup-edit-muted)]">
         {step.description}
       </p>
@@ -993,27 +1000,26 @@ function DesktopSetupEditSummaryPanel({
   return (
     <aside className="sticky top-10 flex w-[236px] shrink-0 flex-col gap-[60px] py-10">
       <div className="grid gap-0">
-        {SUMMARY_STEP_KEYS.slice()
-          .reverse()
-          .map((stepKey) => (
-            <DesktopSetupEditSummaryRow
-              key={stepKey}
-              label={getSetupEditStep(stepKey, values.contractType).label}
-              value={formatSummaryValue(stepKey, values)}
-            >
-              {stepKey === "targetStation" && values.targetStation && (
-                <span className="flex -space-x-0.5">
-                  {values.targetStation.lines.map((line) => (
-                    <StationTag
-                      className="[--station-tag-surface:var(--setup-edit-row-bg)]"
-                      key={`${values.targetStation?.station_id}-${line}`}
-                      line={line}
-                    />
-                  ))}
-                </span>
-              )}
-            </DesktopSetupEditSummaryRow>
-          ))}
+        {SUMMARY_STEP_KEYS.map((stepKey) => (
+          <DesktopSetupEditSummaryRow
+            stepKey={stepKey}
+            key={stepKey}
+            label={getSetupEditStep(stepKey, values.contractType).label}
+            value={formatSummaryValue(stepKey, values)}
+          >
+            {stepKey === "targetStation" && values.targetStation && (
+              <span className="flex shrink-0 -space-x-0.5">
+                {values.targetStation.lines.map((line) => (
+                  <StationTag
+                    className="[--station-tag-surface:var(--setup-edit-row-bg)]"
+                    key={`${values.targetStation?.station_id}-${line}`}
+                    line={line}
+                  />
+                ))}
+              </span>
+            )}
+          </DesktopSetupEditSummaryRow>
+        ))}
       </div>
       <Button
         className="w-full"
@@ -1032,6 +1038,7 @@ function DesktopSetupEditSummaryPanel({
 }
 
 interface DesktopSetupEditSummaryRowProps {
+  stepKey: SetupEditStepKey;
   label: string;
   value: string;
   children?: ReactNode;
@@ -1049,17 +1056,26 @@ interface DesktopSetupEditSummaryRowProps {
 function DesktopSetupEditSummaryRow({
   children,
   label,
+  stepKey,
   value,
 }: DesktopSetupEditSummaryRowProps) {
   return (
-    <div className="flex h-11 w-full items-center justify-between gap-4">
-      <span className="shrink-0 typo-body1-r-15 text-[var(--setup-edit-text)]">
+    <div data-setup-summary-row className="flex h-11 w-full min-w-0 items-center justify-between gap-2">
+      <span data-setup-summary-label className="shrink-0 typo-body1-r-15 text-[var(--setup-edit-text)]">
         {label}
       </span>
-      <span className="flex h-8 min-w-0 items-center justify-center gap-1 rounded bg-[var(--setup-edit-row-bg)] px-2 py-1 text-[var(--setup-edit-text)] typo-body1-r-15">
-        {children}
-        <span className="truncate">{value}</span>
-      </span>
+      <button
+        aria-label={`${label} 질문으로 이동`}
+        className="flex h-11 min-w-0 items-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pri-500"
+        onClick={() => {
+          const question = document.getElementById(`setup-edit-question-${stepKey}`);
+          question?.focus({ preventScroll: true });
+          question?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+        type="button"
+      >
+        <SetupSummaryTag value={value} leading={children} />
+      </button>
     </div>
   );
 }
@@ -1088,7 +1104,7 @@ function SetupEditSummaryRow({
 }: SetupEditSummaryRowProps) {
   return (
     <button
-      className="flex h-11 w-full items-center justify-between gap-4 px-4 text-left transition-colors hover:bg-[var(--setup-edit-row-hover)]"
+      className="flex h-11 w-full min-w-0 items-center justify-between gap-2 px-4 text-left transition-colors hover:bg-[var(--setup-edit-row-hover)]"
       onClick={onClick}
       type="button"
     >
