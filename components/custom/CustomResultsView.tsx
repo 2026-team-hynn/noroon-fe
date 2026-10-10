@@ -266,7 +266,7 @@ export default function CustomResultsView({
         <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center bg-gray-800 px-1">
           <BackButton className="text-white" onClick={() => router.back()} />
         </header>
-        <ListScrollArea className="flex-1 px-4">
+        <div className="scrollbar-hidden min-h-0 flex-1 overflow-y-auto px-4">
           <div className="flex flex-col gap-[52px] pb-7" ref={mobileCaptureRef}>
             <ResultHero mobile summary={summary} />
             <section className="flex flex-col gap-7">
@@ -299,7 +299,7 @@ export default function CustomResultsView({
               </div>
             </section>
           </div>
-        </ListScrollArea>
+        </div>
         <div className="sticky bottom-0 z-30 shrink-0 bg-gray-800 px-4 pt-2 pb-6">
           <ResultActions
             onDownload={handleDownloadImage}

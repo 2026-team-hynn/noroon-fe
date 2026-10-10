@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -50,7 +49,6 @@ interface RankingsViewProps {
  */
 export default function RankingsView({ state }: RankingsViewProps) {
   const router = useRouter();
-  const mobileScrollRef = useRef<HTMLDivElement>(null);
   const {
     center: mapCenter,
     centerUpdateKey: mapCenterUpdateKey,
@@ -167,32 +165,31 @@ export default function RankingsView({ state }: RankingsViewProps) {
   return (
     <main className="min-h-dvh bg-gray-800 desktop:min-h-[768px] desktop:min-w-[1024px] desktop:bg-white">
       <section className="desktop:hidden">
-        <div className="flex h-dvh flex-col overflow-hidden bg-gray-800 text-white">
-          <MobileHeader onBack={() => router.back()} />
+        <div className="flex min-h-dvh flex-col bg-gray-800 text-white">
+          <div className="sticky top-0 z-30 shrink-0 bg-gray-800">
+            <MobileHeader onBack={() => router.back()} />
+            <div className="px-4">
+              <h1 className="typo-head1-m-24 mb-4 text-pri-500">
+                서울 노른자 랭킹
+              </h1>
+              <RankingSearch
+                desktop={false}
+                isError={isError}
+                onClear={handleClearSearch}
+                onSubmit={handleSubmit}
+                query={query}
+                setQuery={setQuery}
+              />
+            </div>
+          </div>
 
-          <div className="flex min-h-0 flex-1 flex-col px-4 pb-8">
-            <h1 className="typo-head1-m-24 mb-4 shrink-0 text-pri-500">
-              서울 노른자 랭킹
-            </h1>
-            <RankingSearch
-              desktop={false}
-              isError={isError}
-              onClear={handleClearSearch}
-              onSubmit={handleSubmit}
-              query={query}
-              setQuery={setQuery}
-            />
-
+          <div className="flex flex-1 flex-col px-4 pb-8">
             {rankingStatus === "loading" ? (
               <LoadingMessage className="flex-1" />
             ) : isError ? (
               <ErrorMessage className="flex-1" theme="dark" />
             ) : (
-              <ListScrollArea
-                className="mt-5 flex-1"
-                contentClassName="flex flex-col gap-6 pb-16"
-                ref={mobileScrollRef}
-              >
+              <div className="mt-5 flex flex-col gap-6 pb-16">
                 {rankingRegions.map((region) => (
                   <RankingCard
                     key={region.region_code}
@@ -202,7 +199,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
                     theme="dark"
                   />
                 ))}
-              </ListScrollArea>
+              </div>
             )}
           </div>
 
@@ -210,7 +207,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
             <FloatingActionButton
               className="fixed right-4 bottom-6 z-20"
               onClick={() =>
-                mobileScrollRef.current?.scrollTo({
+                window.scrollTo({
                   top: 0,
                   behavior: "smooth",
                 })
