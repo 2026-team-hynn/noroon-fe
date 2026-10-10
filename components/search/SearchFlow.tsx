@@ -66,7 +66,7 @@ const SEARCH_SORT_TABS: TabBarItem[] = [
   },
   {
     label: "거주비순",
-    value: "rent",
+    value: "housing_cost",
   },
   {
     label: "기준 역순",
@@ -326,6 +326,7 @@ export default function SearchFlow() {
             onBackClick={() => router.back()}
             onSearchChange={(event) => handleKeywordChange(event.target.value)}
             onSearchClear={handleClear}
+            searchInputClassName="text-base!"
             searchPlaceholder="지역 명, 지하철 역"
             searchValue={keyword}
             variant="search"

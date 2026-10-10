@@ -7,7 +7,8 @@ import BottomSheet from "@/components/common/BottomSheet";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 
 interface MapRegion {
-  averageRent: string;
+  housingCost: string;
+  housingCostLabel: string;
   categoryScores: {
     traffic: number;
     convenience: number;
@@ -28,7 +29,8 @@ const CUSTOM_SETUP_EDIT_ROUTE = `${ROUTES.setupEdit}?next=${encodeURIComponent(
 
 const MAP_REGIONS: Record<string, MapRegion> = {
   myeongdong: {
-    averageRent: "100만 원",
+    housingCost: "100만 원",
+    housingCostLabel: "평균 월세",
     categoryScores: { traffic: 92, convenience: 96, safety: 82, noise: 71 },
     destinationLabel: "강남역까지",
     districtName: "중구",
@@ -38,7 +40,8 @@ const MAP_REGIONS: Record<string, MapRegion> = {
     travelTime: "52분",
   },
   suyu: {
-    averageRent: "100만 원",
+    housingCost: "100만 원",
+    housingCostLabel: "평균 월세",
     categoryScores: { traffic: 88, convenience: 83, safety: 79, noise: 84 },
     destinationLabel: "강남역까지",
     districtName: "강북구",
@@ -48,7 +51,8 @@ const MAP_REGIONS: Record<string, MapRegion> = {
     travelTime: "91분",
   },
   itaewon: {
-    averageRent: "100만 원",
+    housingCost: "100만 원",
+    housingCostLabel: "평균 월세",
     categoryScores: { traffic: 94, convenience: 89, safety: 91, noise: 87 },
     destinationLabel: "강남역까지",
     districtName: "용산구",

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { COLORS } from "@/src/lib/colors";
 import { ROUTES } from "@/src/lib/routes";
 import type {
   MapBoundary,
@@ -123,9 +124,11 @@ export function StaticRegionMapVisual({
       >
         {polygonPaths.map((path, index) => (
           <polygon
-            className="fill-pri-500/25 stroke-pri-700"
+            fill={COLORS.pri[500]}
+            fillOpacity={0.25}
             key={`${region.region_code}-${index}`}
             points={path}
+            stroke={COLORS.pri[700]}
             strokeLinejoin="round"
             strokeWidth={3}
           />

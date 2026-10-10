@@ -124,7 +124,8 @@ const COMPARE_BAR_PREVIEW_ITEMS = [
 ] as const;
 
 const REGION_CARD_PREVIEW_DATA = {
-  averageRent: "56만 원",
+  housingCost: "56만 원",
+  housingCostLabel: "평균 월세",
   categoryScores: {
     traffic: 43,
     convenience: 58,
@@ -800,8 +801,8 @@ export default function DevPage() {
             <ButtonStateRow title="PopupModal">
               <div className="flex w-full flex-wrap items-start gap-4">
                 <PopupModal
-                  deposit="1,000만원"
-                  period="6개월"
+                  budget="80만 원"
+                  contractType="monthly"
                   presentation="inline"
                   services={[
                     { service: "npay", href: "#" },

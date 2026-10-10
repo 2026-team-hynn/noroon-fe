@@ -1,5 +1,10 @@
+import type { ContractType, HousingCost } from "@/src/types/housing";
+
 export type RegionSearchSort =
-  "relevance" | "distance" | "rent" | "target_station_distance";
+  | "relevance"
+  | "distance"
+  | "housing_cost"
+  | "target_station_distance";
 
 export type TrendingRegionPeriod = "daily" | "weekly" | "monthly";
 
@@ -17,7 +22,7 @@ export interface RegionSearchItem {
   short_summary: string;
   center_lat: number;
   center_lng: number;
-  average_monthly_rent: number;
+  housing_cost: HousingCost;
   distance_km?: number;
   target_station_distance_km?: number;
   target_station_commute_minutes?: number;
@@ -27,6 +32,7 @@ export interface RegionSearchItem {
 export interface RegionSearchRequest {
   keyword: string;
   session_id?: string;
+  contract_type?: ContractType;
   lat?: number;
   lng?: number;
   sort?: RegionSearchSort;
@@ -36,6 +42,7 @@ export interface RegionSearchRequest {
 
 export interface RegionSearchResponse {
   keyword: string;
+  contract_type: ContractType;
   total_count: number;
   page: number;
   size: number;

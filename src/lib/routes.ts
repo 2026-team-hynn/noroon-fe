@@ -28,6 +28,16 @@ export function createRegionDetailRoute(regionId: string): string {
   return `/regions/${encodeURIComponent(regionId)}`;
 }
 
+/** Returns a public, read-only link to a saved recommendation. */
+export function createRecommendationShareRoute(requestId: string): string {
+  return `/share/recommendations/${encodeURIComponent(requestId)}`;
+}
+
+/** Returns a public, read-only link to a saved comparison. */
+export function createComparisonShareRoute(comparisonId: string): string {
+  return `/share/comparisons/${encodeURIComponent(comparisonId)}`;
+}
+
 export const ROUTE_DETAILS: RouteDetail[] = [
   {
     href: ROUTES.onboarding,

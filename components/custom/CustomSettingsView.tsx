@@ -149,7 +149,7 @@ interface PriorityPanelProps {
   draggedIndex: number | null;
   onDragEnd: () => void;
   onDragStart: (index: number) => void;
-  onDragSelect: (priority: string) => void;
+  onDragSelect: (priority: string | null) => void;
   onMove: (fromIndex: number, targetIndex: number) => void;
   onSelect: (priority: string) => void;
   priorities: readonly string[];
@@ -170,10 +170,8 @@ function PriorityPanel({
   const touchInteractionRef = useRef<{
     moved: boolean;
     pointerId: number;
-    priority: string;
     startY: number;
     targetIndex: number;
-    wasSelected: boolean;
   } | null>(null);
 
   const handlePriorityKeyDown = (
@@ -198,10 +196,8 @@ function PriorityPanel({
     touchInteractionRef.current = {
       moved: false,
       pointerId: event.pointerId,
-      priority,
       startY: event.clientY,
       targetIndex: index,
-      wasSelected: selectedPriority === priority,
     };
     onDragSelect(priority);
     onDragStart(index);
@@ -238,20 +234,14 @@ function PriorityPanel({
     }
 
     touchInteractionRef.current = null;
-    if (interaction.moved) {
-      onDragEnd();
-      return;
-    }
-
     onDragEnd();
-    if (interaction.wasSelected) {
-      onSelect(interaction.priority);
-    }
+    onDragSelect(null);
   };
 
   const handlePointerCancel = () => {
     touchInteractionRef.current = null;
     onDragEnd();
+    onDragSelect(null);
   };
 
   return (

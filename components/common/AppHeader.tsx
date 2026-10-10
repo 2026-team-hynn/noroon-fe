@@ -14,7 +14,9 @@ interface AppHeaderProps {
   ctaLabel?: string;
   searchValue?: string;
   searchPlaceholder?: string;
+  searchInputClassName?: string;
   className?: string;
+  showBackButton?: boolean;
   onBackClick?: () => void;
   onCtaClick?: () => void;
   onHomeMenuClick?: () => void;
@@ -110,7 +112,9 @@ export default function AppHeader({
   ctaLabel = "건너뛰기",
   searchValue = "",
   searchPlaceholder = "지역 명, 지하철 역",
+  searchInputClassName,
   className,
+  showBackButton = true,
   onBackClick,
   onCtaClick,
   onHomeMenuClick,
@@ -131,7 +135,7 @@ export default function AppHeader({
       )}
       style={appHeaderColorStyle}
     >
-      {variant === "none" && (
+      {variant === "none" && showBackButton && (
         <BackButton
           className="text-[var(--app-header-text)] hover:text-[var(--app-header-muted-hover)] active:text-[var(--app-header-muted-active)]"
           onClick={onBackClick}
@@ -183,6 +187,7 @@ export default function AppHeader({
           />
           <Search
             className="min-w-0 max-w-none flex-1"
+            inputClassName={searchInputClassName}
             onChange={onSearchChange}
             onClear={onSearchClear}
             placeholder={searchPlaceholder}

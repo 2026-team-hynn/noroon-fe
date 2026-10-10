@@ -22,7 +22,8 @@ type BottomSheetPresentation = "fixed" | "inline" | "contained";
 interface BottomSheetRegionData {
   regionName: string;
   districtName: string;
-  averageRent: string;
+  housingCost: string;
+  housingCostLabel: string;
   destinationLabel: string;
   travelTime: string;
   eggScore?: number;
@@ -560,7 +561,8 @@ function MapBottomSheetContent({
   region,
 }: MapBottomSheetContentProps) {
   const resolvedRegion = region ?? {
-    averageRent: "56만 원",
+    housingCost: "56만 원",
+    housingCostLabel: "평균 월세",
     categoryScores: {
       traffic: 43,
       convenience: 58,
@@ -591,7 +593,10 @@ function MapBottomSheetContent({
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <MapMetric label="평균 월세" value={resolvedRegion.averageRent} />
+        <MapMetric
+          label={resolvedRegion.housingCostLabel}
+          value={resolvedRegion.housingCost}
+        />
         <MapMetric
           label={resolvedRegion.destinationLabel}
           value={resolvedRegion.travelTime}

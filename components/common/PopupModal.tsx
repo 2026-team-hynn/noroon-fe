@@ -30,8 +30,8 @@ interface PopupModalBaseProps {
 
 interface EstatePopupModalProps extends PopupModalBaseProps {
   variant: "estate";
-  deposit: string;
-  period: string;
+  budget: string;
+  contractType: "jeonse" | "monthly";
 }
 
 interface MapPopupModalProps extends PopupModalBaseProps {
@@ -79,8 +79,8 @@ const SERVICE_CONFIG: Record<
  *   open={open}
  *   onClose={() => setOpen(false)}
  *   variant="estate"
- *   deposit="1,000만원"
- *   period="6개월"
+ *   budget="3.5억 원"
+ *   contractType="jeonse"
  *   services={[{ service: "npay", href: "/estate" }]}
  * />
  * @note 모바일에서는 300px, md 이상에서는 520px 너비로 표시합니다.
@@ -130,8 +130,8 @@ export default function PopupModal(props: PopupModalProps) {
       <div className="flex w-full flex-col items-start gap-9 px-3 pb-3 md:gap-5 md:px-4 md:pb-5">
         {props.variant === "estate" ? (
           <EstateContent
-            deposit={props.deposit}
-            period={props.period}
+            budget={props.budget}
+            contractType={props.contractType}
             titleId={titleId}
           />
         ) : (
@@ -166,18 +166,23 @@ export default function PopupModal(props: PopupModalProps) {
 }
 
 interface EstateContentProps {
-  deposit: string;
-  period: string;
+  budget: string;
+  contractType: "jeonse" | "monthly";
   titleId: string;
 }
 
-function EstateContent({ deposit, period, titleId }: EstateContentProps) {
+function EstateContent({ budget, contractType, titleId }: EstateContentProps) {
+  const costLabel = contractType === "jeonse" ? "전세" : "월세";
+  const budgetText = budget === "상관 없음"
+    ? `${costLabel} 예산에 상관없이,`
+    : `내가 입력한 ${costLabel} 예산 ${budget} 기준,`;
+
   return (
     <div className="flex w-full flex-col gap-3 px-2 md:px-0">
       <h2 className="typo-head3-m-18 text-black" id={titleId}>
-        내가 입력한 보증금 {deposit} 기준,
+        {budgetText}
         <br />
-        <span className="text-pri-600">최근 {period} 실거래 중간값</span>
+        <span className="text-pri-600">최근 {costLabel} 실거래 중간값</span>
         이에요.
       </h2>
       <p className="typo-caption1-r-11 text-gray-700 md:typo-body3-r-13">

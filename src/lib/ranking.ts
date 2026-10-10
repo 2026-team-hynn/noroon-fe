@@ -5,6 +5,7 @@
  */
 
 import { apiFetch, hasApiBaseUrl } from "@/src/lib/api";
+import { createMockHousingCost, resolveSessionContractType } from "@/src/lib/mockHousing";
 import type {
   RankingRegionItem,
   RankingsRequest,
@@ -74,7 +75,7 @@ const MOCK_RANKING_REGIONS: RankingRegionItem[] = [
     sigungu_code: "11740",
     sigungu_name: "강동구",
     score: 82,
-    average_monthly_rent: 56,
+    housing_cost: { contract_type: "monthly", value: 56, unit: "만원/월" },
     commute_minutes: 100,
     matched_subway_lines: ["5"],
     scores: { traffic: 43, convenience: 58, safety: 58, noise: 82 },
@@ -86,7 +87,7 @@ const MOCK_RANKING_REGIONS: RankingRegionItem[] = [
     sigungu_code: "11305",
     sigungu_name: "강북구",
     score: 80,
-    average_monthly_rent: 52,
+    housing_cost: { contract_type: "monthly", value: 52, unit: "만원/월" },
     commute_minutes: 98,
     matched_subway_lines: ["4"],
     scores: { traffic: 41, convenience: 56, safety: 54, noise: 80 },
@@ -98,7 +99,7 @@ const MOCK_RANKING_REGIONS: RankingRegionItem[] = [
     sigungu_code: "11215",
     sigungu_name: "광진구",
     score: 78,
-    average_monthly_rent: 68,
+    housing_cost: { contract_type: "monthly", value: 68, unit: "만원/월" },
     commute_minutes: 72,
     matched_subway_lines: ["2", "7", "신분당", "우이신설"],
     scores: { traffic: 61, convenience: 64, safety: 52, noise: 78 },
@@ -118,17 +119,20 @@ export async function getRankings(
   request: RankingsRequest = {},
 ): Promise<RankingsResponse> {
   if (!hasApiBaseUrl()) {
+    const contractType = resolveSessionContractType(request.session_id, request.contract_type);
     const rankings = filterMockRankingRegions(
       MOCK_RANKING_REGIONS,
       request.keyword,
       request.subway_line,
     ).map((region, index) => ({
       ...region,
+      housing_cost: createMockHousingCost(region.housing_cost.value, contractType),
       rank: index + 1,
     }));
 
     return {
       category: request.category ?? "overall",
+      contract_type: contractType,
       keyword: request.keyword,
       page: request.page ?? 1,
       rankings,

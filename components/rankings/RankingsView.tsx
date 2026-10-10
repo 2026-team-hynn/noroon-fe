@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -28,6 +27,7 @@ import {
   type MapCenter,
 } from "@/providers/MapViewportProvider";
 import { getRankings } from "@/src/lib/ranking";
+import { formatHousingCost, getHousingCostLabel } from "@/src/lib/housing";
 import { getHomeMapRegions } from "@/src/lib/regions";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
@@ -49,7 +49,6 @@ interface RankingsViewProps {
  */
 export default function RankingsView({ state }: RankingsViewProps) {
   const router = useRouter();
-  const mobileScrollRef = useRef<HTMLDivElement>(null);
   const {
     center: mapCenter,
     centerUpdateKey: mapCenterUpdateKey,
@@ -166,32 +165,31 @@ export default function RankingsView({ state }: RankingsViewProps) {
   return (
     <main className="min-h-dvh bg-gray-800 desktop:min-h-[768px] desktop:min-w-[1024px] desktop:bg-white">
       <section className="desktop:hidden">
-        <div className="flex h-dvh flex-col overflow-hidden bg-gray-800 text-white">
-          <MobileHeader onBack={() => router.back()} />
+        <div className="flex min-h-dvh flex-col bg-gray-800 text-white">
+          <div className="sticky top-0 z-30 shrink-0 bg-gray-800">
+            <MobileHeader onBack={() => router.back()} />
+            <div className="px-4">
+              <h1 className="typo-head1-m-24 mb-4 text-pri-500">
+                서울 노른자 랭킹
+              </h1>
+              <RankingSearch
+                desktop={false}
+                isError={isError}
+                onClear={handleClearSearch}
+                onSubmit={handleSubmit}
+                query={query}
+                setQuery={setQuery}
+              />
+            </div>
+          </div>
 
-          <div className="flex min-h-0 flex-1 flex-col px-4 pb-8">
-            <h1 className="typo-head1-m-24 mb-4 shrink-0 text-pri-500">
-              서울 노른자 랭킹
-            </h1>
-            <RankingSearch
-              desktop={false}
-              isError={isError}
-              onClear={handleClearSearch}
-              onSubmit={handleSubmit}
-              query={query}
-              setQuery={setQuery}
-            />
-
+          <div className="flex flex-1 flex-col px-4 pb-8">
             {rankingStatus === "loading" ? (
               <LoadingMessage className="flex-1" />
             ) : isError ? (
               <ErrorMessage className="flex-1" theme="dark" />
             ) : (
-              <ListScrollArea
-                className="mt-5 flex-1"
-                contentClassName="flex flex-col gap-6 pb-16"
-                ref={mobileScrollRef}
-              >
+              <div className="mt-5 flex flex-col gap-6 pb-16">
                 {rankingRegions.map((region) => (
                   <RankingCard
                     key={region.region_code}
@@ -201,7 +199,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
                     theme="dark"
                   />
                 ))}
-              </ListScrollArea>
+              </div>
             )}
           </div>
 
@@ -209,7 +207,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
             <FloatingActionButton
               className="fixed right-4 bottom-6 z-20"
               onClick={() =>
-                mobileScrollRef.current?.scrollTo({
+                window.scrollTo({
                   top: 0,
                   behavior: "smooth",
                 })
@@ -320,10 +318,19 @@ function RankingSearch({
   setQuery,
 }: RankingSearchProps) {
   return (
-    <form className="w-full shrink-0" onSubmit={onSubmit} role="search">
+    <form
+      className="w-full shrink-0"
+      onSubmit={(event) => {
+        onSubmit(event);
+        if (!desktop) event.currentTarget.querySelector("input")?.blur();
+      }}
+      role="search"
+    >
       <Search
         aria-label="지역구 또는 지하철 호선 검색"
         className="max-w-none"
+        enterKeyHint="search"
+        inputClassName={desktop ? undefined : "text-base!"}
         onChange={(event) => setQuery(event.target.value)}
         onClear={onClear}
         placeholder="지역구, 지하철 호선"
@@ -350,7 +357,8 @@ function RankingCard({
 }: RankingCardProps) {
   return (
     <RegionCard
-      averageRent={formatRentAmount(region.average_monthly_rent)}
+      housingCost={formatHousingCost(region.housing_cost, "데이터 없음")}
+      housingCostLabel={getHousingCostLabel(region.housing_cost.contract_type)}
       categoryScores={region.scores}
       className="!max-w-none"
       destinationLabel="수유역까지"
@@ -495,21 +503,6 @@ function formatCommuteMinutes(minutes: number): string {
   const restMinutes = minutes % 60;
 
   return restMinutes > 0 ? `${hours}시간 ${restMinutes}분` : `${hours}시간`;
-}
-
-/**
- * @function formatRentAmount
- *
- * @param {number | null} rent - 평균 월세 값입니다.
- * @returns {string} - 랭킹 카드에 표시할 평균 월세 문구입니다.
- * @example formatRentAmount(56)
- * @note 월세 값이 없으면 0으로 대체하지 않습니다.
- * @author 목소연
- */
-function formatRentAmount(rent: number | null): string {
-  return typeof rent === "number" && Number.isFinite(rent)
-    ? `${Math.round(rent)}만 원`
-    : "데이터 없음";
 }
 
 const SUBWAY_LINE_ALIAS_MAP: Record<string, string> = {

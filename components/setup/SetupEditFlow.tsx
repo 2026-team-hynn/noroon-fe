@@ -23,9 +23,12 @@ import PageError from "@/components/common/PageError";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
 import StationSearchResults from "@/components/setup/StationSearchResults";
+import ContractTypeSelector from "@/components/setup/ContractTypeSelector";
+import NumericAmountInput from "@/components/setup/NumericAmountInput";
 import IcChipDivider from "@/src/assets/icon/ic_chip_divider.svg";
 import { ApiError } from "@/src/lib/api";
 import { COLORS } from "@/src/lib/colors";
+import { formatHousingBudget } from "@/src/lib/housing";
 import {
   getOnboardingSetup,
   getStoredOnboardingDetail,
@@ -45,11 +48,11 @@ import type {
   OnboardingUpdateRequest,
   StationSearchResult,
 } from "@/src/types/onboarding";
+import type { ContractType } from "@/src/types/housing";
 
 type SetupEditStepKey =
-  | "depositBudget"
-  | "monthlyBudget"
-  | "residencePeriod"
+  | "contractType"
+  | "housingBudget"
   | "targetStation"
   | "maxCommuteMinutes";
 
@@ -61,9 +64,8 @@ interface SetupEditStepConfig {
 }
 
 interface SetupEditValues {
-  depositBudget: number | null;
-  monthlyBudget: number | null;
-  residencePeriod: number | null;
+  contractType: ContractType;
+  housingBudget: number | null;
   targetStation: StationSearchResult | null;
   maxCommuteMinutes: number | null;
   hasNoCommuteLimit: boolean;
@@ -91,22 +93,17 @@ interface BottomSheetSetupEditStyle extends CSSProperties {
 
 const SETUP_EDIT_STEPS: SetupEditStepConfig[] = [
   {
-    key: "depositBudget",
-    label: "보증금 예산",
-    title: "보증금은 최대 얼마까지 준비하실 수 있나요?",
-    description: "보증금이 높을수록 월세가 낮아지는 경향이 있어요.",
+    key: "contractType",
+    label: "주거 형태",
+    title: "어떤 주거 형태를 원하시나요?",
+    description:
+      "전세는 목돈을 맡기고, 월세는 매달 임대료를 지불하는 방식이에요.",
   },
   {
-    key: "monthlyBudget",
-    label: "월 주거비 예산",
-    title: "매달 주거비로 얼마까지 지출하실 수 있나요?",
-    description: "관리비와 월세를 함께 고려해 추천해드릴게요.",
-  },
-  {
-    key: "residencePeriod",
-    label: "예상 거주 기간",
-    title: "예상 거주 기간은 얼마인가요?",
-    description: "얼마나 오래 머무를지에 따라 조건을 다르게 볼 수 있어요.",
+    key: "housingBudget",
+    label: "월세 예산",
+    title: "매달 월세로 얼마까지 지출하실 수 있나요?",
+    description: "관리비는 일반적으로 4~10만원 정도 추가돼요.",
   },
   {
     key: "targetStation",
@@ -125,25 +122,23 @@ const SETUP_EDIT_STEPS: SetupEditStepConfig[] = [
 const SUMMARY_STEP_KEYS: SetupEditStepKey[] = [
   "maxCommuteMinutes",
   "targetStation",
-  "residencePeriod",
-  "monthlyBudget",
-  "depositBudget",
+  "housingBudget",
+  "contractType",
 ];
 
 const DEFAULT_VALUES: SetupEditValues = {
-  depositBudget: null,
-  monthlyBudget: null,
-  residencePeriod: null,
+  contractType: "monthly",
+  housingBudget: null,
   targetStation: null,
   maxCommuteMinutes: null,
   hasNoCommuteLimit: true,
 };
 
-const DEPOSIT_PRESETS: NumericStepPreset[] = [
-  { label: "+ 100만", amount: 100 },
-  { label: "+ 500만", amount: 500 },
-  { label: "+ 1,000만", amount: 1000 },
-  { label: "+ 5,000만", amount: 5000 },
+const JEONSE_PRESETS: NumericStepPreset[] = [
+  { label: "+ 1,000만", amount: 0.1 },
+  { label: "+ 5,000만", amount: 0.5 },
+  { label: "+ 1억", amount: 1 },
+  { label: "+ 3억", amount: 3 },
 ];
 
 const MONTHLY_PRESETS: NumericStepPreset[] = [
@@ -153,18 +148,33 @@ const MONTHLY_PRESETS: NumericStepPreset[] = [
   { label: "+ 50만", amount: 50 },
 ];
 
-const RESIDENCE_PRESETS: NumericStepPreset[] = [
-  { label: "+ 1개월", amount: 1 },
-  { label: "+ 6개월", amount: 6 },
-  { label: "+ 12개월", amount: 12 },
-  { label: "+ 24개월", amount: 24 },
-];
-
 const COMMUTE_PRESETS: NumericStepPreset[] = [
   { label: "+ 10분", amount: 10 },
   { label: "+ 30분", amount: 30 },
   { label: "+ 60분", amount: 60 },
 ];
+
+/** 계약 유형에 맞춰 수정 화면의 주거비 질문 문구를 반환합니다. */
+function resolveSetupEditStep(
+  step: SetupEditStepConfig,
+  contractType: ContractType,
+): SetupEditStepConfig {
+  if (step.key !== "housingBudget") return step;
+
+  return contractType === "jeonse"
+    ? {
+        ...step,
+        label: "전세 예산",
+        title: "전세 보증금은 얼마까지 준비할 수 있나요?",
+        description: "목돈이 부족하다면 전세자금대출을 활용해볼 수 있어요.",
+      }
+    : {
+        ...step,
+        label: "월세 예산",
+        title: "매달 월세로 얼마까지 지출하실 수 있나요?",
+        description: "관리비는 일반적으로 4~10만원 정도 추가돼요.",
+      };
+}
 
 /**
  * @function createAlphaColor
@@ -244,8 +254,11 @@ export default function SetupEditFlow({
   );
   const hydratedStationKeywordRef = useRef<string | null>(null);
   const activeStep = useMemo(
-    () => SETUP_EDIT_STEPS.find((step) => step.key === activeStepKey) ?? null,
-    [activeStepKey],
+    () => {
+      const step = SETUP_EDIT_STEPS.find((item) => item.key === activeStepKey);
+      return step ? resolveSetupEditStep(step, values.contractType) : null;
+    },
+    [activeStepKey, values.contractType],
   );
   const bottomSheetStyle: BottomSheetSetupEditStyle = {
     "--bottom-sheet-bg":
@@ -277,19 +290,21 @@ export default function SetupEditFlow({
         const newSession = await createGuestSession();
         const restoredRequest: OnboardingSaveRequest = {
           session_id: newSession.sessionId,
-          deposit_budget: previousSetup?.deposit_budget ?? undefined,
-          monthly_budget: previousSetup?.monthly_budget ?? undefined,
-          residence_period_months:
-            previousSetup?.residence_period_months ?? undefined,
-          target_station_id: previousSetup?.target_station?.station_id,
-          target_station_name: previousSetup?.target_station?.station_name,
-          max_commute_minutes: previousSetup?.max_commute_minutes,
+          contract_type: previousSetup?.contract_type ?? "monthly",
+          housing_budget: previousSetup?.housing_budget ?? 50,
+          target_station_id: previousSetup?.target_station?.station_id ?? null,
+          target_station_name: previousSetup?.target_station?.station_name ?? null,
+          max_commute_minutes: previousSetup?.max_commute_minutes ?? null,
         };
         await saveOnboardingSetup(restoredRequest);
         setStoredSession(newSession);
         resolvedSession = newSession;
         setup = getStoredOnboardingDetail(newSession.sessionId) ?? {
           session_id: newSession.sessionId,
+          contract_type: restoredRequest.contract_type,
+          housing_budget: restoredRequest.housing_budget,
+          housing_budget_unit:
+            restoredRequest.contract_type === "jeonse" ? "억원" : "만원/월",
           created_at: newSession.createdAt,
           updated_at: newSession.createdAt,
         };
@@ -474,7 +489,7 @@ export default function SetupEditFlow({
 
                 <div className="grid gap-0">
                   {SUMMARY_STEP_KEYS.map((stepKey) => {
-                    const step = getSetupEditStep(stepKey);
+                    const step = getSetupEditStep(stepKey, values.contractType);
 
                     return (
                       <SetupEditSummaryRow
@@ -655,68 +670,51 @@ function DesktopSetupEditFlow({
         ) : (
           <div className="flex w-full max-w-[940px] items-start justify-between gap-[100px]">
             <div className="flex min-w-0 flex-1 flex-col gap-[100px] py-10 pb-20">
+              <section
+                className="scroll-mt-10"
+                id="setup-edit-question-contractType"
+                tabIndex={-1}
+              >
+                <DesktopSetupEditQuestionHeader step={SETUP_EDIT_STEPS[0]} />
+                <ContractTypeSelector
+                  className="mt-6"
+                  onChange={(contractType) =>
+                    onValuesChange((currentValues) => ({
+                      ...currentValues,
+                      contractType,
+                      housingBudget: null,
+                    }))
+                  }
+                  value={values.contractType}
+                />
+              </section>
               <DesktopSetupEditNumericSection
-                onNoMatter={() => onNoMatter("depositBudget")}
+                onNoMatter={() => onNoMatter("housingBudget")}
                 onPresetClick={(amount) =>
                   onValuesChange((currentValues) =>
                     setNumericValue(
                       currentValues,
-                      "depositBudget",
-                      (currentValues.depositBudget ?? 0) + amount,
+                      "housingBudget",
+                      (currentValues.housingBudget ?? 0) + amount,
                     ),
                   )
                 }
                 onValueChange={(value) =>
                   onValuesChange((currentValues) =>
-                    setNumericValue(currentValues, "depositBudget", value),
+                    setNumericValue(currentValues, "housingBudget", value),
                   )
                 }
-                presets={DEPOSIT_PRESETS}
-                step={SETUP_EDIT_STEPS[0]}
-                suffix="만 원"
-                value={values.depositBudget ?? 0}
-              />
-              <DesktopSetupEditNumericSection
-                onNoMatter={() => onNoMatter("monthlyBudget")}
-                onPresetClick={(amount) =>
-                  onValuesChange((currentValues) =>
-                    setNumericValue(
-                      currentValues,
-                      "monthlyBudget",
-                      (currentValues.monthlyBudget ?? 0) + amount,
-                    ),
-                  )
+                presets={
+                  values.contractType === "jeonse"
+                    ? JEONSE_PRESETS
+                    : MONTHLY_PRESETS
                 }
-                onValueChange={(value) =>
-                  onValuesChange((currentValues) =>
-                    setNumericValue(currentValues, "monthlyBudget", value),
-                  )
-                }
-                presets={MONTHLY_PRESETS}
-                step={SETUP_EDIT_STEPS[1]}
-                suffix="만 원"
-                value={values.monthlyBudget ?? 0}
-              />
-              <DesktopSetupEditNumericSection
-                onNoMatter={() => onNoMatter("residencePeriod")}
-                onPresetClick={(amount) =>
-                  onValuesChange((currentValues) =>
-                    setNumericValue(
-                      currentValues,
-                      "residencePeriod",
-                      (currentValues.residencePeriod ?? 0) + amount,
-                    ),
-                  )
-                }
-                onValueChange={(value) =>
-                  onValuesChange((currentValues) =>
-                    setNumericValue(currentValues, "residencePeriod", value),
-                  )
-                }
-                presets={RESIDENCE_PRESETS}
-                step={SETUP_EDIT_STEPS[2]}
-                suffix="개월"
-                value={values.residencePeriod ?? 0}
+                step={resolveSetupEditStep(
+                  SETUP_EDIT_STEPS[1],
+                  values.contractType,
+                )}
+                suffix={values.contractType === "jeonse" ? "억 원" : "만 원"}
+                value={values.housingBudget ?? 0}
               />
               <DesktopSetupEditStationSection
                 keyword={stationKeyword}
@@ -725,7 +723,7 @@ function DesktopSetupEditFlow({
                 onStationSelect={onStationSelect}
                 results={stationResults}
                 selectedStation={values.targetStation}
-                step={SETUP_EDIT_STEPS[3]}
+                step={SETUP_EDIT_STEPS[2]}
               />
               <DesktopSetupEditNumericSection
                 onNoMatter={() => onNoMatter("maxCommuteMinutes")}
@@ -744,7 +742,7 @@ function DesktopSetupEditFlow({
                   )
                 }
                 presets={COMMUTE_PRESETS}
-                step={SETUP_EDIT_STEPS[4]}
+                step={SETUP_EDIT_STEPS[3]}
                 suffix="분"
                 value={
                   values.hasNoCommuteLimit ? 0 : (values.maxCommuteMinutes ?? 0)
@@ -769,7 +767,7 @@ interface DesktopSetupEditNumericSectionProps {
   step: SetupEditStepConfig;
   suffix: string;
   value: number;
-  onNoMatter: () => void;
+  onNoMatter?: () => void;
   onPresetClick: (amount: number) => void;
   onValueChange: (value: number) => void;
 }
@@ -801,18 +799,11 @@ function DesktopSetupEditNumericSection({
           onPresetClick={onPresetClick}
           presets={presets}
         />
-        <Input
+        <NumericAmountInput
           className="max-w-none"
-          idleIcon="none"
-          inputMode="numeric"
-          onChange={(event) =>
-            onValueChange(parseNumberInput(event.target.value))
-          }
-          onClear={() => onValueChange(0)}
-          placeholder="0"
-          state={value > 0 ? "fill" : "focus"}
+          onValueChange={onValueChange}
           suffix={suffix}
-          value={value > 0 ? value.toLocaleString("ko-KR") : ""}
+          value={value}
         />
       </div>
     </section>
@@ -913,7 +904,7 @@ function DesktopSetupEditQuestionHeader({
 
 interface DesktopSetupEditPresetRowProps {
   presets: NumericStepPreset[];
-  onNoMatter: () => void;
+  onNoMatter?: () => void;
   onPresetClick: (amount: number) => void;
 }
 
@@ -933,10 +924,14 @@ function DesktopSetupEditPresetRow({
 }: DesktopSetupEditPresetRowProps) {
   return (
     <div className="flex h-11 items-center gap-4">
-      <DesktopSetupEditNoMatterButton onClick={onNoMatter} />
-      <span aria-hidden="true" className="relative w-0 shrink-0 self-stretch">
-        <IcChipDivider className="absolute top-0 -left-[0.5px] h-full w-px" />
-      </span>
+      {onNoMatter && (
+        <>
+          <DesktopSetupEditNoMatterButton onClick={onNoMatter} />
+          <span aria-hidden="true" className="relative w-0 shrink-0 self-stretch">
+            <IcChipDivider className="absolute top-0 -left-[0.5px] h-full w-px" />
+          </span>
+        </>
+      )}
       <div className="flex gap-2">
         {presets.map((preset) => (
           <TagButton
@@ -1003,7 +998,7 @@ function DesktopSetupEditSummaryPanel({
           .map((stepKey) => (
             <DesktopSetupEditSummaryRow
               key={stepKey}
-              label={getSetupEditStep(stepKey).label}
+              label={getSetupEditStep(stepKey, values.contractType).label}
               value={formatSummaryValue(stepKey, values)}
             >
               {stepKey === "targetStation" && values.targetStation && (
@@ -1175,6 +1170,19 @@ function SetupEditStepPanel({
         />
       )}
 
+      {activeStepKey === "contractType" && (
+        <ContractTypeSelector
+          onChange={(contractType) =>
+            onValuesChange((currentValues) => ({
+              ...currentValues,
+              contractType,
+              housingBudget: null,
+            }))
+          }
+          value={values.contractType}
+        />
+      )}
+
       {activeStepKey === "targetStation" && (
         <StationSetupEditInput
           keyword={stationKeyword}
@@ -1186,16 +1194,18 @@ function SetupEditStepPanel({
       )}
 
       <div className="flex gap-2">
-        <Button
-          className="w-[91px]"
-          leftIcon={null}
-          onClick={onNoMatter}
-          rightIcon={null}
-          size="l"
-          variant="outline"
-        >
-          상관없음
-        </Button>
+        {activeStepKey !== "contractType" && (
+          <Button
+            className="w-[91px]"
+            leftIcon={null}
+            onClick={onNoMatter}
+            rightIcon={null}
+            size="l"
+            variant="outline"
+          >
+            상관없음
+          </Button>
+        )}
         <Button
           className="min-w-0 flex-1"
           leftIcon={null}
@@ -1248,18 +1258,11 @@ function NumericSetupEditInput({
           />
         ))}
       </div>
-      <Input
+      <NumericAmountInput
         className="max-w-none"
-        idleIcon="none"
-        inputMode="numeric"
-        onChange={(event) =>
-          onValueChange(parseNumberInput(event.target.value))
-        }
-        onClear={() => onValueChange(0)}
-        placeholder="0"
-        state={value > 0 ? "fill" : "focus"}
+        onValueChange={onValueChange}
         suffix={suffix}
-        value={value > 0 ? value.toLocaleString("ko-KR") : ""}
+        value={value}
       />
     </div>
   );
@@ -1324,8 +1327,14 @@ function StationSetupEditInput({
  * @note 정적인 step 목록에서 항상 존재하는 값만 조회합니다.
  * @author 목소연
  */
-function getSetupEditStep(key: SetupEditStepKey): SetupEditStepConfig {
-  return SETUP_EDIT_STEPS.find((step) => step.key === key)!;
+function getSetupEditStep(
+  key: SetupEditStepKey,
+  contractType: ContractType,
+): SetupEditStepConfig {
+  return resolveSetupEditStep(
+    SETUP_EDIT_STEPS.find((step) => step.key === key)!,
+    contractType,
+  );
 }
 
 /**
@@ -1350,9 +1359,8 @@ function createSetupEditValues(
     : null;
 
   return {
-    depositBudget: setup.deposit_budget ?? null,
-    monthlyBudget: setup.monthly_budget ?? null,
-    residencePeriod: setup.residence_period_months ?? null,
+    contractType: setup.contract_type,
+    housingBudget: setup.housing_budget,
     targetStation,
     maxCommuteMinutes: setup.max_commute_minutes ?? null,
     hasNoCommuteLimit: setup.max_commute_minutes === null,
@@ -1372,9 +1380,8 @@ function createOnboardingUpdateRequest(
   values: SetupEditValues,
 ): OnboardingUpdateRequest {
   return {
-    deposit_budget: getPositiveNumberOrNull(values.depositBudget),
-    monthly_budget: getPositiveNumberOrNull(values.monthlyBudget),
-    residence_period_months: getPositiveNumberOrNull(values.residencePeriod),
+    contract_type: values.contractType,
+    housing_budget: values.housingBudget,
     target_station_id: values.targetStation?.station_id ?? null,
     target_station_name: values.targetStation?.station_name ?? null,
     max_commute_minutes: values.hasNoCommuteLimit
@@ -1410,27 +1417,12 @@ function getNumericStep(
   key: SetupEditStepKey,
   values: SetupEditValues,
 ): { value: number; suffix: string; presets: NumericStepPreset[] } | null {
-  if (key === "depositBudget") {
+  if (key === "housingBudget") {
     return {
-      value: values.depositBudget ?? 0,
-      suffix: "만 원",
-      presets: DEPOSIT_PRESETS,
-    };
-  }
-
-  if (key === "monthlyBudget") {
-    return {
-      value: values.monthlyBudget ?? 0,
-      suffix: "만 원",
-      presets: MONTHLY_PRESETS,
-    };
-  }
-
-  if (key === "residencePeriod") {
-    return {
-      value: values.residencePeriod ?? 0,
-      suffix: "개월",
-      presets: RESIDENCE_PRESETS,
+      value: values.housingBudget ?? 0,
+      suffix: values.contractType === "jeonse" ? "억 원" : "만 원",
+      presets:
+        values.contractType === "jeonse" ? JEONSE_PRESETS : MONTHLY_PRESETS,
     };
   }
 
@@ -1463,16 +1455,16 @@ function setNumericValue(
 ): SetupEditValues {
   const normalizedValue = Math.max(value, 0);
 
-  if (key === "depositBudget") {
-    return { ...values, depositBudget: normalizedValue };
-  }
-
-  if (key === "monthlyBudget") {
-    return { ...values, monthlyBudget: normalizedValue };
-  }
-
-  if (key === "residencePeriod") {
-    return { ...values, residencePeriod: normalizedValue };
+  if (key === "housingBudget") {
+    return {
+      ...values,
+      housingBudget:
+        normalizedValue === 0
+          ? null
+          : values.contractType === "jeonse"
+          ? Math.round(normalizedValue * 10) / 10
+          : Math.round(normalizedValue),
+    };
   }
 
   if (key === "maxCommuteMinutes") {
@@ -1512,34 +1504,11 @@ function setNoMatterValue(
     };
   }
 
-  if (key === "depositBudget") {
-    return { ...values, depositBudget: null };
-  }
-
-  if (key === "monthlyBudget") {
-    return { ...values, monthlyBudget: null };
-  }
-
-  if (key === "residencePeriod") {
-    return { ...values, residencePeriod: null };
+  if (key === "housingBudget") {
+    return { ...values, housingBudget: null };
   }
 
   return values;
-}
-
-/**
- * @function parseNumberInput
- *
- * @param {string} value - 사용자가 입력한 숫자 문자열입니다.
- * @returns {number} - 콤마와 비숫자 문자를 제거한 숫자 값입니다.
- * @example parseNumberInput("5,000")
- * @note 숫자 입력 필드에서 단위 suffix와 별개로 값만 관리합니다.
- * @author 목소연
- */
-function parseNumberInput(value: string): number {
-  const normalizedValue = value.replace(/[^\d]/g, "");
-
-  return normalizedValue ? Number(normalizedValue) : 0;
 }
 
 /**
@@ -1556,22 +1525,12 @@ function formatSummaryValue(
   key: SetupEditStepKey,
   values: SetupEditValues,
 ): string {
-  if (key === "depositBudget") {
-    return values.depositBudget === null
-      ? "상관 없음"
-      : `${values.depositBudget.toLocaleString("ko-KR")}만 원`;
+  if (key === "contractType") {
+    return values.contractType === "jeonse" ? "전세" : "월세";
   }
 
-  if (key === "monthlyBudget") {
-    return values.monthlyBudget === null
-      ? "상관 없음"
-      : `${values.monthlyBudget.toLocaleString("ko-KR")}만 원`;
-  }
-
-  if (key === "residencePeriod") {
-    return values.residencePeriod === null
-      ? "상관 없음"
-      : `${values.residencePeriod.toLocaleString("ko-KR")}개월`;
+  if (key === "housingBudget") {
+    return formatHousingBudget(values.contractType, values.housingBudget);
   }
 
   if (key === "targetStation") {

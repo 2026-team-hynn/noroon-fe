@@ -68,14 +68,7 @@ const CURRENT_LOCATION_MARKER_Z_INDEX = 30;
 const SIGUNGU_BOUNDARY_Z_INDEX = 1;
 const SIGUNGU_LABEL_MARKER_Z_INDEX = 5;
 const REGION_BOUNDARY_Z_INDEX = 2;
-const DEFAULT_REGION_LABEL_MIN_ZOOM = 15;
-const SPARSE_REGION_LABEL_MIN_ZOOM = 14;
-const DENSE_REGION_LABEL_MIN_ZOOM = 16;
-const VERY_DENSE_REGION_LABEL_MIN_ZOOM = 17;
-const VERY_DENSE_SIGUNGU_REGION_COUNT = 60;
-const DENSE_SIGUNGU_REGION_COUNT = 24;
-const SPARSE_SIGUNGU_REGION_COUNT = 16;
-const SPARSE_REGION_MEDIAN_DISTANCE_KM = 0.8;
+const REGION_LABEL_MIN_ZOOM = 15;
 const LABEL_CENTER_GRID_SIZE = 16;
 const MAP_CENTER_EPSILON = 0.00005;
 const REGION_RENDER_BOUNDS_PADDING_RATIO = 0.35;
@@ -87,14 +80,12 @@ const geometryLabelCenterCache = new WeakMap<RegionGeometry, MapCenter>();
 interface RegionLabelMarker {
   isHovered: boolean;
   isSelected: boolean;
-  minZoom: number;
   marker: NaverMapMarker;
   polygon: NaverMapPolygon;
 }
 
 interface SigunguBoundaryOverlay {
   isHovered: boolean;
-  regionLabelMinZoom: number;
   marker: NaverMapMarker;
   polygon: NaverMapPolygon;
 }
@@ -186,11 +177,6 @@ export default function NaverMapCanvas({
   const lastViewportRef = useRef<{ center: MapCenter; zoom: number } | null>(
     null,
   );
-  const regionLabelMinZoomBySigungu = useMemo(
-    () => createRegionLabelMinZoomBySigungu(regions),
-    [regions],
-  );
-  const regionLabelMinZoomBySigunguRef = useRef(regionLabelMinZoomBySigungu);
   const regionsRef = useRef(regions);
   const selectedRegionCodeRef = useRef(selectedRegionCode);
   const [isMapReady, setIsMapReady] = useState(false);
@@ -217,10 +203,6 @@ export default function NaverMapCanvas({
   useEffect(() => {
     regionsRef.current = regions;
   }, [regions]);
-
-  useEffect(() => {
-    regionLabelMinZoomBySigunguRef.current = regionLabelMinZoomBySigungu;
-  }, [regionLabelMinZoomBySigungu]);
 
   useEffect(() => {
     selectedRegionCodeRef.current = selectedRegionCode;
@@ -301,7 +283,6 @@ export default function NaverMapCanvas({
         updateRenderableRegionCodes(
           map,
           regionsRef.current,
-          regionLabelMinZoomBySigunguRef.current,
           selectedRegionCodeRef.current,
           setRenderableRegionCodes,
         );
@@ -330,7 +311,6 @@ export default function NaverMapCanvas({
         updateRenderableRegionCodes(
           map,
           regionsRef.current,
-          regionLabelMinZoomBySigunguRef.current,
           selectedRegionCodeRef.current,
           setRenderableRegionCodes,
         );
@@ -413,11 +393,11 @@ export default function NaverMapCanvas({
 
       const polygon = new maps.Polygon({
         clickable: true,
-        fillColor: COLORS.pri[300],
+        fillColor: COLORS.secon[500],
         fillOpacity: DEFAULT_FILL_OPACITY,
         map: mapRef.current,
         paths: createNaverPolygonPaths(boundary.geometry, maps),
-        strokeColor: COLORS.pri[900],
+        strokeColor: COLORS.secon[500],
         strokeOpacity: DEFAULT_STROKE_OPACITY,
         strokeWeight: DEFAULT_STROKE_WEIGHT,
         zIndex: SIGUNGU_BOUNDARY_Z_INDEX,
@@ -437,9 +417,6 @@ export default function NaverMapCanvas({
       });
       const overlay: SigunguBoundaryOverlay = {
         isHovered: false,
-        regionLabelMinZoom:
-          regionLabelMinZoomBySigungu.get(boundary.properties.sigungu_code) ??
-          DEFAULT_REGION_LABEL_MIN_ZOOM,
         marker,
         polygon,
       };
@@ -480,24 +457,18 @@ export default function NaverMapCanvas({
           return;
         }
 
-        const targetZoom =
-          regionLabelMinZoomBySigunguRef.current.get(
-            boundary.properties.sigungu_code,
-          ) ?? DEFAULT_REGION_LABEL_MIN_ZOOM;
         const nextCenter = new maps.LatLng(labelCenter.lat, labelCenter.lng);
 
-        overlay.regionLabelMinZoom = targetZoom;
-
         if (mapRef.current.morph) {
-          mapRef.current.morph(nextCenter, targetZoom, {
+          mapRef.current.morph(nextCenter, REGION_LABEL_MIN_ZOOM, {
             duration: 500,
           });
         } else if (mapRef.current.panTo) {
           mapRef.current.panTo(nextCenter);
-          mapRef.current.setZoom(targetZoom, true);
+          mapRef.current.setZoom(REGION_LABEL_MIN_ZOOM, true);
         } else {
           mapRef.current.setCenter(nextCenter);
-          mapRef.current.setZoom(targetZoom, true);
+          mapRef.current.setZoom(REGION_LABEL_MIN_ZOOM, true);
         }
         updateSigunguBoundaryVisibility(
           mapRef.current,
@@ -533,7 +504,7 @@ export default function NaverMapCanvas({
         maps,
       );
     };
-  }, [isMapReady, regionLabelMinZoomBySigungu, sigunguBoundaries]);
+  }, [isMapReady, sigunguBoundaries]);
 
   useEffect(() => {
     if (!isMapReady || !mapRef.current) {
@@ -543,11 +514,10 @@ export default function NaverMapCanvas({
     updateRenderableRegionCodes(
       mapRef.current,
       regions,
-      regionLabelMinZoomBySigungu,
       selectedRegionCode,
       setRenderableRegionCodes,
     );
-  }, [isMapReady, regionLabelMinZoomBySigungu, regions, selectedRegionCode]);
+  }, [isMapReady, regions, selectedRegionCode]);
 
   useEffect(() => {
     const maps = getNaverMaps();
@@ -568,9 +538,6 @@ export default function NaverMapCanvas({
       }
 
       const isSelected = region.region_code === selectedRegionCode;
-      const minZoom =
-        regionLabelMinZoomBySigungu.get(region.sigungu_code) ??
-        DEFAULT_REGION_LABEL_MIN_ZOOM;
       const polygon = new maps.Polygon({
         clickable: true,
         fillColor: isSelected ? COLORS.pri[500] : COLORS.pri[300],
@@ -608,7 +575,6 @@ export default function NaverMapCanvas({
       const regionOverlay: RegionLabelMarker = {
         isHovered: false,
         isSelected,
-        minZoom,
         marker: regionMarker,
         polygon,
       };
@@ -629,9 +595,7 @@ export default function NaverMapCanvas({
         },
       );
 
-      if (
-        !shouldShowRegionLabel(mapRef.current.getZoom(), minZoom, isSelected)
-      ) {
+      if (!shouldShowRegionLabel(mapRef.current.getZoom(), isSelected)) {
         regionMarker.setMap(null);
       }
 
@@ -650,7 +614,6 @@ export default function NaverMapCanvas({
     clearRegionOverlays,
     isMapReady,
     onRegionSelect,
-    regionLabelMinZoomBySigungu,
     renderableRegionCodes,
     regions,
     selectedRegionCode,
@@ -1276,137 +1239,6 @@ function createSigunguLabelMarkerContent(
 }
 
 /**
- * @function createRegionLabelMinZoomBySigungu
- *
- * @param {MapRegionFeature[]} regions - 시군구 코드와 중심 좌표가 포함된 법정동 목록입니다.
- * @returns {Map<string, number>} - 시군구 코드별 법정동 라벨 최소 줌입니다.
- * @example createRegionLabelMinZoomBySigungu(regions)
- * @note 중복 법정동을 제거한 뒤 성긴 지역은 14, 일반 지역은 15, 조밀한 지역은 16, 최조밀 지역은 17로 분류합니다.
- * @author 목소연
- */
-function createRegionLabelMinZoomBySigungu(
-  regions: MapRegionFeature[],
-): Map<string, number> {
-  const regionsBySigungu = new Map<string, Map<string, MapRegionFeature>>();
-
-  regions.forEach((region) => {
-    const sigunguRegions =
-      regionsBySigungu.get(region.sigungu_code) ??
-      new Map<string, MapRegionFeature>();
-
-    sigunguRegions.set(region.region_code, region);
-    regionsBySigungu.set(region.sigungu_code, sigunguRegions);
-  });
-
-  return new Map(
-    Array.from(regionsBySigungu, ([sigunguCode, sigunguRegions]) => [
-      sigunguCode,
-      getRegionLabelMinZoom(Array.from(sigunguRegions.values())),
-    ]),
-  );
-}
-
-/**
- * @function getRegionLabelMinZoom
- *
- * @param {MapRegionFeature[]} regions - 한 시군구에 속한 법정동 목록입니다.
- * @returns {number} - 해당 시군구가 법정동 라벨로 전환되는 줌입니다.
- * @example getRegionLabelMinZoom(sigunguRegions)
- * @author 목소연
- */
-function getRegionLabelMinZoom(regions: MapRegionFeature[]): number {
-  const medianNearestDistance = getMedianNearestRegionDistance(regions);
-
-  if (regions.length >= VERY_DENSE_SIGUNGU_REGION_COUNT) {
-    return VERY_DENSE_REGION_LABEL_MIN_ZOOM;
-  }
-
-  if (regions.length >= DENSE_SIGUNGU_REGION_COUNT) {
-    return DENSE_REGION_LABEL_MIN_ZOOM;
-  }
-
-  if (
-    regions.length <= SPARSE_SIGUNGU_REGION_COUNT ||
-    medianNearestDistance >= SPARSE_REGION_MEDIAN_DISTANCE_KM
-  ) {
-    return SPARSE_REGION_LABEL_MIN_ZOOM;
-  }
-
-  return DEFAULT_REGION_LABEL_MIN_ZOOM;
-}
-
-/**
- * @function getMedianNearestRegionDistance
- *
- * @param {MapRegionFeature[]} regions - 거리 밀도를 계산할 법정동 목록입니다.
- * @returns {number} - 각 법정동의 최근접 중심 거리 중앙값(km)입니다.
- * @example getMedianNearestRegionDistance(sigunguRegions)
- * @author 목소연
- */
-function getMedianNearestRegionDistance(regions: MapRegionFeature[]): number {
-  if (regions.length < 2) {
-    return Number.POSITIVE_INFINITY;
-  }
-
-  const nearestDistances = regions
-    .map((region, regionIndex) =>
-      regions.reduce((nearestDistance, candidate, candidateIndex) => {
-        if (regionIndex === candidateIndex) {
-          return nearestDistance;
-        }
-
-        return Math.min(
-          nearestDistance,
-          getCoordinateDistanceKm(
-            region.center_lat,
-            region.center_lng,
-            candidate.center_lat,
-            candidate.center_lng,
-          ),
-        );
-      }, Number.POSITIVE_INFINITY),
-    )
-    .sort((previousDistance, nextDistance) => previousDistance - nextDistance);
-  const middleIndex = Math.floor(nearestDistances.length / 2);
-
-  return nearestDistances.length % 2 === 0
-    ? (nearestDistances[middleIndex - 1] + nearestDistances[middleIndex]) / 2
-    : nearestDistances[middleIndex];
-}
-
-/**
- * @function getCoordinateDistanceKm
- *
- * @param {number} startLat - 시작 위도입니다.
- * @param {number} startLng - 시작 경도입니다.
- * @param {number} endLat - 도착 위도입니다.
- * @param {number} endLng - 도착 경도입니다.
- * @returns {number} - 두 좌표 사이의 대권 거리(km)입니다.
- * @example getCoordinateDistanceKm(37.57, 126.98, 37.58, 126.99)
- * @author 목소연
- */
-function getCoordinateDistanceKm(
-  startLat: number,
-  startLng: number,
-  endLat: number,
-  endLng: number,
-): number {
-  const earthRadiusKm = 6371;
-  const toRadians = Math.PI / 180;
-  const latitudeDelta = (endLat - startLat) * toRadians;
-  const longitudeDelta = (endLng - startLng) * toRadians;
-  const startLatitude = startLat * toRadians;
-  const endLatitude = endLat * toRadians;
-  const haversine =
-    Math.sin(latitudeDelta / 2) ** 2 +
-    Math.cos(startLatitude) *
-      Math.cos(endLatitude) *
-      Math.sin(longitudeDelta / 2) ** 2;
-
-  return 2 * earthRadiusKm * Math.asin(Math.sqrt(haversine));
-}
-
-/**
  * @function updateRegionLabelMarkerVisibility
  *
  * @param {NaverMap} map - 현재 네이버 지도 인스턴스입니다.
@@ -1423,10 +1255,10 @@ function updateRegionLabelMarkerVisibility(
   const currentZoom = map.getZoom();
 
   markers.forEach((markerOverlay) => {
-    const { isSelected, marker, minZoom } = markerOverlay;
+    const { isSelected, marker } = markerOverlay;
 
     marker.setMap(
-      shouldShowRegionLabel(currentZoom, minZoom, isSelected) ? map : null,
+      shouldShowRegionLabel(currentZoom, isSelected) ? map : null,
     );
     updateRegionBoundaryOverlayStyle(markerOverlay);
   });
@@ -1475,10 +1307,7 @@ function updateSigunguBoundaryVisibility(
   const currentZoom = map.getZoom();
 
   overlays.forEach((overlay) => {
-    const shouldShow = shouldShowSigunguBoundary(
-      currentZoom,
-      overlay.regionLabelMinZoom,
-    );
+    const shouldShow = shouldShowSigunguBoundary(currentZoom);
 
     overlay.marker.setMap(shouldShow ? map : null);
     overlay.polygon.setMap(shouldShow ? map : null);
@@ -1515,14 +1344,12 @@ function updateSigunguBoundaryOverlayStyle(
 function updateRenderableRegionCodes(
   map: NaverMap,
   regions: MapRegionFeature[],
-  regionLabelMinZoomBySigungu: ReadonlyMap<string, number>,
   selectedRegionCode: string | undefined,
   setRenderableRegionCodes: Dispatch<SetStateAction<Set<string>>>,
 ): void {
   const nextRegionCodes = getRenderableRegionCodes(
     map,
     regions,
-    regionLabelMinZoomBySigungu,
     selectedRegionCode,
   );
 
@@ -1538,7 +1365,6 @@ function updateRenderableRegionCodes(
 function getRenderableRegionCodes(
   map: NaverMap,
   regions: MapRegionFeature[],
-  regionLabelMinZoomBySigungu: ReadonlyMap<string, number>,
   selectedRegionCode: string | undefined,
 ): Set<string> {
   const selectedRegionCodes = selectedRegionCode
@@ -1551,9 +1377,7 @@ function getRenderableRegionCodes(
   const visibleRegions = regions
     .filter(
       (region) =>
-        currentZoom >=
-          (regionLabelMinZoomBySigungu.get(region.sigungu_code) ??
-            DEFAULT_REGION_LABEL_MIN_ZOOM) &&
+        currentZoom >= REGION_LABEL_MIN_ZOOM &&
         isRegionCenterInBounds(region, paddedBounds),
     )
     .map((region) => ({
@@ -1692,36 +1516,27 @@ function isSameMapCenter(
  * @function shouldShowRegionLabel
  *
  * @param {number} zoom - 현재 지도 줌 레벨입니다.
- * @param {number} minZoom - 해당 시군구의 법정동 라벨 전환 줌입니다.
  * @param {boolean} isSelected - 선택된 지역 라벨 여부입니다.
  * @returns {boolean} - 라벨 마커 노출 여부입니다.
- * @example shouldShowRegionLabel(16, 15, false)
- * @note 기본 라벨은 시군구별 최소 배율 이상에서만 보여주고 선택 라벨은 항상 표시합니다.
+ * @example shouldShowRegionLabel(15, false)
+ * @note 기본 라벨은 공통 전환 줌 이상에서만 보여주고 선택 라벨은 항상 표시합니다.
  * @author 목소연
  */
-function shouldShowRegionLabel(
-  zoom: number,
-  minZoom: number,
-  isSelected: boolean,
-): boolean {
-  return isSelected || zoom >= minZoom;
+function shouldShowRegionLabel(zoom: number, isSelected: boolean): boolean {
+  return isSelected || zoom >= REGION_LABEL_MIN_ZOOM;
 }
 
 /**
  * @function shouldShowSigunguBoundary
  *
  * @param {number} zoom - 현재 지도 줌 레벨입니다.
- * @param {number} regionLabelMinZoom - 해당 시군구의 법정동 라벨 전환 줌입니다.
  * @returns {boolean} - 시군구 경계 노출 여부입니다.
- * @example shouldShowSigunguBoundary(14, 16)
+ * @example shouldShowSigunguBoundary(14)
  * @note 법정동 라벨이 표시되는 전환 줌부터 해당 시군구 라벨과 경계를 숨겨 두 라벨이 겹치지 않게 합니다.
  * @author 목소연
  */
-function shouldShowSigunguBoundary(
-  zoom: number,
-  regionLabelMinZoom: number,
-): boolean {
-  return zoom < regionLabelMinZoom;
+function shouldShowSigunguBoundary(zoom: number): boolean {
+  return zoom < REGION_LABEL_MIN_ZOOM;
 }
 
 /**

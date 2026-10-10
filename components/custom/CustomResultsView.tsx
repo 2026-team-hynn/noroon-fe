@@ -9,13 +9,18 @@ import { useRouter } from "next/navigation";
 import BackButton from "@/components/common/BackButton";
 import Button from "@/components/common/Button";
 import DownloadIcon from "@/components/common/DownloadIcon";
+import ImageSaveDialog from "@/components/common/ImageSaveDialog";
 import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import RegionCard from "@/components/common/RegionCard";
+import SharedResultErrorView from "@/components/common/SharedResultErrorView";
 import CustomLoadingView from "@/components/custom/CustomLoadingView";
 import ShareIcon from "@/components/common/ShareIcon";
-import { createRecommendation } from "@/src/apis/recommendation";
+import {
+  createRecommendation,
+  getRecommendation,
+} from "@/src/apis/recommendation";
 import CatImage from "@/src/assets/character/img_char_cat.png";
 import ChickenImage from "@/src/assets/character/img_char_chicken.png";
 import DeerImage from "@/src/assets/character/img_char_deer.png";
@@ -29,11 +34,22 @@ import TurtleImage from "@/src/assets/character/img_char_seaturtle.png";
 import SnailImage from "@/src/assets/character/img_char_snail.png";
 import TortoiseImage from "@/src/assets/character/img_char_tortoise.png";
 import { COLORS } from "@/src/lib/colors";
-import { downloadElementAsImage } from "@/src/lib/downloadElementAsImage";
+import { hasApiBaseUrl } from "@/src/lib/api";
+import {
+  downloadElementAsImage,
+  type ImageSaveData,
+} from "@/src/lib/downloadElementAsImage";
 import { getOnboardingSetup } from "@/src/lib/onboarding";
-import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
+import {
+  createRecommendationShareRoute,
+  createRegionDetailRoute,
+  ROUTES,
+} from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
-import type { OnboardingDetailResponse } from "@/src/types/onboarding";
+import type {
+  OnboardingDetailResponse,
+  OnboardingStation,
+} from "@/src/types/onboarding";
 import type {
   CategoryScoreKey,
   RecommendationRegion,
@@ -69,10 +85,17 @@ const PERSONA_CHARACTER_IMAGE_MAP: Record<string, StaticImageData> = {
  * @returns {JSX.Element} - 사용자 취향 기반 추천 동네 결과 화면입니다.
  * @author 송은지
  */
-export default function CustomResultsView() {
+export default function CustomResultsView({
+  sharedResultId,
+}: {
+  sharedResultId?: string;
+} = {}) {
   const router = useRouter();
   const desktopCaptureRef = useRef<HTMLDivElement | null>(null);
   const mobileCaptureRef = useRef<HTMLDivElement | null>(null);
+  const [imageToSave, setImageToSave] = useState<ImageSaveData | null>(null);
+  const [isSavingImage, setIsSavingImage] = useState(false);
+  const [imageSaveError, setImageSaveError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [onboardingSetup, setOnboardingSetup] =
     useState<OnboardingDetailResponse | null>(null);
@@ -85,13 +108,15 @@ export default function CustomResultsView() {
   useEffect(() => {
     let active = true;
 
-    const storedSession = getStoredSession();
-    const recommendationPromise = storedSession
-      ? createRecommendation({
-          priority_categories: getStoredCustomPriorityCategories(),
-          session_id: storedSession.sessionId,
-        })
-      : Promise.reject(new Error("온보딩 정보를 찾을 수 없습니다."));
+    const storedSession = sharedResultId ? null : getStoredSession();
+    const recommendationPromise = sharedResultId
+      ? getRecommendation(sharedResultId)
+      : storedSession
+        ? createRecommendation({
+            priority_categories: getStoredCustomPriorityCategories(),
+            session_id: storedSession.sessionId,
+          })
+        : Promise.reject(new Error("온보딩 정보를 찾을 수 없습니다."));
 
     recommendationPromise
       .then((data) => {
@@ -114,9 +139,11 @@ export default function CustomResultsView() {
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [reloadKey, sharedResultId]);
 
   useEffect(() => {
+    if (sharedResultId || hasApiBaseUrl()) return;
+
     let active = true;
     const storedSession = getStoredSession();
 
@@ -139,13 +166,16 @@ export default function CustomResultsView() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [sharedResultId]);
 
-  const goHome = () => router.push(ROUTES.home);
+  const goHome = () =>
+    router.push(getStoredSession() ? ROUTES.home : ROUTES.splash);
+  const goToProtectedRoute = (route: string) =>
+    router.push(getStoredSession() ? route : ROUTES.splash);
   const goDetail = (regionId: string) =>
-    router.push(createRegionDetailRoute(regionId), { scroll: true });
+    goToProtectedRoute(createRegionDetailRoute(regionId));
   const goMap = (regionId: string) =>
-    router.push(
+    goToProtectedRoute(
       `${ROUTES.home}?region=${encodeURIComponent(regionId)}&focus=region`,
     );
   const handleDownloadImage = async () => {
@@ -154,25 +184,34 @@ export default function CustomResultsView() {
         ? desktopCaptureRef.current
         : mobileCaptureRef.current;
 
-    if (!captureElement) {
+    if (!captureElement || isSavingImage) {
       return;
     }
 
+    setImageSaveError(false);
+    setIsSavingImage(true);
     try {
       await downloadElementAsImage({
         backgroundColor: COLORS.gray[800],
         element: captureElement,
         fileName: `noroon-custom-results-${createDownloadDateStamp()}.png`,
+        onMobileImageReady: setImageToSave,
+        padding: window.innerWidth >= 1024 ? 32 : 20,
       });
     } catch (error) {
       console.error("결과 화면 이미지 저장에 실패했습니다.", error);
+      setImageSaveError(true);
+    } finally {
+      setIsSavingImage(false);
     }
   };
   const handleShare = async () => {
+    if (status.state !== "success") return;
+
     const shareData = {
       title: "나만의 노른자 동네",
       text: "내 생활 조건에 맞는 추천 동네 결과를 확인해보세요.",
-      url: window.location.href,
+      url: `${window.location.origin}${createRecommendationShareRoute(status.data.request_id)}`,
     };
 
     if (navigator.share) {
@@ -188,6 +227,19 @@ export default function CustomResultsView() {
   }
 
   if (status.state === "error") {
+    if (sharedResultId) {
+      return (
+        <SharedResultErrorView
+          error={status.error}
+          onHome={goHome}
+          onRetry={() => {
+            setStatus({ state: "loading", data: null, error: null });
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      );
+    }
+
     return (
       <ResultStateView
         onRetry={() => {
@@ -204,7 +256,9 @@ export default function CustomResultsView() {
   }
 
   const { regions, summary } = status.data;
-  const targetStationLabel = createTargetStationLabel(onboardingSetup);
+  const targetStationLabel = createTargetStationLabel(
+    status.data.targetStation ?? onboardingSetup?.target_station ?? null,
+  );
 
   return (
     <main className="h-dvh overflow-hidden bg-gray-800 text-white desktop:min-w-[1024px]">
@@ -212,7 +266,7 @@ export default function CustomResultsView() {
         <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center bg-gray-800 px-1">
           <BackButton className="text-white" onClick={() => router.back()} />
         </header>
-        <ListScrollArea className="flex-1 px-4">
+        <div className="scrollbar-hidden min-h-0 flex-1 overflow-y-auto px-4">
           <div className="flex flex-col gap-[52px] pb-7" ref={mobileCaptureRef}>
             <ResultHero mobile summary={summary} />
             <section className="flex flex-col gap-7">
@@ -220,7 +274,8 @@ export default function CustomResultsView() {
               <div className="flex flex-col gap-6">
                 {regions.map((region) => (
                   <RegionCard
-                    averageRent={region.averageRent}
+                    housingCost={region.housingCost}
+                    housingCostLabel={region.housingCostLabel}
                     categoryScores={region.categoryScores}
                     className="!max-w-none"
                     destinationLabel={
@@ -244,7 +299,7 @@ export default function CustomResultsView() {
               </div>
             </section>
           </div>
-        </ListScrollArea>
+        </div>
         <div className="sticky bottom-0 z-30 shrink-0 bg-gray-800 px-4 pt-2 pb-6">
           <ResultActions
             onDownload={handleDownloadImage}
@@ -275,7 +330,8 @@ export default function CustomResultsView() {
                 <div className="flex w-full flex-col gap-6 desktop:gap-10">
                   {regions.map((region) => (
                     <RegionCard
-                      averageRent={region.averageRent}
+                      housingCost={region.housingCost}
+                      housingCostLabel={region.housingCostLabel}
                       categoryScores={region.categoryScores}
                       className="mx-auto"
                       destinationLabel={
@@ -313,6 +369,15 @@ export default function CustomResultsView() {
           </div>
         </div>
       </div>
+      <ImageSaveDialog
+        error={imageSaveError}
+        image={imageToSave}
+        loading={isSavingImage}
+        onClose={() => {
+          setImageToSave(null);
+          setImageSaveError(false);
+        }}
+      />
     </main>
   );
 }
@@ -362,16 +427,16 @@ function getRecommendationRegionCode(region: RecommendationRegion): string {
 /**
  * @function createTargetStationLabel
  *
- * @param {OnboardingDetailResponse | null} setup - 사용자의 초기 설정 정보입니다.
+ * @param {OnboardingStation | null} station - 결과 생성 당시의 기준역입니다.
  * @returns {string | null} - 추천 카드에 표시할 기준 역 라벨입니다.
- * @example createTargetStationLabel(setup)
- * @note 기준 역을 선택하지 않은 경우 추천 응답의 기본 라벨을 유지합니다.
+ * @example createTargetStationLabel({ station_id: "station_004", station_name: "수유역", lines: ["4"] })
+ * @note 저장된 결과에 기준역이 없으면 기존 카드 라벨을 유지합니다.
  * @author 목소연
  */
 function createTargetStationLabel(
-  setup: OnboardingDetailResponse | null,
+  station: OnboardingStation | null,
 ): string | null {
-  const stationName = setup?.target_station?.station_name;
+  const stationName = station?.station_name;
 
   if (!stationName) {
     return null;
@@ -496,6 +561,7 @@ function ResultHero({ mobile = false, summary }: ResultHeroProps) {
       <Image
         alt={summary.persona.imageAlt}
         className="size-[168px] object-contain"
+        data-export-overlay
         height={168}
         priority
         src={personaImage}

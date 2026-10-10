@@ -1,4 +1,5 @@
 import { apiFetch, hasApiBaseUrl } from "@/src/lib/api";
+import { createMockHousingCost, resolveSessionContractType } from "@/src/lib/mockHousing";
 import type {
   DeleteRecentRegionKeywordRequest,
   RecentRegionKeywordsRequest,
@@ -38,7 +39,7 @@ const MOCK_SEARCH_REGIONS: RegionSearchItem[] = [
     short_summary: "업무지 접근성과 생활 편의가 균형 잡힌 지역",
     center_lat: 37.5446,
     center_lng: 127.0557,
-    average_monthly_rent: 82,
+    housing_cost: { contract_type: "monthly", value: 82, unit: "만원/월" },
     distance_km: 4.1,
     target_station_distance_km: 3.2,
     target_station_commute_minutes: 18,
@@ -58,7 +59,7 @@ const MOCK_SEARCH_REGIONS: RegionSearchItem[] = [
     short_summary: "2호선과 대학가 생활 인프라를 함께 누리는 지역",
     center_lat: 37.5468,
     center_lng: 127.0718,
-    average_monthly_rent: 68,
+    housing_cost: { contract_type: "monthly", value: 68, unit: "만원/월" },
     distance_km: 6.2,
     target_station_distance_km: 4.3,
     target_station_commute_minutes: 24,
@@ -78,7 +79,7 @@ const MOCK_SEARCH_REGIONS: RegionSearchItem[] = [
     short_summary: "대형 상권과 환승 접근성이 좋은 지역",
     center_lat: 37.5112,
     center_lng: 127.0831,
-    average_monthly_rent: 92,
+    housing_cost: { contract_type: "monthly", value: 92, unit: "만원/월" },
     distance_km: 9.8,
     target_station_distance_km: 1.1,
     target_station_commute_minutes: 12,
@@ -98,7 +99,7 @@ const MOCK_SEARCH_REGIONS: RegionSearchItem[] = [
     short_summary: "도심 접근성과 골목 상권을 함께 갖춘 지역",
     center_lat: 37.5171,
     center_lng: 126.899,
-    average_monthly_rent: 70,
+    housing_cost: { contract_type: "monthly", value: 70, unit: "만원/월" },
     distance_km: 8.4,
     target_station_distance_km: 5.1,
     target_station_commute_minutes: 31,
@@ -118,7 +119,7 @@ const MOCK_SEARCH_REGIONS: RegionSearchItem[] = [
     short_summary: "문화생활과 교통 선택지가 풍부한 지역",
     center_lat: 37.5551,
     center_lng: 126.9238,
-    average_monthly_rent: 88,
+    housing_cost: { contract_type: "monthly", value: 88, unit: "만원/월" },
     distance_km: 7.7,
     target_station_distance_km: 2.9,
     target_station_commute_minutes: 22,
@@ -409,6 +410,7 @@ function createQueryString(request: object): string {
 function createMockRegionSearchResponse(
   request: RegionSearchRequest,
 ): RegionSearchResponse {
+  const contractType = resolveSessionContractType(request.session_id, request.contract_type);
   const keyword = request.keyword.trim();
   const page = request.page ?? DEFAULT_SEARCH_PAGE;
   const size = request.size ?? DEFAULT_SEARCH_SIZE;
@@ -422,11 +424,15 @@ function createMockRegionSearchResponse(
 
   return {
     keyword,
+    contract_type: contractType,
     total_count: sortedRegions.length,
     page,
     size,
     sort,
-    regions: sortedRegions.slice((page - 1) * size, page * size),
+    regions: sortedRegions.slice((page - 1) * size, page * size).map((region) => ({
+      ...region,
+      housing_cost: createMockHousingCost(region.housing_cost.value, contractType),
+    })),
   };
 }
 
@@ -467,7 +473,7 @@ function matchesRegionKeyword(
  * @param {RegionSearchItem[]} regions - 정렬할 mock 검색 결과입니다.
  * @param {RegionSearchRequest["sort"]} sort - 정렬 기준입니다.
  * @returns {RegionSearchItem[]} - 정렬된 mock 검색 결과입니다.
- * @example sortMockRegions(regions, "rent")
+ * @example sortMockRegions(regions, "housing_cost")
  * @note 백엔드 정렬 응답을 UI에서 확인하기 위한 mock 정렬입니다.
  * @author 목소연
  */
@@ -475,10 +481,11 @@ function sortMockRegions(
   regions: RegionSearchItem[],
   sort: RegionSearchRequest["sort"],
 ): RegionSearchItem[] {
-  if (sort === "rent") {
+  if (sort === "housing_cost") {
     return [...regions].sort(
       (firstRegion, secondRegion) =>
-        firstRegion.average_monthly_rent - secondRegion.average_monthly_rent,
+        (firstRegion.housing_cost.value ?? Number.MAX_SAFE_INTEGER) -
+        (secondRegion.housing_cost.value ?? Number.MAX_SAFE_INTEGER),
     );
   }
 

@@ -15,23 +15,26 @@ import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
 import StationSearchResults from "@/components/setup/StationSearchResults";
+import ContractTypeSelector from "@/components/setup/ContractTypeSelector";
+import NumericAmountInput from "@/components/setup/NumericAmountInput";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
 import { TooltipBubble } from "@/components/common/Tooltip";
 import IcChipDivider from "@/src/assets/icon/ic_chip_divider.svg";
 import { saveOnboardingSetup, searchStations } from "@/src/lib/onboarding";
 import { COLORS } from "@/src/lib/colors";
+import { formatHousingBudget } from "@/src/lib/housing";
 import { ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import type {
   OnboardingSaveRequest,
   StationSearchResult,
 } from "@/src/types/onboarding";
+import type { ContractType } from "@/src/types/housing";
 
 type SetupStepKey =
-  | "depositBudget"
-  | "monthlyBudget"
-  | "residencePeriod"
+  | "contractType"
+  | "housingBudget"
   | "targetStation"
   | "maxCommuteMinutes";
 
@@ -43,9 +46,8 @@ interface SetupStepConfig {
 }
 
 interface SetupValues {
-  depositBudget: number | null;
-  monthlyBudget: number | null;
-  residencePeriod: number | null;
+  contractType: ContractType | null;
+  housingBudget: number | null;
   targetStation: StationSearchResult | null;
   maxCommuteMinutes: number | null;
   hasNoCommuteLimit: boolean;
@@ -73,22 +75,17 @@ interface BottomSheetSetupStyle extends CSSProperties {
 
 const SETUP_STEPS: SetupStepConfig[] = [
   {
-    key: "depositBudget",
-    label: "보증금 예산",
-    title: "보증금은 최대 얼마까지 준비하실 수 있나요?",
-    description: "보증금이 높을수록 월세가 낮아지는 경향이 있어요.",
+    key: "contractType",
+    label: "주거 형태",
+    title: "어떤 주거 형태를 원하시나요?",
+    description:
+      "전세는 목돈을 맡기고, 월세는 매달 임대료를 지불하는 방식이에요.",
   },
   {
-    key: "monthlyBudget",
-    label: "월 주거비 예산",
-    title: "매달 주거비로 얼마까지 지출하실 수 있나요?",
-    description: "관리비와 월세를 함께 고려해 추천해드릴게요.",
-  },
-  {
-    key: "residencePeriod",
-    label: "예상 거주 기간",
-    title: "예상 거주 기간은 얼마인가요?",
-    description: "얼마나 오래 머무를지에 따라 조건을 다르게 볼 수 있어요.",
+    key: "housingBudget",
+    label: "주거비 예산",
+    title: "주거비 예산은 얼마인가요?",
+    description: "선택한 주거 형태에 맞춰 예산을 입력해주세요.",
   },
   {
     key: "targetStation",
@@ -105,19 +102,18 @@ const SETUP_STEPS: SetupStepConfig[] = [
 ];
 
 const INITIAL_VALUES: SetupValues = {
-  depositBudget: 2000,
-  monthlyBudget: 50,
-  residencePeriod: 24,
+  contractType: null,
+  housingBudget: null,
   targetStation: null,
   maxCommuteMinutes: 30,
   hasNoCommuteLimit: false,
 };
 
-const DEPOSIT_PRESETS: NumericStepPreset[] = [
-  { label: "+ 100만", amount: 100 },
-  { label: "+ 500만", amount: 500 },
-  { label: "+ 1,000만", amount: 1000 },
-  { label: "+ 5,000만", amount: 5000 },
+const JEONSE_PRESETS: NumericStepPreset[] = [
+  { label: "+ 1,000만", amount: 0.1 },
+  { label: "+ 5,000만", amount: 0.5 },
+  { label: "+ 1억", amount: 1 },
+  { label: "+ 3억", amount: 3 },
 ];
 
 const MONTHLY_PRESETS: NumericStepPreset[] = [
@@ -125,13 +121,6 @@ const MONTHLY_PRESETS: NumericStepPreset[] = [
   { label: "+ 5만", amount: 5 },
   { label: "+ 10만", amount: 10 },
   { label: "+ 50만", amount: 50 },
-];
-
-const RESIDENCE_PRESETS: NumericStepPreset[] = [
-  { label: "+ 1개월", amount: 1 },
-  { label: "+ 6개월", amount: 6 },
-  { label: "+ 12개월", amount: 12 },
-  { label: "+ 24개월", amount: 24 },
 ];
 
 const COMMUTE_PRESETS: NumericStepPreset[] = [
@@ -146,13 +135,38 @@ const STEP_INDEX_BY_KEY = SETUP_STEPS.reduce<Record<SetupStepKey, number>>(
     [step.key]: index,
   }),
   {
-    depositBudget: 0,
-    monthlyBudget: 0,
-    residencePeriod: 0,
+    contractType: 0,
+    housingBudget: 0,
     targetStation: 0,
     maxCommuteMinutes: 0,
   },
 );
+
+/** 계약 유형에 맞춰 주거비 질문 문구와 요약 라벨을 구성합니다. */
+function getSetupStepConfig(
+  step: SetupStepConfig,
+  contractType: ContractType | null,
+): SetupStepConfig {
+  if (step.key !== "housingBudget") {
+    return step;
+  }
+
+  if (contractType === "jeonse") {
+    return {
+      ...step,
+      label: "전세 예산",
+      title: "전세 보증금은 얼마까지 준비할 수 있나요?",
+      description: "목돈이 부족하다면 전세자금대출을 활용해볼 수 있어요.",
+    };
+  }
+
+  return {
+    ...step,
+    label: "월세 예산",
+    title: "매달 월세로 얼마까지 지출하실 수 있나요?",
+    description: "관리비는 일반적으로 4~10만원 정도 추가돼요.",
+  };
+}
 
 /**
  * @function joinClassNames
@@ -232,7 +246,7 @@ function createSetupColorStyle(): SetupColorStyle {
 export default function SetupFlow() {
   const router = useRouter();
   const [activeStepKey, setActiveStepKey] =
-    useState<SetupStepKey>("depositBudget");
+    useState<SetupStepKey>("contractType");
   const [maxReachedIndex, setMaxReachedIndex] = useState(0);
   const [values, setValues] = useState<SetupValues>(INITIAL_VALUES);
   const [stationKeyword, setStationKeyword] = useState("");
@@ -249,7 +263,10 @@ export default function SetupFlow() {
   const bottomSheetSetupStyle: BottomSheetSetupStyle = {
     "--bottom-sheet-bg": "var(--setup-sheet-bg)",
   };
-  const activeStep = SETUP_STEPS[STEP_INDEX_BY_KEY[activeStepKey]];
+  const activeStep = getSetupStepConfig(
+    SETUP_STEPS[STEP_INDEX_BY_KEY[activeStepKey]],
+    values.contractType,
+  );
   const activeStepIndex = STEP_INDEX_BY_KEY[activeStepKey];
 
   useEffect(() => {
@@ -280,7 +297,10 @@ export default function SetupFlow() {
   };
 
   const goToNextStep = () => {
-    const nextIndex = Math.min(activeStepIndex + 1, SETUP_STEPS.length - 1);
+    const nextIndex = Math.min(
+      Math.max(activeStepIndex + 1, maxReachedIndex),
+      SETUP_STEPS.length - 1,
+    );
 
     setMaxReachedIndex((currentIndex) => Math.max(currentIndex, nextIndex));
 
@@ -303,6 +323,10 @@ export default function SetupFlow() {
   };
 
   const saveSetup = async () => {
+    if (!values.contractType) {
+      return;
+    }
+
     const storedSession = getStoredSession();
     const request = createOnboardingSaveRequest(
       storedSession?.sessionId ?? "demo-session",
@@ -327,11 +351,14 @@ export default function SetupFlow() {
       <div className="relative h-dvh w-full overflow-hidden bg-[var(--setup-bg)] desktop:hidden">
         <AppHeader
           className="relative z-10"
-          onBackClick={() => router.back()}
+          showBackButton={false}
           variant="none"
         />
         <section className="relative z-10 flex flex-col gap-5">
-          <SetupProgressBar maxReachedIndex={maxReachedIndex} />
+          <SetupProgressBar
+            isComplete={isComplete}
+            maxReachedIndex={maxReachedIndex}
+          />
           <SetupSummary
             activeStepKey={activeStepKey}
             isComplete={isComplete}
@@ -385,7 +412,7 @@ export default function SetupFlow() {
               onValuesChange={setValues}
               onDirectInputInteract={() => setIsDirectInputTooltipVisible(false)}
               shouldShowDirectInputTooltip={
-                activeStepKey === "depositBudget" && isDirectInputTooltipVisible
+                activeStepKey === "housingBudget" && isDirectInputTooltipVisible
               }
               stationKeyword={stationKeyword}
               stationResults={stationResults}
@@ -399,6 +426,7 @@ export default function SetupFlow() {
           <CompleteActions
             isEditingAfterComplete={isEditingAfterComplete}
             isSaving={isSaving}
+            isValid={Boolean(values.contractType)}
             onSave={saveSetup}
           />
         )}
@@ -515,68 +543,40 @@ function DesktopSetupFlow({
     <section className="hidden min-h-dvh w-full bg-[var(--setup-bg)] desktop:flex desktop:justify-center">
       <div className="flex w-full max-w-[1280px] items-start justify-between gap-[100px] px-4">
         <div className="flex w-[655px] shrink-0 flex-col gap-[100px] py-10 pb-20">
-          <DesktopNumericSection
-            onNoMatter={() => onNoMatter("depositBudget")}
-            onPresetClick={(amount) =>
-              onValuesChange((currentValues) =>
-                setNumericValue(
-                  currentValues,
-                  "depositBudget",
-                  (currentValues.depositBudget ?? 0) + amount,
-                ),
-              )
+          <DesktopContractTypeSection
+            onChange={(contractType) =>
+              onValuesChange((currentValues) => ({
+                ...currentValues,
+                contractType,
+                housingBudget: null,
+              }))
             }
-            onValueChange={(value) =>
-              onValuesChange((currentValues) =>
-                setNumericValue(currentValues, "depositBudget", value),
-              )
-            }
-            presets={DEPOSIT_PRESETS}
-            step={SETUP_STEPS[0]}
-            suffix="만 원"
-            value={values.depositBudget ?? 0}
+            value={values.contractType}
           />
           <DesktopNumericSection
-            onNoMatter={() => onNoMatter("monthlyBudget")}
+            onNoMatter={() => onNoMatter("housingBudget")}
             onPresetClick={(amount) =>
               onValuesChange((currentValues) =>
                 setNumericValue(
                   currentValues,
-                  "monthlyBudget",
-                  (currentValues.monthlyBudget ?? 0) + amount,
+                  "housingBudget",
+                  (currentValues.housingBudget ?? 0) + amount,
                 ),
               )
             }
             onValueChange={(value) =>
               onValuesChange((currentValues) =>
-                setNumericValue(currentValues, "monthlyBudget", value),
+                setNumericValue(currentValues, "housingBudget", value),
               )
             }
-            presets={MONTHLY_PRESETS}
-            step={SETUP_STEPS[1]}
-            suffix="만 원"
-            value={values.monthlyBudget ?? 0}
-          />
-          <DesktopNumericSection
-            onNoMatter={() => onNoMatter("residencePeriod")}
-            onPresetClick={(amount) =>
-              onValuesChange((currentValues) =>
-                setNumericValue(
-                  currentValues,
-                  "residencePeriod",
-                  (currentValues.residencePeriod ?? 0) + amount,
-                ),
-              )
+            presets={
+              values.contractType === "jeonse"
+                ? JEONSE_PRESETS
+                : MONTHLY_PRESETS
             }
-            onValueChange={(value) =>
-              onValuesChange((currentValues) =>
-                setNumericValue(currentValues, "residencePeriod", value),
-              )
-            }
-            presets={RESIDENCE_PRESETS}
-            step={SETUP_STEPS[2]}
-            suffix="개월"
-            value={values.residencePeriod ?? 0}
+            step={getSetupStepConfig(SETUP_STEPS[1], values.contractType)}
+            suffix={values.contractType === "jeonse" ? "억 원" : "만 원"}
+            value={values.housingBudget ?? 0}
           />
           <DesktopStationSection
             keyword={stationKeyword}
@@ -585,7 +585,7 @@ function DesktopSetupFlow({
             onStationSelect={onStationSelect}
             results={stationResults}
             selectedStation={values.targetStation}
-            step={SETUP_STEPS[3]}
+            step={SETUP_STEPS[2]}
           />
           <DesktopNumericSection
             onNoMatter={() => onNoMatter("maxCommuteMinutes")}
@@ -604,7 +604,7 @@ function DesktopSetupFlow({
               )
             }
             presets={COMMUTE_PRESETS}
-            step={SETUP_STEPS[4]}
+            step={SETUP_STEPS[3]}
             suffix="분"
             value={
               values.hasNoCommuteLimit ? 0 : (values.maxCommuteMinutes ?? 0)
@@ -626,9 +626,29 @@ interface DesktopNumericSectionProps {
   step: SetupStepConfig;
   suffix: string;
   value: number;
-  onNoMatter: () => void;
+  onNoMatter?: () => void;
   onPresetClick: (amount: number) => void;
   onValueChange: (value: number) => void;
+}
+
+/** 데스크탑 주거 형태 질문과 선택 버튼을 표시합니다. */
+function DesktopContractTypeSection({
+  onChange,
+  value,
+}: {
+  value: ContractType | null;
+  onChange: (contractType: ContractType) => void;
+}) {
+  return (
+    <section
+      className="scroll-mt-10"
+      id="setup-question-contractType"
+      tabIndex={-1}
+    >
+      <DesktopQuestionHeader step={SETUP_STEPS[0]} />
+      <ContractTypeSelector className="mt-6" onChange={onChange} value={value} />
+    </section>
+  );
 }
 
 /**
@@ -662,18 +682,11 @@ function DesktopNumericSection({
           presets={presets}
           onPresetClick={onPresetClick}
         />
-        <Input
+        <NumericAmountInput
           className="max-w-none"
-          idleIcon="none"
-          inputMode="numeric"
-          onChange={(event) =>
-            onValueChange(parseNumberInput(event.target.value))
-          }
-          onClear={() => onValueChange(0)}
-          placeholder="0"
-          state={value > 0 ? "fill" : "focus"}
+          onValueChange={onValueChange}
           suffix={suffix}
-          value={value > 0 ? value.toLocaleString("ko-KR") : ""}
+          value={value}
         />
       </div>
     </section>
@@ -776,7 +789,7 @@ function DesktopQuestionHeader({ step }: DesktopQuestionHeaderProps) {
 
 interface DesktopPresetRowProps {
   presets: NumericStepPreset[];
-  onNoMatter: () => void;
+  onNoMatter?: () => void;
   onPresetClick: (amount: number) => void;
 }
 
@@ -796,10 +809,14 @@ function DesktopPresetRow({
 }: DesktopPresetRowProps) {
   return (
     <div className="flex h-11 items-center gap-4">
-      <DesktopNoMatterButton onClick={onNoMatter} />
-      <span aria-hidden="true" className="relative w-0 shrink-0 self-stretch">
-        <IcChipDivider className="absolute top-0 -left-[0.5px] h-full w-px" />
-      </span>
+      {onNoMatter && (
+        <>
+          <DesktopNoMatterButton onClick={onNoMatter} />
+          <span aria-hidden="true" className="relative w-0 shrink-0 self-stretch">
+            <IcChipDivider className="absolute top-0 -left-[0.5px] h-full w-px" />
+          </span>
+        </>
+      )}
       <div className="flex gap-2">
         {presets.map((preset) => (
           <TagButton
@@ -857,7 +874,10 @@ function DesktopSummaryPanel({
   return (
     <aside className="sticky top-10 flex w-[236px] shrink-0 flex-col gap-[60px] py-10">
       <div className="flex flex-col">
-        {SETUP_STEPS.map((step) => (
+        {SETUP_STEPS.map((rawStep) => {
+          const step = getSetupStepConfig(rawStep, values.contractType);
+
+          return (
           <div
             className="flex h-11 items-center justify-between gap-4 typo-body1-r-15"
             key={step.key}
@@ -876,11 +896,12 @@ function DesktopSummaryPanel({
               <SummaryValue isActive={false} step={step} values={values} />
             </button>
           </div>
-        ))}
+          );
+        })}
       </div>
       <Button
         className="w-full"
-        isDisabled={isSaving}
+        isDisabled={isSaving || !values.contractType}
         leftIcon={null}
         onClick={onSave}
         rightIcon={null}
@@ -895,27 +916,30 @@ function DesktopSummaryPanel({
 }
 
 interface SetupProgressBarProps {
+  isComplete: boolean;
   maxReachedIndex: number;
 }
 
 /**
  * @component SetupProgressBar
  *
- * @param {SetupProgressBarProps} props - 최대 도달 step 인덱스입니다.
+ * @param {SetupProgressBarProps} props - 완료 여부와 최대 도달 step 인덱스입니다.
  * @returns {JSX.Element} - 입력 진행 상태를 보여주는 progress bar입니다.
- * @example <SetupProgressBar maxReachedIndex={2} />
+ * @example <SetupProgressBar isComplete={false} maxReachedIndex={2} />
  * @note 수정으로 이전 step을 열어도 progress는 마지막 도달 단계에서 줄어들지 않습니다.
  * @author 목소연
  */
-function SetupProgressBar({ maxReachedIndex }: SetupProgressBarProps) {
-  const progressWidth = `${((maxReachedIndex + 1) / SETUP_STEPS.length) * 100}%`;
+function SetupProgressBar({ isComplete, maxReachedIndex }: SetupProgressBarProps) {
+  const progressWidth = isComplete
+    ? "100%"
+    : `${(maxReachedIndex / SETUP_STEPS.length) * 100}%`;
 
   return (
     <div className="px-4">
       <div className="h-2 w-full overflow-hidden rounded bg-[var(--setup-progress-track)]">
         <div
           className="h-full rounded bg-[var(--setup-progress-fill)] transition-[width] duration-300"
-          style={{ width: progressWidth }}
+          style={{ width: progressWidth, minWidth: 8 }}
         />
       </div>
     </div>
@@ -957,7 +981,10 @@ function SetupSummary({
 
   return (
     <div className="relative flex flex-col">
-      {visibleSteps.map((step) => (
+      {visibleSteps.map((rawStep) => {
+        const step = getSetupStepConfig(rawStep, values.contractType);
+
+        return (
         <button
           className="flex h-11 w-full items-center justify-between px-4 text-left typo-body1-r-15"
           key={step.key}
@@ -971,7 +998,8 @@ function SetupSummary({
             values={values}
           />
         </button>
-      ))}
+        );
+      })}
 
       {isComplete && showEditTooltip && (
         <div className="absolute right-4 top-[calc(100%-1px)]">
@@ -1106,6 +1134,19 @@ function SetupStepPanel({
         />
       )}
 
+      {activeStepKey === "contractType" && (
+        <ContractTypeSelector
+          onChange={(contractType) =>
+            onValuesChange((currentValues) => ({
+              ...currentValues,
+              contractType,
+              housingBudget: null,
+            }))
+          }
+          value={values.contractType}
+        />
+      )}
+
       {activeStepKey === "targetStation" && (
         <StationSetupInput
           keyword={stationKeyword}
@@ -1117,18 +1158,23 @@ function SetupStepPanel({
       )}
 
       <div className="flex gap-2">
-        <Button
-          className="w-[91px]"
-          leftIcon={null}
-          onClick={onNoMatter}
-          rightIcon={null}
-          size="l"
-          variant="outline"
-        >
-          상관없음
-        </Button>
+        {activeStepKey !== "contractType" && (
+          <Button
+            className="w-[91px]"
+            leftIcon={null}
+            onClick={onNoMatter}
+            rightIcon={null}
+            size="l"
+            variant="outline"
+          >
+            상관없음
+          </Button>
+        )}
         <Button
           className="min-w-0 flex-1"
+          isDisabled={
+            activeStepKey === "contractType" && values.contractType === null
+          }
           leftIcon={null}
           onClick={onNext}
           rightIcon={null}
@@ -1188,18 +1234,11 @@ function NumericSetupInput({
         onPointerDownCapture={onDirectInputInteract}
         onClickCapture={onDirectInputInteract}
       >
-        <Input
+        <NumericAmountInput
           onFocus={onDirectInputInteract}
-          idleIcon="none"
-          inputMode="numeric"
-          onChange={(event) =>
-            onValueChange(parseNumberInput(event.target.value))
-          }
-          onClear={() => onValueChange(0)}
-          placeholder="0"
-          state={value > 0 ? "fill" : "focus"}
+          onValueChange={onValueChange}
           suffix={suffix}
-          value={value > 0 ? value.toLocaleString("ko-KR") : ""}
+          value={value}
         />
         {shouldShowDirectInputTooltip && <SetupDirectInputTooltip />}
       </div>
@@ -1279,6 +1318,7 @@ function StationSetupInput({
 interface CompleteActionsProps {
   isEditingAfterComplete: boolean;
   isSaving: boolean;
+  isValid: boolean;
   onSave: () => void;
 }
 
@@ -1294,6 +1334,7 @@ interface CompleteActionsProps {
 function CompleteActions({
   isEditingAfterComplete,
   isSaving,
+  isValid,
   onSave,
 }: CompleteActionsProps) {
   return (
@@ -1305,7 +1346,7 @@ function CompleteActions({
     >
       <Button
         className="w-full"
-        isDisabled={isSaving}
+        isDisabled={isSaving || !isValid}
         leftIcon={null}
         onClick={onSave}
         rightIcon={null}
@@ -1361,27 +1402,12 @@ function getNumericStep(
   stepKey: SetupStepKey,
   values: SetupValues,
 ): NumericStepState | null {
-  if (stepKey === "depositBudget") {
+  if (stepKey === "housingBudget") {
     return {
-      presets: DEPOSIT_PRESETS,
-      suffix: "만 원",
-      value: values.depositBudget ?? 0,
-    };
-  }
-
-  if (stepKey === "monthlyBudget") {
-    return {
-      presets: MONTHLY_PRESETS,
-      suffix: "만 원",
-      value: values.monthlyBudget ?? 0,
-    };
-  }
-
-  if (stepKey === "residencePeriod") {
-    return {
-      presets: RESIDENCE_PRESETS,
-      suffix: "개월",
-      value: values.residencePeriod ?? 0,
+      presets:
+        values.contractType === "jeonse" ? JEONSE_PRESETS : MONTHLY_PRESETS,
+      suffix: values.contractType === "jeonse" ? "억 원" : "만 원",
+      value: values.housingBudget ?? 0,
     };
   }
 
@@ -1414,16 +1440,16 @@ function setNumericValue(
 ): SetupValues {
   const normalizedValue = Math.max(value, 0);
 
-  if (stepKey === "depositBudget") {
-    return { ...values, depositBudget: normalizedValue };
-  }
-
-  if (stepKey === "monthlyBudget") {
-    return { ...values, monthlyBudget: normalizedValue };
-  }
-
-  if (stepKey === "residencePeriod") {
-    return { ...values, residencePeriod: normalizedValue };
+  if (stepKey === "housingBudget") {
+    return {
+      ...values,
+      housingBudget:
+        normalizedValue === 0
+          ? null
+          : values.contractType === "jeonse"
+          ? Math.round(normalizedValue * 10) / 10
+          : Math.round(normalizedValue),
+    };
   }
 
   if (stepKey === "maxCommuteMinutes") {
@@ -1466,22 +1492,11 @@ function handleNoMatter(
       };
     }
 
-    return setNumericValue(currentValues, stepKey, 0);
+    return stepKey === "housingBudget"
+      ? { ...currentValues, housingBudget: null }
+      : setNumericValue(currentValues, stepKey, 0);
   });
   onDone();
-}
-
-/**
- * @function parseNumberInput
- *
- * @param {string} value - input에 표시된 문자열입니다.
- * @returns {number} - 숫자만 추출한 값입니다.
- * @example parseNumberInput("5,000")
- * @note 콤마가 포함된 숫자 입력을 공통 Input value에 사용할 수 있게 보정합니다.
- * @author 목소연
- */
-function parseNumberInput(value: string): number {
-  return Number(value.replace(/\D/g, "")) || 0;
 }
 
 /**
@@ -1498,22 +1513,16 @@ function formatSummaryValue(
   stepKey: SetupStepKey,
   values: SetupValues,
 ): string {
-  if (stepKey === "depositBudget") {
-    return values.depositBudget
-      ? `${values.depositBudget.toLocaleString("ko-KR")}만 원`
-      : "상관 없음";
+  if (stepKey === "contractType") {
+    if (values.contractType === "jeonse") return "전세";
+    if (values.contractType === "monthly") return "월세";
+    return "선택 전";
   }
 
-  if (stepKey === "monthlyBudget") {
-    return values.monthlyBudget
-      ? `${values.monthlyBudget.toLocaleString("ko-KR")}만 원`
-      : "상관 없음";
-  }
-
-  if (stepKey === "residencePeriod") {
-    return values.residencePeriod
-      ? `${values.residencePeriod} 개월`
-      : "상관 없음";
+  if (stepKey === "housingBudget") {
+    return values.contractType
+      ? formatHousingBudget(values.contractType, values.housingBudget)
+      : "선택 전";
   }
 
   if (stepKey === "targetStation") {
@@ -1541,18 +1550,19 @@ function createOnboardingSaveRequest(
   sessionId: string,
   values: SetupValues,
 ): OnboardingSaveRequest {
+  if (!values.contractType) {
+    throw new Error("주거 형태를 선택해주세요.");
+  }
+
   return {
     session_id: sessionId,
-    deposit_budget: getPositiveNumberOrUndefined(values.depositBudget),
-    monthly_budget: getPositiveNumberOrUndefined(values.monthlyBudget),
-    residence_period_months: getPositiveNumberOrUndefined(
-      values.residencePeriod,
-    ),
-    target_station_id: values.targetStation?.station_id,
-    target_station_name: values.targetStation?.station_name,
+    contract_type: values.contractType,
+    housing_budget: values.housingBudget,
+    target_station_id: values.targetStation?.station_id ?? null,
+    target_station_name: values.targetStation?.station_name ?? null,
     max_commute_minutes: values.hasNoCommuteLimit
-      ? undefined
-      : getPositiveNumberOrUndefined(values.maxCommuteMinutes),
+      ? null
+      : (getPositiveNumberOrUndefined(values.maxCommuteMinutes) ?? null),
   };
 }
 

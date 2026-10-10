@@ -53,6 +53,7 @@ import {
   getRegionDetail,
 } from "@/src/lib/regions";
 import { MEDIA_QUERIES } from "@/src/lib/responsive";
+import { getHousingCostLabel } from "@/src/lib/housing";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { clearStoredSession, getStoredSession } from "@/src/lib/session";
 import type { NaverMapFitBoundsOptions } from "@/src/types/naver-map";
@@ -61,8 +62,8 @@ import type {
   MapRegionFeature,
   RegionDetailResponse,
   RegionNearbyStation,
-  RegionRentByHousingType,
 } from "@/src/types/region";
+import type { HousingCostByHousingType } from "@/src/types/housing";
 
 interface HomeColorStyle extends CSSProperties {
   "--home-bg": string;
@@ -76,6 +77,7 @@ interface HomeFlowProps {
 }
 
 const COMPARE_LIMIT_TOAST_DURATION_MS = TOAST_DURATION_MS;
+const CACHE_CLEAR_REDIRECT_DELAY_MS = 2000;
 const CUSTOM_SETUP_EDIT_ROUTE = `${ROUTES.setupEdit}?next=${encodeURIComponent(
   ROUTES.customSettings,
 )}`;
@@ -101,16 +103,6 @@ const HOUSING_TYPE_LABEL: Record<string, HousingType> = {
   officetel: "오피스텔",
   apartment: "아파트",
 };
-const SEOUL_AVERAGE_MONTHLY_RENT_BY_HOUSING: Record<HousingType, number> = {
-  연립다세대: 67,
-  오피스텔: 74,
-  아파트: 105,
-};
-const FALLBACK_RENT_RATIO_BY_HOUSING: Record<HousingType, number> = {
-  연립다세대: 1,
-  오피스텔: 1.2,
-  아파트: 1.65,
-};
 
 type HousingType = (typeof HOUSING_TYPES)[number];
 
@@ -122,7 +114,7 @@ interface HomeRentDistribution {
 
 interface HomeRentByHousingState {
   regionCode: string;
-  items: RegionRentByHousingType[];
+  items: HousingCostByHousingType[];
 }
 
 interface HomeRegionDetailState {
@@ -283,7 +275,7 @@ function getFiniteNumber(
  *
  * @param {number | null | undefined} value - API 또는 mock에서 받은 숫자 값입니다.
  * @returns {number | null} - 유효한 숫자 또는 null입니다.
- * @example getNullableFiniteNumber(region.average_monthly_rent)
+ * @example getNullableFiniteNumber(region.housing_cost.value)
  * @note 월세가 없는 지역을 0만 원으로 표시하지 않기 위해 사용합니다.
  * @author 목소연
  */
@@ -482,15 +474,15 @@ export default function HomeFlow({
   };
 
   const handleMobileCacheClearClick = () => {
-    clearStoredSession();
+    clearStoredSession(false);
     setIsMobileSideMenuOpen(false);
     setCacheToastKey((key) => key + 1);
     setIsCacheToastVisible(true);
     if (cacheToastTimer.current !== null) clearTimeout(cacheToastTimer.current);
-    cacheToastTimer.current = setTimeout(
-      () => setIsCacheToastVisible(false),
-      TOAST_DURATION_MS,
-    );
+    cacheToastTimer.current = setTimeout(() => {
+      setIsCacheToastVisible(false);
+      router.replace(ROUTES.splash);
+    }, CACHE_CLEAR_REDIRECT_DELAY_MS);
   };
 
   return (
@@ -1090,19 +1082,14 @@ function HomeSidePanelRegionSummary({
   const { regionDetail, commuteStationName, commuteMinutes } =
     useHomeRegionDetail(region.region_code);
   const rentByHousingType =
-    regionDetail?.rent_by_housing_type ??
-    (rentByHousingState?.regionCode === region.region_code
+    rentByHousingState?.regionCode === region.region_code
       ? rentByHousingState.items
-      : null);
+      : (regionDetail?.housing_cost_by_housing_type ?? null);
   const regionScore = getFiniteNumber(regionDetail?.score ?? region.score, 0);
-  const regionAverageMonthlyRent = getNullableFiniteNumber(
-    regionDetail?.average_monthly_rent ?? region.average_monthly_rent,
-  );
+  const contractType =
+    regionDetail?.housing_cost.contract_type ?? region.housing_cost.contract_type;
   const nearbyStation = regionDetail?.nearby_stations[0] ?? null;
-  const rentDistributions = getHomeRentDistributions(
-    regionAverageMonthlyRent,
-    rentByHousingType,
-  );
+  const rentDistributions = getHomeRentDistributions(rentByHousingType);
   const selectedRentDistribution = rentDistributions[selectedHousingType];
 
   useEffect(() => {
@@ -1113,12 +1100,13 @@ function HomeSidePanelRegionSummary({
         const response = await getRegionAnalysis({
           region_code: region.region_code,
           category: "housing",
+          session_id: getStoredSession()?.sessionId,
         });
 
         if (!shouldIgnore) {
           setRentByHousingState({
             regionCode: region.region_code,
-            items: response.rent_by_housing_type ?? [],
+            items: response.housing_cost_by_housing_type ?? [],
           });
         }
       } catch {
@@ -1176,7 +1164,9 @@ function HomeSidePanelRegionSummary({
         <div className="h-px w-full bg-gray-200" />
 
         <section className="flex flex-col gap-4">
-          <h3 className="text-black typo-body1-r-15">평균 월세</h3>
+          <h3 className="text-black typo-body1-r-15">
+            {getHousingCostLabel(contractType)}
+          </h3>
           <div className="flex items-center gap-2">
             {HOUSING_TYPES.map((housingType) => (
               <TagButton
@@ -1202,6 +1192,7 @@ function HomeSidePanelRegionSummary({
           </div>
           <RentDistributionChart
             cityAverage={selectedRentDistribution.cityAverage}
+            contractType={contractType}
             housingType={selectedRentDistribution.housingType}
             neighborhoodAverage={selectedRentDistribution.neighborhoodAverage}
             variant="white"
@@ -1305,35 +1296,24 @@ function SidePanelInfoRow({ children, label }: SidePanelInfoRowProps) {
 /**
  * @function getHomeRentDistributions
  *
- * @param {number} averageMonthlyRent - 선택 지역 평균 월세입니다.
- * @param {RegionRentByHousingType[] | null} rentByHousingType - housing analysis API의 주거 유형별 월세입니다.
- * @returns {Record<HousingType, HomeRentDistribution>} - 주거 유형별 동네/서울 평균 월세 차트 데이터입니다.
- * @example getHomeRentDistributions(56, rentByHousingType).오피스텔
- * @note /regions/{region_code}/analysis?category=housing 응답을 우선 사용하고, 없으면 지도 월세 평균 기반 데모값을 사용합니다.
+ * @param {HousingCostByHousingType[] | null} rentByHousingType - 유형별 거주비 응답입니다.
+ * @returns {Record<HousingType, HomeRentDistribution>} - 동네/서울 평균 차트 데이터입니다.
+ * @example getHomeRentDistributions(items).오피스텔
+ * @note API가 null을 반환하면 다른 유형의 금액으로 대체하지 않습니다.
  * @author 목소연
  */
 function getHomeRentDistributions(
-  averageMonthlyRent: number | null,
-  rentByHousingType: RegionRentByHousingType[] | null,
+  rentByHousingType: HousingCostByHousingType[] | null,
 ): Record<HousingType, HomeRentDistribution> {
   const distributions = HOUSING_TYPES.reduce(
-    (currentDistributions, housingType) => {
-      const fallbackNeighborhoodAverage =
-        averageMonthlyRent === null
-          ? null
-          : Math.round(
-              averageMonthlyRent * FALLBACK_RENT_RATIO_BY_HOUSING[housingType],
-            );
-
-      return {
+    (currentDistributions, housingType) => ({
         ...currentDistributions,
         [housingType]: {
-          cityAverage: SEOUL_AVERAGE_MONTHLY_RENT_BY_HOUSING[housingType],
+          cityAverage: null,
           housingType,
-          neighborhoodAverage: fallbackNeighborhoodAverage,
+          neighborhoodAverage: null,
         },
-      };
-    },
+      }),
     {} as Record<HousingType, HomeRentDistribution>,
   );
 
@@ -1345,12 +1325,10 @@ function getHomeRentDistributions(
     }
 
     distributions[housingType] = {
-      cityAverage:
-        getNullableFiniteNumber(rentItem.seoul_average_monthly_rent) ??
-        SEOUL_AVERAGE_MONTHLY_RENT_BY_HOUSING[housingType],
+      cityAverage: getNullableFiniteNumber(rentItem.seoul_average_value),
       housingType,
       neighborhoodAverage: getNullableFiniteNumber(
-        rentItem.average_monthly_rent,
+        rentItem.average_value,
       ),
     };
   });

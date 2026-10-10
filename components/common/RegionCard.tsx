@@ -18,7 +18,8 @@ interface RegionCardData {
   rank?: number;
   regionName: string;
   districtName: string;
-  averageRent: string;
+  housingCost: string;
+  housingCostLabel: string;
   destinationLabel: string;
   travelTime: string;
   categoryScores: RegionCategoryScores;
@@ -89,7 +90,8 @@ const CATEGORY_ITEMS: Array<{
  *   theme="dark"
  *   regionName="암사동"
  *   districtName="강동구"
- *   averageRent="56만 원"
+ *   housingCost="56만 원"
+ *   housingCostLabel="평균 월세"
  *   destinationLabel="수유역까지"
  *   travelTime="1시간 40분"
  *   categoryScores={{ traffic: 43, convenience: 58, safety: 58, noise: 82 }}
@@ -98,7 +100,8 @@ const CATEGORY_ITEMS: Array<{
  * @author 목소연
  */
 export default function RegionCard({
-  averageRent,
+  housingCost,
+  housingCostLabel,
   categoryScores,
   className = "",
   destinationLabel,
@@ -126,7 +129,8 @@ export default function RegionCard({
 }: RegionCardProps) {
   const contentProps: RegionCardContentProps = {
     layout,
-    averageRent,
+    housingCost,
+    housingCostLabel,
     categoryScores,
     destinationLabel,
     districtName,
@@ -213,7 +217,8 @@ export default function RegionCard({
 
 function RegionCardContent({
   layout,
-  averageRent,
+  housingCost,
+  housingCostLabel,
   categoryScores,
   destinationLabel,
   districtName,
@@ -249,7 +254,11 @@ function RegionCardContent({
       </div>
 
       <div className="flex h-16 w-full gap-2">
-        <RegionMetric label="평균 월세" theme={theme} value={averageRent} />
+        <RegionMetric
+          label={housingCostLabel}
+          theme={theme}
+          value={housingCost}
+        />
         <RegionMetric
           label={destinationLabel}
           theme={theme}

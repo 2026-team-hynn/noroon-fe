@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type Ref,
+} from "react";
 import {
   Area,
   CartesianGrid,
@@ -12,11 +20,13 @@ import {
 } from "recharts";
 
 import { COLORS } from "@/src/lib/colors";
+import type { ContractType } from "@/src/types/housing";
 
 type RentDistributionChartVariant = "dark" | "white";
 
 interface RentDistributionChartProps {
   cityAverage: number | null;
+  contractType?: ContractType;
   neighborhoodAverage: number | null;
   housingType: string;
   variant?: RentDistributionChartVariant;
@@ -36,6 +46,15 @@ const RENT_CHART_GRAPH_HEIGHT = 115;
 const RENT_CHART_LABEL_OFFSET = 48;
 const RENT_CHART_LABEL_MIN_TOP = 8;
 const RENT_CHART_LABEL_MAX_TOP = 114;
+const RENT_CHART_HORIZONTAL_INSET = 12;
+const RENT_CHART_LABEL_COLLISION_GAP = 8;
+const RENT_CHART_DEFAULT_LABEL_HEIGHT = 34;
+
+interface ChartLabelPlacement {
+  key: string;
+  cityTop: number;
+  neighborhoodTop: number;
+}
 
 /**
  * @function createRentDistributionChartStyle
@@ -105,11 +124,17 @@ function createDistributionData(
  */
 export default function RentDistributionChart({
   cityAverage,
+  contractType = "monthly",
   housingType,
   neighborhoodAverage,
   variant = "dark",
 }: RentDistributionChartProps) {
   const [isChartAnimated, setIsChartAnimated] = useState(false);
+  const [labelPlacement, setLabelPlacement] =
+    useState<ChartLabelPlacement | null>(null);
+  const chartRef = useRef<HTMLElement | null>(null);
+  const neighborhoodLabelRef = useRef<HTMLSpanElement | null>(null);
+  const cityLabelRef = useRef<HTMLSpanElement | null>(null);
   const gradientId = `rent-gradient-${useId().replaceAll(":", "")}`;
   const neighborhoodGradientId = `${gradientId}-neighborhood`;
   const cityGradientId = `${gradientId}-city`;
@@ -118,8 +143,11 @@ export default function RentDistributionChart({
   const cityMarkerGradientId = `${gradientId}-city-marker`;
   const bottomFadeGradientId = `${gradientId}-bottom-fade`;
   const bottomFadeMaskId = `${gradientId}-bottom-fade-mask`;
-  const neighborhoodValueText = formatRentChartValue(neighborhoodAverage);
-  const cityValueText = formatRentChartValue(cityAverage);
+  const neighborhoodValueText = formatRentChartValue(
+    neighborhoodAverage,
+    contractType,
+  );
+  const cityValueText = formatRentChartValue(cityAverage, contractType);
   const chartMetrics = createRentChartMetrics({
     cityAverage,
     neighborhoodAverage,
@@ -132,6 +160,74 @@ export default function RentDistributionChart({
   );
   const chartStyle = createRentDistributionChartStyle(variant);
   const chartAnimationKey = `${housingType}-${cityAverage}-${neighborhoodAverage}-${variant}`;
+  const labelLayoutKey = `${chartAnimationKey}-${contractType}`;
+
+  useLayoutEffect(() => {
+    const chart = chartRef.current;
+    const cityLabel = cityLabelRef.current;
+    const neighborhoodLabel = neighborhoodLabelRef.current;
+
+    if (
+      !chart ||
+      !cityLabel ||
+      !neighborhoodLabel ||
+      !isFiniteNumber(cityAverage) ||
+      !isFiniteNumber(neighborhoodAverage)
+    ) {
+      return;
+    }
+
+    const updateLabelPlacement = () => {
+      const cityBounds = cityLabel.getBoundingClientRect();
+      const neighborhoodBounds = neighborhoodLabel.getBoundingClientRect();
+      const nextTops = resolveRentChartLabelTops({
+        chartWidth: chart.getBoundingClientRect().width,
+        cityAverage,
+        cityLabel: {
+          height: cityBounds.height,
+          position: chartMetrics.cityPosition,
+          top: chartMetrics.cityLabelTop,
+          width: cityBounds.width,
+        },
+        neighborhoodAverage,
+        neighborhoodLabel: {
+          height: neighborhoodBounds.height,
+          position: chartMetrics.neighborhoodPosition,
+          top: chartMetrics.neighborhoodLabelTop,
+          width: neighborhoodBounds.width,
+        },
+      });
+
+      setLabelPlacement((previous) =>
+        previous?.key === labelLayoutKey &&
+        previous.cityTop === nextTops.cityTop &&
+        previous.neighborhoodTop === nextTops.neighborhoodTop
+          ? previous
+          : { key: labelLayoutKey, ...nextTops },
+      );
+    };
+
+    updateLabelPlacement();
+
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const resizeObserver = new ResizeObserver(updateLabelPlacement);
+    resizeObserver.observe(chart);
+    resizeObserver.observe(cityLabel);
+    resizeObserver.observe(neighborhoodLabel);
+
+    return () => resizeObserver.disconnect();
+  }, [
+    chartMetrics.cityLabelTop,
+    chartMetrics.cityPosition,
+    chartMetrics.neighborhoodLabelTop,
+    chartMetrics.neighborhoodPosition,
+    cityAverage,
+    labelLayoutKey,
+    neighborhoodAverage,
+  ]);
 
   useEffect(() => {
     let animationFrameId = 0;
@@ -152,8 +248,9 @@ export default function RentDistributionChart({
 
   return (
     <figure
-      aria-label={`${housingType} 월세 분포. 동네 평균 ${neighborhoodValueText}, 서울시 평균 ${cityValueText}`}
+      aria-label={`${housingType} ${contractType === "jeonse" ? "전세" : "월세"} 분포. 동네 평균 ${neighborhoodValueText}, 서울시 평균 ${cityValueText}`}
       className="pointer-events-none relative h-[207px] select-none overflow-hidden rounded-xl bg-[var(--rent-chart-bg)]"
+      ref={chartRef}
       role="img"
       style={chartStyle}
     >
@@ -380,8 +477,13 @@ export default function RentDistributionChart({
         <ChartValueLabel
           className="bg-[var(--rent-chart-neighborhood-label-bg)] text-[var(--rent-chart-neighborhood-label-text)] after:bg-[var(--rent-chart-neighborhood-label-bg)]"
           isAnimated={isChartAnimated}
+          labelRef={neighborhoodLabelRef}
           position={chartMetrics.neighborhoodPosition}
-          top={chartMetrics.neighborhoodLabelTop}
+          top={
+            labelPlacement?.key === labelLayoutKey
+              ? labelPlacement.neighborhoodTop
+              : chartMetrics.neighborhoodLabelTop
+          }
           value={neighborhoodValueText}
         />
       ) : null}
@@ -389,9 +491,14 @@ export default function RentDistributionChart({
         <ChartValueLabel
           className="bg-[var(--rent-chart-city-label-bg)] text-[var(--rent-chart-city-label-text)] after:bg-[var(--rent-chart-city-label-bg)]"
           isAnimated={isChartAnimated}
+          labelRef={cityLabelRef}
           motionDelay={120}
           position={chartMetrics.cityPosition}
-          top={chartMetrics.cityLabelTop}
+          top={
+            labelPlacement?.key === labelLayoutKey
+              ? labelPlacement.cityTop
+              : chartMetrics.cityLabelTop
+          }
           value={cityValueText}
         />
       ) : null}
@@ -413,6 +520,76 @@ interface RentChartMetrics {
   neighborhoodLabelTop: number;
   neighborhoodPeak: number;
   neighborhoodPosition: number;
+}
+
+interface RentChartLabelBounds {
+  height: number;
+  position: number;
+  top: number;
+  width: number;
+}
+
+/**
+ * @function resolveRentChartLabelTops
+ * @param {object} params - 차트 너비와 두 라벨의 금액, 위치 및 크기입니다.
+ * @returns {{ cityTop: number; neighborhoodTop: number }} - 겹침을 해소한 라벨 높이입니다.
+ * @note 같은 금액이면 서울시 라벨을 위에 두고, 그 외에는 금액이 높은 쪽을 위에 둡니다.
+ */
+function resolveRentChartLabelTops({
+  chartWidth,
+  cityAverage,
+  cityLabel,
+  neighborhoodAverage,
+  neighborhoodLabel,
+}: {
+  chartWidth: number;
+  cityAverage: number;
+  cityLabel: RentChartLabelBounds;
+  neighborhoodAverage: number;
+  neighborhoodLabel: RentChartLabelBounds;
+}): { cityTop: number; neighborhoodTop: number } {
+  const plotWidth = Math.max(0, chartWidth - 2 * RENT_CHART_HORIZONTAL_INSET);
+  const centerDistance =
+    (plotWidth * Math.abs(cityLabel.position - neighborhoodLabel.position)) /
+    100;
+  const horizontallyOverlapping =
+    centerDistance < (cityLabel.width + neighborhoodLabel.width) / 2 + 4;
+  const verticallyOverlapping =
+    cityLabel.top <
+      neighborhoodLabel.top +
+        neighborhoodLabel.height +
+        RENT_CHART_LABEL_COLLISION_GAP &&
+    neighborhoodLabel.top <
+      cityLabel.top + cityLabel.height + RENT_CHART_LABEL_COLLISION_GAP;
+
+  if (
+    cityAverage !== neighborhoodAverage &&
+    !(horizontallyOverlapping && verticallyOverlapping)
+  ) {
+    return {
+      cityTop: cityLabel.top,
+      neighborhoodTop: neighborhoodLabel.top,
+    };
+  }
+
+  const cityIsUpper = cityAverage >= neighborhoodAverage;
+  const upperLabel = cityIsUpper ? cityLabel : neighborhoodLabel;
+  const lowerLabel = cityIsUpper ? neighborhoodLabel : cityLabel;
+  const lowerTop = clamp(
+    lowerLabel.top,
+    RENT_CHART_LABEL_MIN_TOP +
+      upperLabel.height +
+      RENT_CHART_LABEL_COLLISION_GAP,
+    RENT_CHART_LABEL_MAX_TOP,
+  );
+  const upperTop = Math.min(
+    upperLabel.top,
+    lowerTop - upperLabel.height - RENT_CHART_LABEL_COLLISION_GAP,
+  );
+
+  return cityIsUpper
+    ? { cityTop: upperTop, neighborhoodTop: lowerTop }
+    : { cityTop: lowerTop, neighborhoodTop: upperTop };
 }
 
 /**
@@ -456,9 +633,14 @@ function createRentChartMetrics({
   if (maxValue === minValue) {
     const cityPeak = hasCityAverage ? 0.76 : 0;
     const neighborhoodPeak = hasNeighborhoodAverage ? 0.76 : 0;
+    const hasBothAverages = hasCityAverage && hasNeighborhoodAverage;
 
     return {
-      cityLabelTop: hasCityAverage ? createRentChartLabelTop(cityPeak) : 12,
+      cityLabelTop: hasBothAverages
+        ? RENT_CHART_LABEL_MIN_TOP
+        : hasCityAverage
+          ? createRentChartLabelTop(cityPeak)
+          : 12,
       cityPeak,
       cityPosition:
         hasCityAverage && hasNeighborhoodAverage
@@ -468,9 +650,13 @@ function createRentChartMetrics({
             : 64,
       hasCityAverage,
       hasNeighborhoodAverage,
-      neighborhoodLabelTop: hasNeighborhoodAverage
-        ? createRentChartLabelTop(neighborhoodPeak)
-        : 42,
+      neighborhoodLabelTop: hasBothAverages
+        ? RENT_CHART_LABEL_MIN_TOP +
+          RENT_CHART_DEFAULT_LABEL_HEIGHT +
+          RENT_CHART_LABEL_COLLISION_GAP
+        : hasNeighborhoodAverage
+          ? createRentChartLabelTop(neighborhoodPeak)
+          : 42,
       neighborhoodPeak,
       neighborhoodPosition:
         hasCityAverage && hasNeighborhoodAverage
@@ -611,15 +797,21 @@ function isFiniteNumber(value: unknown): value is number {
  * @note 값이 없을 때 0으로 대체하지 않고 데이터 없음 상태를 표시합니다.
  * @author 목소연
  */
-function formatRentChartValue(value: number | null): string {
+function formatRentChartValue(
+  value: number | null,
+  contractType: ContractType,
+): string {
   return typeof value === "number" && Number.isFinite(value)
-    ? `${Math.round(value)}만 원`
+    ? contractType === "jeonse"
+      ? `${value.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}억 원`
+      : `${Math.round(value).toLocaleString("ko-KR")}만 원`
     : "데이터 없음";
 }
 
 function ChartValueLabel({
   className,
   isAnimated,
+  labelRef,
   motionDelay = 0,
   position,
   top,
@@ -627,6 +819,7 @@ function ChartValueLabel({
 }: {
   className: string;
   isAnimated: boolean;
+  labelRef: Ref<HTMLSpanElement>;
   motionDelay?: number;
   position: number;
   top: number;
@@ -634,11 +827,12 @@ function ChartValueLabel({
 }) {
   return (
     <span
-      className={`absolute z-10 isolate -translate-x-1/2 rounded-lg px-3 py-2 transition-all duration-500 ease-out motion-reduce:transition-none typo-body3-r-13 after:absolute after:bottom-[-6px] after:left-1/2 after:-z-10 after:size-[14px] after:-translate-x-1/2 after:rotate-45 after:rounded-[2px] ${
+      className={`absolute z-10 isolate -translate-x-1/2 whitespace-nowrap rounded-lg px-3 py-2 transition-all duration-500 ease-out motion-reduce:transition-none typo-body3-r-13 after:absolute after:bottom-[-6px] after:left-1/2 after:-z-10 after:size-[14px] after:-translate-x-1/2 after:rotate-45 after:rounded-[2px] ${
         isAnimated ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
       } ${className}`}
+      ref={labelRef}
       style={{
-        left: `calc(12px + (100% - 24px) * ${position / 100})`,
+        left: `calc(${RENT_CHART_HORIZONTAL_INSET}px + (100% - ${RENT_CHART_HORIZONTAL_INSET * 2}px) * ${position / 100})`,
         top,
         transitionDelay: `${motionDelay}ms`,
       }}
