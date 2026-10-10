@@ -326,6 +326,7 @@ export default function SearchFlow() {
             onBackClick={() => router.back()}
             onSearchChange={(event) => handleKeywordChange(event.target.value)}
             onSearchClear={handleClear}
+            searchInputClassName="text-base!"
             searchPlaceholder="지역 명, 지하철 역"
             searchValue={keyword}
             variant="search"

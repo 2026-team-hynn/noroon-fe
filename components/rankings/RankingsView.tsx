@@ -321,10 +321,19 @@ function RankingSearch({
   setQuery,
 }: RankingSearchProps) {
   return (
-    <form className="w-full shrink-0" onSubmit={onSubmit} role="search">
+    <form
+      className="w-full shrink-0"
+      onSubmit={(event) => {
+        onSubmit(event);
+        if (!desktop) event.currentTarget.querySelector("input")?.blur();
+      }}
+      role="search"
+    >
       <Search
         aria-label="지역구 또는 지하철 호선 검색"
         className="max-w-none"
+        enterKeyHint="search"
+        inputClassName={desktop ? undefined : "text-base!"}
         onChange={(event) => setQuery(event.target.value)}
         onClear={onClear}
         placeholder="지역구, 지하철 호선"
