@@ -11,6 +11,7 @@ import type {
   RecommendationRegion,
   RecommendationResponse,
 } from "@/src/types/recommendation";
+import { getRecommendationDescriptionLines } from "@/src/lib/recommendationDescription";
 import { apiFetch, hasApiBaseUrl } from "@/src/lib/api";
 import { formatHousingCost, getHousingCostLabel } from "@/src/lib/housing";
 import {
@@ -158,10 +159,10 @@ function adaptRecommendationResponse(
       persona: {
         description: personaDescription,
         descriptionSentences:
-          splitRecommendationDescription(personaDescription),
+          getRecommendationDescriptionLines(personaDescription),
         imageAlt: `${personaAnimal} 캐릭터`,
         mobileDescriptionLines:
-          splitRecommendationDescription(personaDescription),
+          getRecommendationDescriptionLines(personaDescription, true),
         name: personaAnimal,
         tagline: personaTitle,
       },
@@ -202,21 +203,6 @@ function adaptRecommendationRegion(
     regionName: region.region_name,
     travelTime: formatRecommendationCommute(region.commute_minutes),
   };
-}
-
-/**
- * @function splitRecommendationDescription
- *
- * @param {string} description - 추천 페르소나 설명입니다.
- * @returns {string[]} - 문장 단위로 나눈 설명 목록입니다.
- * @example splitRecommendationDescription("문장입니다. 다음 문장입니다.")
- * @author 목소연
- */
-function splitRecommendationDescription(description: string): string[] {
-  return description
-    .split(/(?<=\.)\s+/)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean);
 }
 
 /**

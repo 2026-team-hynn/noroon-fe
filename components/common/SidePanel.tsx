@@ -7,6 +7,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { DESKTOP_SIDE_PANEL_WIDTH } from "@/src/lib/map-layout";
+
 import IcNext from "@/src/assets/icon/ic_next.svg";
 
 interface SidePanelProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
@@ -38,6 +40,7 @@ export default function SidePanel({
   open,
   surfaceClassName = "",
   toggleClassName = "",
+  style,
   ...props
 }: SidePanelProps) {
   const panelContentId = useId();
@@ -46,27 +49,39 @@ export default function SidePanel({
     <aside
       data-map-side-panel
       {...props}
-      className={`relative h-full shrink-0 transition-[width] duration-300 ease-out ${
-        open ? "w-[436px]" : "w-0"
-      } ${className}`}
+      className={`relative h-full shrink-0 drop-shadow-[2px_0_1px_rgb(0_0_0/10%)] transition-[width] duration-300 ease-out motion-reduce:transition-none ${className}`}
+      style={{ width: open ? DESKTOP_SIDE_PANEL_WIDTH : 0, ...style }}
     >
       <div
         aria-hidden={!open}
-        className={`h-full overflow-hidden bg-white shadow-[2px_0_2px_rgb(0_0_0/10%)] transition-opacity duration-200 ${surfaceClassName} ${
-          open ? "opacity-100" : "pointer-events-none opacity-0"
+        className={`h-full overflow-hidden bg-white ${
+          open ? "" : "pointer-events-none"
         } ${surfaceClassName}`}
         id={panelContentId}
         inert={!open}
       >
-        <div className={`flex h-full w-[436px] flex-col ${contentClassName}`}>
+        <div
+          className={`flex h-full flex-col transition-transform duration-300 ease-out motion-reduce:transition-none ${
+            open ? "translate-x-0" : "-translate-x-full"
+          } ${contentClassName}`}
+          style={{ width: DESKTOP_SIDE_PANEL_WIDTH }}
+        >
           {children}
         </div>
       </div>
 
+      {/* Keep the shared shadow continuous along the menu edge when collapsed. */}
+      {!open && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gray-100"
+        />
+      )}
+
       <SidePanelToggle
         aria-controls={panelContentId}
         aria-expanded={open}
-        className={`absolute top-1/2 right-0 translate-x-full -translate-y-1/2 ${toggleClassName}`}
+        className={`absolute top-1/2 right-0 translate-x-full -translate-y-1/2 ${open ? toggleClassName : ""}`}
         onToggle={() => onOpenChange?.(!open)}
         open={open}
       />
@@ -93,7 +108,11 @@ function SidePanelToggle({
     <button
       {...props}
       aria-label={open ? "사이드 패널 닫기" : "사이드 패널 열기"}
-      className={`flex h-20 w-5 items-center justify-center rounded-r-lg bg-white text-gray-700 hover:bg-gray-100 active:bg-gray-200 ${className}`}
+      className={`flex h-20 w-5 items-center justify-center rounded-r-lg text-gray-700 ${
+        open
+          ? "bg-white hover:bg-gray-100 active:bg-gray-200"
+          : "bg-gray-100 hover:bg-gray-200 active:bg-gray-300"
+      } ${className}`}
       onClick={onToggle}
       type={type}
     >

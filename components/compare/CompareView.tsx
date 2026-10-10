@@ -10,6 +10,7 @@ import type { CompareBarItem } from "@/components/common/CompareBar";
 import CompareResultChip from "@/components/common/CompareResultChip";
 import DownloadIcon from "@/components/common/DownloadIcon";
 import ImageSaveDialog from "@/components/common/ImageSaveDialog";
+import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import SharedResultErrorView from "@/components/common/SharedResultErrorView";
@@ -281,59 +282,67 @@ export default function CompareView({
       : EMPTY_SLOT_COUNT;
 
   return (
-    <div className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]">
+    <div className="h-dvh overflow-hidden bg-gray-800 text-white desktop:flex desktop:h-auto desktop:min-h-dvh desktop:min-w-[1024px] desktop:overflow-visible">
       <MenuBar
         activeItem="compare"
         className="hidden h-dvh min-h-0 desktop:sticky desktop:top-0 desktop:flex"
         theme="dark"
       />
 
-      <main className="flex min-h-dvh min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-12 items-center bg-gray-800 px-1 desktop:hidden">
+      <main className="flex h-full min-h-0 min-w-0 flex-1 flex-col desktop:h-auto desktop:min-h-dvh">
+        <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center bg-gray-800 px-1 desktop:hidden">
           <BackButton className="text-white" onClick={() => router.back()} />
         </header>
 
-        <div className="mx-auto flex w-full flex-1 flex-col px-4 pb-24 pt-4 desktop:h-dvh desktop:w-[908px] desktop:max-w-none desktop:justify-center desktop:px-0 desktop:pb-[128px] desktop:pt-10">
-          <div
-            className="grid flex-1 content-start gap-10 desktop:max-h-[533px] desktop:grid-cols-[404px_404px] desktop:gap-[100px]"
-            ref={captureRef}
-          >
-            <section aria-label="지역별 주요 지표 비교" className="min-w-0">
-              <CompareChips
-                onSelect={openRegionOnMap}
-                regions={regions}
-                slotCount={slotCount}
-              />
-              <div className="mt-6 grid gap-4">
-                {metrics.map((metric) => (
-                  <ComparisonRow
-                    key={metric.key}
-                    metric={metric}
-                    regions={regions}
-                    slotCount={slotCount}
-                  />
-                ))}
-              </div>
-            </section>
-
-            {canCompare ? (
-              <section className="grid content-start gap-10">
-                <CategorySummary data={status.data} />
-                <AiSummary summary={status.data.ai_summary} />
+        <ListScrollArea
+          className="mb-[88px] flex-1 desktop:mb-0 desktop:contents"
+          viewportClassName="desktop:contents"
+          contentClassName="min-h-full flex flex-col desktop:contents"
+          reserveScrollbarSpace={false}
+          showScrollbar={false}
+        >
+          <div className="mx-auto flex w-full flex-1 flex-col px-4 pb-2 pt-4 desktop:h-dvh desktop:w-[908px] desktop:max-w-none desktop:justify-center desktop:px-0 desktop:pb-[128px] desktop:pt-10">
+            <div
+              className="grid flex-1 content-start gap-10 desktop:max-h-[533px] desktop:grid-cols-[404px_404px] desktop:gap-[100px]"
+              ref={captureRef}
+            >
+              <section aria-label="지역별 주요 지표 비교" className="min-w-0">
+                <CompareChips
+                  onSelect={openRegionOnMap}
+                  regions={regions}
+                  slotCount={slotCount}
+                />
+                <div className="mt-6 grid gap-4">
+                  {metrics.map((metric) => (
+                    <ComparisonRow
+                      key={metric.key}
+                      metric={metric}
+                      regions={regions}
+                      slotCount={slotCount}
+                    />
+                  ))}
+                </div>
               </section>
-            ) : (
-              <EmptyComparisonPanel />
-            )}
-          </div>
 
-          <CompareActions
-            canCompare={canCompare}
-            onDownload={handleDownloadImage}
-            onBrowse={goHome}
-            onHome={goHome}
-            onShare={handleShare}
-          />
-        </div>
+              {canCompare ? (
+                <section className="grid content-start gap-10">
+                  <CategorySummary data={status.data} />
+                  <AiSummary summary={status.data.ai_summary} />
+                </section>
+              ) : (
+                <EmptyComparisonPanel />
+              )}
+            </div>
+
+            <CompareActions
+              canCompare={canCompare}
+              onDownload={handleDownloadImage}
+              onBrowse={goHome}
+              onHome={goHome}
+              onShare={handleShare}
+            />
+          </div>
+        </ListScrollArea>
       </main>
       <ImageSaveDialog
         error={imageSaveError}

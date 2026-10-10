@@ -7,6 +7,8 @@ interface ListScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
   orientation?: "vertical" | "horizontal";
   viewportClassName?: string;
   contentClassName?: string;
+  reserveScrollbarSpace?: boolean;
+  showScrollbar?: boolean;
 }
 
 const SCROLLBAR_THICKNESS = 4;
@@ -21,6 +23,8 @@ export default function ListScrollArea({
   contentClassName = "",
   viewportClassName = "",
   orientation = "vertical",
+  reserveScrollbarSpace = true,
+  showScrollbar = true,
   ref,
   onScroll,
   ...props
@@ -46,10 +50,10 @@ export default function ListScrollArea({
       const overflowing = size > 0 && range > 1;
       viewport.dataset.scrollable = String(overflowing);
       content.style.paddingRight =
-        !horizontal && overflowing ? SCROLLBAR_SPACE : "";
+        !horizontal && overflowing && reserveScrollbarSpace ? SCROLLBAR_SPACE : "";
       content.style.paddingBottom =
-        horizontal && overflowing ? SCROLLBAR_SPACE : "";
-      thumb.hidden = !overflowing;
+        horizontal && overflowing && reserveScrollbarSpace ? SCROLLBAR_SPACE : "";
+      thumb.hidden = !overflowing || !showScrollbar;
       if (!overflowing) return;
 
       const length = Math.min(
@@ -94,7 +98,7 @@ export default function ListScrollArea({
       mutations.disconnect();
       viewport.removeEventListener("scroll", update);
     };
-  }, [horizontal]);
+  }, [horizontal, reserveScrollbarSpace, showScrollbar]);
 
   return (
     <div

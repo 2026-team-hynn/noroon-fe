@@ -10,7 +10,6 @@ import BackButton from "@/components/common/BackButton";
 import Button from "@/components/common/Button";
 import DownloadIcon from "@/components/common/DownloadIcon";
 import ImageSaveDialog from "@/components/common/ImageSaveDialog";
-import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import RegionCard from "@/components/common/RegionCard";
@@ -34,6 +33,7 @@ import TurtleImage from "@/src/assets/character/img_char_seaturtle.png";
 import SnailImage from "@/src/assets/character/img_char_snail.png";
 import TortoiseImage from "@/src/assets/character/img_char_tortoise.png";
 import { COLORS } from "@/src/lib/colors";
+import { getRecommendationDescriptionLines } from "@/src/lib/recommendationDescription";
 import { hasApiBaseUrl } from "@/src/lib/api";
 import {
   downloadElementAsImage,
@@ -316,10 +316,7 @@ export default function CustomResultsView({
           theme="dark"
         />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <ListScrollArea
-            className="flex-1 px-4"
-            contentClassName="pt-[100px] pb-10"
-          >
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-[100px] pb-10">
             <div
               className="flex w-full flex-col items-center gap-[100px]"
               ref={desktopCaptureRef}
@@ -358,7 +355,7 @@ export default function CustomResultsView({
                 </div>
               </section>
             </div>
-          </ListScrollArea>
+          </div>
           <div className="sticky bottom-0 z-30 shrink-0 bg-gray-800 px-4 py-5">
             <ResultActions
               desktop
@@ -569,27 +566,15 @@ function ResultHero({ mobile = false, summary }: ResultHeroProps) {
         width={168}
       />
       <p
-        className={`${mobile ? "max-w-[304px] typo-body3-m-13 text-white" : "typo-body1-m-15 text-gray-300"} text-center`}
+        className={`${mobile ? "w-full typo-body3-m-13 text-white" : "typo-body1-m-15 text-gray-300"} text-center`}
       >
-        {mobile
-          ? (
-              summary.persona.mobileDescriptionLines ?? [
-                summary.persona.description,
-              ]
-            ).map((line, index) => (
-              <span className="block" key={`${index}-${line}`}>
-                {line}
-              </span>
-            ))
-          : (
-              summary.persona.descriptionSentences ?? [
-                summary.persona.description,
-              ]
-            ).map((sentence, index) => (
-              <span className="block" key={`${index}-${sentence}`}>
-                {sentence}
-              </span>
-            ))}
+        {getRecommendationDescriptionLines(summary.persona.description, mobile).map(
+          (line, index) => (
+            <span className="block" key={`${index}-${line}`}>
+              {line}
+            </span>
+          ),
+        )}
       </p>
     </section>
   );

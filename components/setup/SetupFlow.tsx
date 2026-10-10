@@ -14,6 +14,7 @@ import AppHeader from "@/components/common/AppHeader";
 import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
 import Input from "@/components/common/Input";
+import SetupSummaryTag from "@/components/setup/SetupSummaryTag";
 import StationSearchResults from "@/components/setup/StationSearchResults";
 import ContractTypeSelector from "@/components/setup/ContractTypeSelector";
 import NumericAmountInput from "@/components/setup/NumericAmountInput";
@@ -879,13 +880,14 @@ function DesktopSummaryPanel({
 
           return (
           <div
-            className="flex h-11 items-center justify-between gap-4 typo-body1-r-15"
+            data-setup-summary-row
+            className="flex h-11 min-w-0 items-center justify-between gap-2 typo-body1-r-15"
             key={step.key}
           >
-            <span className="shrink-0">{step.label}</span>
+            <span data-setup-summary-label className="shrink-0">{step.label}</span>
             <button
               aria-label={`${step.label} 질문으로 이동`}
-              className="flex h-11 items-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pri-500"
+              className="flex h-11 min-w-0 items-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pri-500"
               onClick={() => {
                 const question = document.getElementById(`setup-question-${step.key}`);
                 question?.focus({ preventScroll: true });
@@ -893,7 +895,7 @@ function DesktopSummaryPanel({
               }}
               type="button"
             >
-              <SummaryValue isActive={false} step={step} values={values} />
+              <SummaryValue desktop isActive={false} step={step} values={values} />
             </button>
           </div>
           );
@@ -986,12 +988,12 @@ function SetupSummary({
 
         return (
         <button
-          className="flex h-11 w-full items-center justify-between px-4 text-left typo-body1-r-15"
+          className="flex h-11 w-full min-w-0 items-center justify-between gap-2 px-4 text-left typo-body1-r-15"
           key={step.key}
           onClick={() => onSummaryClick(step.key)}
           type="button"
         >
-          <span>{step.label}</span>
+          <span className="shrink-0">{step.label}</span>
           <SummaryValue
             isActive={activeStepKey === step.key}
             step={step}
@@ -1011,6 +1013,7 @@ function SetupSummary({
 }
 
 interface SummaryValueProps {
+  desktop?: boolean;
   isActive: boolean;
   step: SetupStepConfig;
   values: SetupValues;
@@ -1025,20 +1028,39 @@ interface SummaryValueProps {
  * @note 기준 역은 StationTag와 역명을 함께 표시합니다.
  * @author 목소연
  */
-function SummaryValue({ isActive, step, values }: SummaryValueProps) {
+function SummaryValue({ desktop = false, isActive, step, values }: SummaryValueProps) {
   const valueText = formatSummaryValue(step.key, values);
+
+  if (desktop) {
+    return (
+      <SetupSummaryTag
+        value={valueText}
+        leading={step.key === "targetStation" && values.targetStation ? (
+          <span className="flex shrink-0 -space-x-0.5">
+            {values.targetStation.lines.map((line) => (
+              <StationTag
+                className="[--station-tag-surface:var(--setup-summary-bg)]"
+                key={line}
+                line={line}
+              />
+            ))}
+          </span>
+        ) : undefined}
+      />
+    );
+  }
 
   if (step.key === "targetStation" && values.targetStation) {
     return (
       <span
         className={joinClassNames(
-          "flex h-8 items-center gap-2 rounded px-2 py-1",
+          "flex h-8 min-w-0 items-center gap-2 rounded px-2 py-1",
           isActive
             ? "bg-[var(--setup-summary-bg)]"
             : "bg-[var(--setup-summary-bg)]",
         )}
       >
-        <span className="flex -space-x-0.5">
+        <span className="flex shrink-0 -space-x-0.5">
           {values.targetStation.lines.map((line) => (
             <StationTag
               className="[--station-tag-surface:var(--setup-summary-bg)]"
@@ -1047,14 +1069,14 @@ function SummaryValue({ isActive, step, values }: SummaryValueProps) {
             />
           ))}
         </span>
-        <span>{valueText}</span>
+        <span className="min-w-0 truncate">{valueText}</span>
       </span>
     );
   }
 
   return (
-    <span className="flex h-8 items-center justify-center rounded bg-[var(--setup-summary-bg)] px-2 py-1">
-      {valueText}
+    <span className="flex h-8 min-w-0 items-center justify-center rounded bg-[var(--setup-summary-bg)] px-2 py-1">
+      <span className="min-w-0 truncate">{valueText}</span>
     </span>
   );
 }

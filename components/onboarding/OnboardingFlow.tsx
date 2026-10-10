@@ -278,7 +278,7 @@ interface DesktopTutorialSectionProps {
  * @param {DesktopTutorialSectionProps} props - 튜토리얼 내용과 좌우 배치 방향입니다.
  * @returns {JSX.Element} - 데스크탑 온보딩의 튜토리얼 섹션입니다.
  * @example <DesktopTutorialSection item={item} isReversed={false} />
- * @note 목업 원본 비율을 유지하며 572×377px 영역에 표시합니다.
+ * @note 목업 원본 비율을 유지하며 피그마 규격인 572×388px 영역에 표시합니다.
  * @author 목소연
  */
 function DesktopTutorialSection({
@@ -291,7 +291,7 @@ function DesktopTutorialSection({
         isReversed ? "flex-row-reverse" : ""
       }`}
     >
-      <div className="relative h-[377px] w-[572px] shrink-0 overflow-hidden">
+      <div className="relative h-[388px] w-[572px] shrink-0 overflow-hidden">
         <Image
           alt={`${item.title} 데스크탑 목업`}
           className="object-contain"

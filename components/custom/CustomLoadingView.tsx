@@ -9,6 +9,9 @@ import BackButton from "@/components/common/BackButton";
 import MenuBar from "@/components/common/MenuBar";
 import { ROUTES } from "@/src/lib/routes";
 
+const DEFAULT_LOADING_MESSAGE = "딱 맞는 노른자 동네를 찾는 중이에요";
+const DEFAULT_MOBILE_LOADING_MESSAGE = "딱 맞는 노른자 동네를\n찾는 중이에요";
+
 interface CustomLoadingViewProps {
   activeMenuItem?: "recommend" | "compare";
   message?: string;
@@ -26,7 +29,7 @@ interface CustomLoadingViewProps {
  */
 export default function CustomLoadingView({
   activeMenuItem = "recommend",
-  message = "딱 맞는 노른자 동네를 찾는 중이에요.",
+  message = DEFAULT_LOADING_MESSAGE,
   mobileMessage,
   redirectToResults = true,
 }: CustomLoadingViewProps) {
@@ -50,7 +53,12 @@ export default function CustomLoadingView({
         <header className="absolute inset-x-0 top-0 z-10 flex h-12 items-center px-1">
           <BackButton className="text-white" onClick={() => router.back()} />
         </header>
-        <LoadingContent message={mobileMessage ?? message} mobile />
+        <LoadingContent
+          message={mobileMessage ?? (message === DEFAULT_LOADING_MESSAGE
+            ? DEFAULT_MOBILE_LOADING_MESSAGE
+            : message)}
+          mobile
+        />
       </div>
 
       <div className="hidden h-dvh desktop:flex">

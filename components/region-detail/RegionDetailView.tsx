@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 
 import { useRouter } from "next/navigation";
@@ -16,7 +17,8 @@ import Button from "@/components/common/Button";
 import CompareBar from "@/components/common/CompareBar";
 import DetailCard from "@/components/common/DetailCard";
 import EggScore from "@/components/common/EggScore";
-import InfoButton from "@/components/common/InfoButton";
+import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
+import Tooltip from "@/components/common/Tooltip";
 import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
@@ -27,6 +29,7 @@ import StationTag from "@/components/common/StationTag";
 import TabBar from "@/components/common/TabBar";
 import TagButton from "@/components/common/TagButton";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
+import IcCompareLimit from "@/src/assets/icon/ic_compare_limit.svg";
 import IcNext from "@/src/assets/icon/ic_next.svg";
 import {
   getOnboardingSetup,
@@ -54,9 +57,13 @@ import type {
   RegionDemographics,
   RegionSimilarItem,
 } from "@/src/types/region";
-import type { HousingCost, HousingCostByHousingType } from "@/src/types/housing";
+import type {
+  HousingCost,
+  HousingCostByHousingType,
+} from "@/src/types/housing";
 
 import RentDistributionChart from "./RentDistributionChart";
+import HousingDataCaption from "./HousingDataCaption";
 
 type DetailTab = "rent" | "score" | "similar";
 
@@ -92,11 +99,30 @@ interface ScoreComparisonView {
 }
 
 interface ScoreMetricView {
-  hasInfo: boolean;
+  description?: string;
   label: string;
   tone: "high" | "low";
   value: string;
 }
+
+const SCORE_METRIC_DESCRIPTIONS: Record<string, string> = {
+  출퇴근시간대버스이용밀도:
+    "출퇴근 시간대에 버스 이용객이 얼마나 집중되는지를 나타내요.",
+  지하철역접근성:
+    "접근하기 쉬운 지하철 역과 호선수가 얼마나 많은지를 나타내요.",
+  식당수: "동일 면적 당 식당 수가 얼마나 많은지를 나타내요.",
+  편의시설수: "동일 면적 당 편의시설 수가 얼마나 많은지를 나타내요.",
+  의료시설수: "동일 면적 당 의료시설 수가 얼마나 많은지를 나타내요.",
+  여가및교육시설수:
+    "동일 면적 당 여가 시설 혹은 교육시설 수가 얼마나 많은지를 나타내요.\n학교도 포함돼요.",
+  CCTV수: "해당 지역에 설치된 CCTV가 얼마나 많은지를 나타내요.",
+  피해침수발생건수:
+    "최근 5년 동안 해당 지역에서 침수로 인한 피해가 발생한 건수를 나타내요",
+  대규모공사장수:
+    "최근 5년 동안 해당 지역에 대규모 공사장이 얼마나 많이 생기고 있는지를 나타내요.",
+  소음진동민원발생수:
+    "최근 5년 동안 해당 지역에서 발생한 소음·진동 관련 민원이 얼마나 많은지를 나타내요.",
+};
 
 function createDetailTabs(contractType: "jeonse" | "monthly") {
   return [
@@ -124,13 +150,25 @@ const SCORE_CATEGORY_API_MAP: Record<
   소음: "noise",
 };
 
-function scrollToAnchor(anchor: HTMLElement | null): void {
-  window.requestAnimationFrame(() => {
-    anchor?.scrollIntoView({
+function scrollToAnchor(anchor: HTMLElement | null): number {
+  return window.requestAnimationFrame(() => {
+    if (!anchor) return;
+    const desktop = window.matchMedia("(min-width: 64rem)").matches;
+    const page = anchor.closest<HTMLElement>('[data-page="region-detail"]');
+    const header = page?.querySelector<HTMLElement>("[data-detail-header]");
+    const offset = desktop && header
+      ? header.getBoundingClientRect().height
+      : parseFloat(getComputedStyle(anchor).scrollMarginTop) || 0;
+
+    // Use the current header size for both sticky positioning and the scroll target.
+    if (desktop && page && header) {
+      page.style.setProperty("--detail-header-height", `${offset}px`);
+    }
+    window.scrollTo({
+      top: Math.max(0, window.scrollY + anchor.getBoundingClientRect().top - offset),
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "auto"
         : "smooth",
-      block: "start",
     });
   });
 }
@@ -176,6 +214,9 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
     useState<RegionAnalysisResponse | null>(null);
   const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const [detailFilterOffset, setDetailFilterOffset] = useState(68);
+  const [detailFilterDuration, setDetailFilterDuration] = useState(0);
+  const navigationScrollPauseUntil = useRef(0);
   const [headerHeight, setHeaderHeight] = useState(0);
   const footerRef = useRef<HTMLElement>(null);
   const tabBarRef = useRef<HTMLDivElement>(null);
@@ -184,16 +225,26 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   const addStoredCompareItem = useCompareItems((state) => state.addItem);
   const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
   const isCompareBarOpen = compareItems.length > 0;
+  const [compareLimitToastKey, setCompareLimitToastKey] = useState(0);
+
+  useEffect(() => {
+    if (!compareLimitToastKey) return;
+    const timer = window.setTimeout(() => setCompareLimitToastKey(0), TOAST_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [compareLimitToastKey]);
 
   const addCurrentRegion = () => {
     if (!regionDetail) {
       return;
     }
 
-    addStoredCompareItem({
+    const hasAdded = addStoredCompareItem({
       id: regionDetail.region_code,
       label: regionDetail.region_name,
     });
+    if (!hasAdded) {
+      setCompareLimitToastKey((key) => key + 1);
+    }
   };
 
   const removeCompareItem = (id: string) => {
@@ -206,15 +257,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
 
   const handleTabChange = (value: string) => {
     if (value === activeTab) {
-      window.requestAnimationFrame(() => {
-        tabBarRef.current?.scrollIntoView({
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-            .matches
-            ? "auto"
-            : "smooth",
-          block: "start",
-        });
-      });
+      scrollToAnchor(tabBarRef.current);
 
       return;
     }
@@ -260,9 +303,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
             category: "noise",
             region_code: regionId,
             session_id: storedSession?.sessionId,
-          }).catch(
-            () => null,
-          ),
+          }).catch(() => null),
           getRegionAnalysis({
             category: "housing",
             region_code: regionId,
@@ -352,17 +393,70 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
     const tabAnchor = tabBarRef.current;
     if (!tabAnchor) return;
 
-    const animationFrame = window.requestAnimationFrame(() => {
-      tabAnchor.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
-        block: "start",
-      });
-    });
+    const animationFrame = scrollToAnchor(tabAnchor);
 
     return () => window.cancelAnimationFrame(animationFrame);
   }, [activeTab]);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    let previousY = window.scrollY;
+    let direction = 0;
+    let distance = 0;
+    let frame = 0;
+
+    const updateNavigation = () => {
+      frame = 0;
+      const currentY = Math.max(0, window.scrollY);
+      const delta = currentY - previousY;
+      previousY = currentY;
+      const anchor = tabBarRef.current;
+      const header = headerRef.current;
+      const isPinned = Boolean(
+        desktop.matches && anchor && header &&
+        anchor.getBoundingClientRect().top <= header.offsetHeight + 1,
+      );
+      if (!isPinned) {
+        distance = 0;
+        direction = 0;
+        setDetailFilterOffset(68);
+        setDetailFilterDuration(0);
+        return;
+      }
+      if (performance.now() < navigationScrollPauseUntil.current) {
+        distance = 0;
+        direction = 0;
+        return;
+      }
+      if (!delta) return;
+      const nextDirection = Math.sign(delta);
+      distance = nextDirection === direction ? distance + Math.abs(delta) : Math.abs(delta);
+      direction = nextDirection;
+      if (delta > 0 && distance >= 16) {
+        // Dismiss a revealed filter as a unit instead of dragging it with the page.
+        setDetailFilterDuration(160);
+        setDetailFilterOffset(68);
+        distance = 0;
+      } else if (delta < 0 && distance >= 8) {
+        setDetailFilterDuration(200);
+        setDetailFilterOffset(0);
+        distance = 0;
+      }
+    };
+    const scheduleUpdate = () => {
+      if (!frame) frame = requestAnimationFrame(updateNavigation);
+    };
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    desktop.addEventListener("change", scheduleUpdate);
+    scheduleUpdate();
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      desktop.removeEventListener("change", scheduleUpdate);
+    };
+  }, [activeTab, headerHeight]);
 
   if (!regionDetail && loadErrorMessage) {
     return <PageError theme="dark" activeItem="home" />;
@@ -408,11 +502,37 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
     : "상관 없음";
   const detailTabs = createDetailTabs(regionDetail.housing_cost.contract_type);
 
+  const detailTabBar = (
+    <TabBar
+      activeValue={activeTab}
+      className="w-full"
+      itemClassName="w-auto min-w-0 flex-1"
+      items={detailTabs}
+      onValueChange={handleTabChange}
+      theme="dark"
+    />
+  );
+
   return (
     <main
       data-page="region-detail"
       className="flex min-h-dvh bg-gray-800 text-white"
-      style={{ "--detail-header-height": `${headerHeight}px` } as CSSProperties}
+      onClickCapture={(event) => {
+        if ((event.target as HTMLElement).closest("[data-detail-navigation]")) {
+          navigationScrollPauseUntil.current = performance.now() + 800;
+          setDetailFilterOffset(0);
+        }
+      }}
+      onFocusCapture={(event) => {
+        if ((event.target as HTMLElement).closest("[data-detail-navigation]")) {
+          setDetailFilterOffset(0);
+        }
+      }}
+      style={{
+        "--detail-header-height": `${headerHeight}px`,
+        "--detail-filter-offset": `${detailFilterOffset}px`,
+        "--detail-filter-duration": `${detailFilterDuration}ms`,
+      } as CSSProperties}
     >
       <MenuBar
         className="sticky top-0 hidden h-dvh self-start desktop:flex"
@@ -420,17 +540,19 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="contents desktop:mx-auto desktop:flex desktop:w-full desktop:max-w-[940px] desktop:flex-col desktop:gap-10 desktop:px-4 desktop:pt-10 desktop:pb-5">
-          <div className="contents desktop:flex desktop:min-w-0 desktop:flex-col desktop:gap-[50px]">
-            <div className="sticky top-0 z-40 flex h-12 w-full items-center bg-gray-800 px-1 desktop:hidden">
+        <div className="contents desktop:mx-auto desktop:flex desktop:w-full desktop:max-w-[940px] desktop:flex-col desktop:px-4">
+          <div className="contents desktop:flex desktop:min-w-0 desktop:flex-col">
+            <div aria-hidden="true" className="h-12 shrink-0 desktop:hidden" />
+            <div className="fixed inset-x-0 top-0 z-50 flex h-12 w-full items-center bg-gray-800 px-1 desktop:hidden">
               <BackButton
                 className="text-white hover:text-gray-200 active:text-gray-300"
                 onClick={() => router.back()}
               />
             </div>
             <header
+              data-detail-header
               ref={headerRef}
-              className="sticky top-12 z-30 mx-auto flex w-full max-w-[940px] items-center justify-between bg-gray-800 px-4 pt-2 desktop:top-0 desktop:px-0 desktop:pt-0"
+              className="sticky top-12 z-30 mx-auto flex w-full max-w-[940px] items-center justify-between bg-gray-800 px-4 pt-2 desktop:top-0 desktop:shrink-0 desktop:px-0 desktop:pt-10 desktop:pb-6"
             >
               <div className="flex items-baseline gap-2">
                 <h1 className="typo-display3-m-28 desktop:typo-display1-sb-36">
@@ -487,24 +609,17 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                 />
               </div>
 
-              <div className="-mx-4 mt-8 border-t-[12px] border-gray-700 px-4 pt-8 desktop:mx-0 desktop:mt-0 desktop:border-0 desktop:px-0 desktop:pt-0">
+              <div className="-mx-4 mt-8 border-t-[12px] border-gray-700 px-4 pt-8 desktop:mx-0 desktop:mt-[50px] desktop:border-0 desktop:px-0 desktop:pt-0">
                 <div
                   aria-hidden="true"
                   className="h-0 scroll-mt-[98px] desktop:scroll-mt-[var(--detail-header-height)]"
                   ref={tabBarRef}
                 />
-                <div className="sticky top-[98px] z-20 w-full bg-gray-800 desktop:top-[var(--detail-header-height)]">
-                  <TabBar
-                    activeValue={activeTab}
-                    className="w-full"
-                    itemClassName="w-auto min-w-0 flex-1"
-                    items={detailTabs}
-                    onValueChange={handleTabChange}
-                    theme="dark"
-                  />
+                <div data-detail-navigation className="sticky top-[98px] z-20 w-full bg-gray-800 desktop:hidden">
+                  {detailTabBar}
                 </div>
                 <div
-                  className={`${activeTab === "similar" ? "min-h-[var(--similar-panel-height,calc(100dvh_-_162px_-_var(--footer-height)))]" : "min-h-[calc(100dvh_-_162px_-_var(--footer-height))]"} desktop:min-h-0`}
+                  className={`${activeTab === "similar" ? "min-h-[var(--similar-panel-height,0px)]" : "min-h-[calc(100dvh_-_162px_-_var(--footer-height))]"} desktop:min-h-[max(0px,calc(100dvh_-_var(--detail-header-height)_-_var(--footer-height)))]`}
                   style={
                     {
                       "--footer-height": `${footerHeight}px`,
@@ -513,6 +628,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                 >
                   {activeTab === "rent" && (
                     <RentPanel
+                      tabs={detailTabBar}
                       housingAnalysis={housingAnalysis}
                       onEstateClick={() => setOpenModal("estate")}
                       regionDetail={regionDetail}
@@ -520,6 +636,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                   )}
                   {activeTab === "score" && (
                     <ScorePanel
+                      tabs={detailTabBar}
                       populationAnalysis={populationAnalysis}
                       regionDetail={regionDetail}
                       scoreAnalyses={scoreAnalyses}
@@ -527,6 +644,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                   )}
                   {activeTab === "similar" && (
                     <SimilarPanel
+                      tabs={detailTabBar}
                       key={regionDetail.region_code}
                       regionDetail={regionDetail}
                       commuteTargetName={commuteTargetName}
@@ -548,11 +666,19 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
             className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 [overflow-anchor:none] desktop:left-[84px] desktop:pb-5 desktop:pt-5"
             ref={footerRef}
           >
-            <div className="mx-auto w-full max-w-[572px]">
+            <div className="relative mx-auto w-full max-w-[572px]">
+              {compareLimitToastKey > 0 && (
+                <Toast
+                  key={compareLimitToastKey}
+                  className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2"
+                  icon={<IcCompareLimit aria-hidden="true" className="shrink-0" />}
+                  message="최대 3개까지만 비교 가능해요"
+                />
+              )}
               <div className="flex w-full flex-col gap-3 desktop:hidden">
                 {isCompareBarOpen && (
                   <CompareBar
-                    className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
+                    className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)] desktop:!w-full"
                     items={compareItems}
                     onCompareClick={goToComparison}
                     onRemoveItem={removeCompareItem}
@@ -585,7 +711,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                     }`}
                   >
                     <CompareBar
-                      className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
+                      className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)] desktop:!w-full"
                       items={compareItems}
                       onCompareClick={goToComparison}
                       onRemoveItem={removeCompareItem}
@@ -742,11 +868,36 @@ const HOUSING_TYPE_ALIASES: Record<string, keyof typeof HOUSING_TYPE_LABELS> = {
   오피스텔: "officetel",
 };
 
+/** Keep primary tabs pinned while only the filters respond to scroll direction. */
+function DetailPanelNavigation({
+  tabs,
+  children,
+}: {
+  tabs: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-detail-navigation
+      className="contents"
+    >
+      <div className="hidden bg-gray-800 desktop:sticky desktop:top-[var(--detail-header-height)] desktop:z-20 desktop:block">
+        {tabs}
+      </div>
+      <div className="contents desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px-var(--detail-filter-offset))] desktop:z-10 desktop:block desktop:bg-gray-800 desktop:py-3 desktop:transition-[top] desktop:duration-[var(--detail-filter-duration)] motion-reduce:transition-none">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function RentPanel({
+  tabs,
   housingAnalysis,
   onEstateClick,
   regionDetail,
 }: {
+  tabs: ReactNode;
   housingAnalysis: RegionAnalysisResponse | null;
   onEstateClick: () => void;
   regionDetail: RegionDetailResponse;
@@ -767,37 +918,39 @@ function RentPanel({
   };
 
   return (
-    <div className="relative grid gap-0">
+    <div className="relative grid content-start gap-0 desktop:min-h-[inherit]">
       <div
         aria-hidden="true"
-        className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[calc(var(--detail-header-height)+40px)]"
+        className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[var(--detail-header-height)]"
         ref={chipAnchorRef}
       />
-      <div className="flex items-center justify-between gap-3 bg-gray-800 py-6 desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800">
-        <ListScrollArea
-          orientation="horizontal"
-          contentClassName="flex w-max min-w-full gap-2"
-        >
-          {housingTypes.map((label) => (
-            <TagButton
-              aria-pressed={selectedHousing === label}
-              key={label}
-              label={label}
-              onClick={() => handleHousingChange(label)}
-              size="l"
-              state={selectedHousing === label ? "on" : "off"}
-            />
-          ))}
-        </ListScrollArea>
-        <button
-          aria-label="부동산 실거래 정보 보기"
-          className="flex size-11 shrink-0 items-center justify-end hover:text-gray-200 active:text-gray-300"
-          onClick={onEstateClick}
-          type="button"
-        >
-          <IcNext aria-hidden="true" className="size-5 stroke-current" />
-        </button>
-      </div>
+      <DetailPanelNavigation tabs={tabs}>
+        <div className="flex items-center justify-between gap-3 bg-gray-800 py-4 desktop:py-0">
+          <ListScrollArea
+            orientation="horizontal"
+            contentClassName="flex w-max min-w-full gap-2"
+          >
+            {housingTypes.map((label) => (
+              <TagButton
+                aria-pressed={selectedHousing === label}
+                key={label}
+                label={label}
+                onClick={() => handleHousingChange(label)}
+                size="l"
+                state={selectedHousing === label ? "on" : "off"}
+              />
+            ))}
+          </ListScrollArea>
+          <button
+            aria-label="부동산 실거래 정보 보기"
+            className="flex size-11 shrink-0 items-center justify-end hover:text-gray-200 active:text-gray-300"
+            onClick={onEstateClick}
+            type="button"
+          >
+            <IcNext aria-hidden="true" className="size-5 stroke-current" />
+          </button>
+        </div>
+      </DetailPanelNavigation>
       <div className="mb-4 flex items-center gap-4 typo-body1-r-15 desktop:typo-body3-r-13">
         <span className="flex items-center gap-1 whitespace-nowrap text-pri-500">
           <span
@@ -814,6 +967,13 @@ function RentPanel({
           서울시 평균
         </span>
       </div>
+      <HousingDataCaption
+        className="mb-4"
+        regionName={regionDetail.region_name}
+        cityAverage={selectedRent.cityAverage}
+        neighborhoodAverage={selectedRent.neighborhoodAverage}
+        contractType={regionDetail.housing_cost.contract_type}
+      />
       <RentDistributionChart
         cityAverage={selectedRent.cityAverage}
         contractType={regionDetail.housing_cost.contract_type}
@@ -825,10 +985,12 @@ function RentPanel({
 }
 
 function ScorePanel({
+  tabs,
   populationAnalysis,
   regionDetail,
   scoreAnalyses,
 }: {
+  tabs: ReactNode;
   populationAnalysis: RegionAnalysisResponse | null;
   regionDetail: RegionDetailResponse;
   scoreAnalyses: ScoreAnalysisMap;
@@ -836,6 +998,7 @@ function ScorePanel({
   const [selectedCategory, setSelectedCategory] =
     useState<ScoreCategory>("교통");
   const [isScoreBarAnimated, setIsScoreBarAnimated] = useState(false);
+  const [openMetric, setOpenMetric] = useState<string | null>(null);
   const chipAnchorRef = useRef<HTMLDivElement>(null);
   const categories: readonly ScoreCategory[] = [
     "교통",
@@ -873,34 +1036,37 @@ function ScorePanel({
   }, [selectedCategory]);
 
   const handleCategoryChange = (category: ScoreCategory) => {
+    setOpenMetric(null);
     setIsScoreBarAnimated(false);
     setSelectedCategory(category);
     scrollToAnchor(chipAnchorRef.current);
   };
 
   return (
-    <div className="relative grid gap-0">
+    <div className="relative grid content-start gap-0 desktop:min-h-[inherit]">
       <div
         aria-hidden="true"
-        className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[calc(var(--detail-header-height)+40px)]"
+        className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[var(--detail-header-height)]"
         ref={chipAnchorRef}
       />
-      <ListScrollArea
-        orientation="horizontal"
-        className="bg-gray-800 py-6 desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800"
-        contentClassName="flex w-max min-w-full gap-2"
-      >
-        {categories.map((label) => (
-          <TagButton
-            aria-pressed={selectedCategory === label}
-            key={label}
-            label={label}
-            onClick={() => handleCategoryChange(label)}
-            size="l"
-            state={selectedCategory === label ? "on" : "off"}
-          />
-        ))}
-      </ListScrollArea>
+      <DetailPanelNavigation tabs={tabs}>
+        <ListScrollArea
+          orientation="horizontal"
+          className="bg-gray-800 py-6 desktop:py-0"
+          contentClassName="flex w-max min-w-full gap-2"
+        >
+          {categories.map((label) => (
+            <TagButton
+              aria-pressed={selectedCategory === label}
+              key={label}
+              label={label}
+              onClick={() => handleCategoryChange(label)}
+              size="l"
+              state={selectedCategory === label ? "on" : "off"}
+            />
+          ))}
+        </ListScrollArea>
+      </DetailPanelNavigation>
       {selectedAnalysis ? (
         <div className="flex flex-col gap-[30px]">
           <h2 className="flex items-center gap-2 typo-head1-m-24">
@@ -930,26 +1096,42 @@ function ScorePanel({
               ))}
             </div>
 
-            <div className="grid content-center gap-[9px]">
+            <dl className="grid content-center gap-[9px]">
               {metrics.map((metric) => (
                 <div
                   className="flex h-11 items-center justify-between gap-4"
                   key={metric.label}
                 >
-                  <span className="flex min-w-0 items-center typo-body1-r-15 text-white">
+                  <dt className="flex min-w-0 items-center typo-body1-r-15 text-white">
                     <span className="truncate">{metric.label}</span>
-                    {metric.hasInfo && (
-                      <InfoButton aria-label={`${metric.label} 설명`} />
+                    {metric.description && (
+                      <Tooltip
+                        autoHideDuration={null}
+                        className="shrink-0"
+                        content={metric.description}
+                        open={openMetric === metric.label}
+                        onOpenChange={(isOpen) => {
+                          setOpenMetric((current) =>
+                            isOpen
+                              ? metric.label
+                              : current === metric.label
+                                ? null
+                                : current,
+                          );
+                        }}
+                        triggerLabel={`${metric.label} 설명`}
+                        variant="light"
+                      />
                     )}
-                  </span>
-                  <span
+                  </dt>
+                  <dd
                     className={`flex h-8 shrink-0 items-center rounded px-2 py-1 typo-body1-r-15 text-white ${metric.tone === "high" ? "bg-[#033D6A]" : "bg-red-900"}`}
                   >
                     {metric.value}
-                  </span>
+                  </dd>
                 </div>
               ))}
-            </div>
+            </dl>
           </div>
 
           {summary && <p className="typo-body1-r-15 text-white">▶ {summary}</p>}
@@ -987,7 +1169,9 @@ function PopulationPanel({
       <div className="grid gap-3">
         <div
           className="grid overflow-x-auto rounded-xl bg-gray-600"
-          style={{ gridTemplateColumns: `repeat(${ageGroups.length}, minmax(0, 1fr))` }}
+          style={{
+            gridTemplateColumns: `repeat(${ageGroups.length}, minmax(0, 1fr))`,
+          }}
         >
           {ageGroups.map(({ backgroundClassName, label, ratio }) => (
             <div
@@ -1031,7 +1215,7 @@ function PopulationPanel({
           <div className="flex h-11 items-center justify-between" key={label}>
             <span className="typo-body1-r-15">{label}</span>
             <span
-              className={`rounded px-2 py-1.5 typo-body3-r-13 ${tone === "high" ? "bg-sky-800" : "bg-red-900"}`}
+              className={`flex h-8 shrink-0 items-center rounded px-2 py-1 typo-body1-r-15 text-white ${tone === "high" ? "bg-[#033D6A]" : "bg-red-900"}`}
             >
               {value}
             </span>
@@ -1083,7 +1267,7 @@ function createAgeGroups(
  * @param {RegionAnalysisMetric[] | undefined} metrics - 인구 특성 분석 지표 응답입니다.
  * @returns {PopulationMetricView[]} - 퍼센타일 배지와 함께 표시할 인구 지표 목록입니다.
  * @example createPopulationMetrics(metrics)
- * @note 퍼센타일이 없는 지표는 순위 목록에서 제외합니다.
+ * @note 유효한 상위·하위 비율이 50% 이하인 지표만 표시합니다.
  * @author 목소연
  */
 function createPopulationMetrics(
@@ -1091,20 +1275,30 @@ function createPopulationMetrics(
 ): PopulationMetricView[] {
   if (metrics && metrics.length > 0) {
     return metrics
-      .filter(
-        (metric) =>
-          (metric.percentile_label === "top" ||
-            metric.percentile_label === "bottom") &&
-          typeof metric.display_percent === "number",
-      )
+      .filter(hasVisiblePercentile)
       .map((metric) => ({
         label: metric.display_name,
         tone: metric.percentile_label === "bottom" ? "low" : "high",
-        value: formatPercentile(metric.percentile_label, metric.display_percent),
+        value: formatPercentile(
+          metric.percentile_label,
+          metric.display_percent,
+        ),
       }));
   }
 
   return [];
+}
+
+/** Show only valid top/bottom percentages in the inclusive 0–50 range. */
+function hasVisiblePercentile(metric: RegionAnalysisMetric): boolean {
+  const percent = metric.display_percent;
+  return (
+    (metric.percentile_label === "top" || metric.percentile_label === "bottom") &&
+    typeof percent === "number" &&
+    Number.isFinite(percent) &&
+    percent >= 0 &&
+    percent <= 50
+  );
 }
 
 /**
@@ -1140,10 +1334,12 @@ function formatRatio(ratio: number): string {
 }
 
 function SimilarPanel({
+  tabs,
   regionDetail,
   commuteTargetName,
   isCommuteTargetMatched,
 }: {
+  tabs: ReactNode;
   regionDetail: RegionDetailResponse;
   commuteTargetName: string;
   isCommuteTargetMatched: boolean;
@@ -1151,7 +1347,6 @@ function SimilarPanel({
   const router = useRouter();
   const [selectedCriterion, setSelectedCriterion] = useState("노른 점수");
   const [activeRegionIndex, setActiveRegionIndex] = useState(0);
-  const [showMap, setShowMap] = useState(false);
   const [fetchedHousingCosts, setFetchedHousingCosts] = useState<
     Record<string, HousingCost | null>
   >({});
@@ -1237,91 +1432,53 @@ function SimilarPanel({
   useLayoutEffect(() => {
     const carousel = carouselRef.current;
     const panel = carousel?.parentElement;
-    const main = carousel?.closest("main");
-    const footer = main?.querySelector("footer");
-    const tabBar = panel?.parentElement?.previousElementSibling;
-    const pagination = panel?.lastElementChild;
+    const contentFrame = panel?.parentElement;
+    const tabBar = contentFrame?.previousElementSibling;
+    const footer = carousel?.closest("main")?.querySelector("footer");
     const section = carousel?.closest("section");
-    if (!carousel || !panel || !footer || !tabBar || !pagination || !section)
-      return;
+    const pagination = panel?.lastElementChild;
+    if (!carousel || !panel || !contentFrame || !tabBar || !footer || !section || !pagination) return;
 
     let frame = 0;
-    const updateMapVisibility = () => {
+    const updateMapHeight = () => {
       if (!carousel.clientWidth) return;
-      const cards = Array.from(
-        carousel.querySelectorAll<HTMLElement>("[data-map-measurement]"),
-      );
-      if (!cards.length) return;
-      // 실제 지도는 생성하지 않고, 동일한 카드와 지도 자리의 전체 높이를 먼저 측정합니다.
-      const fullCardHeight = Math.max(
-        ...cards.map((card) => card.getBoundingClientRect().height),
-      );
-      // 스크롤 도중 위치 대신 탭이 sticky top에 도착했을 때의 공간을 사용합니다.
-      const stickyTabTop = parseFloat(getComputedStyle(tabBar).top) || 0;
-      const panelTop = stickyTabTop + tabBar.getBoundingClientRect().height;
+      const cards = Array.from(carousel.querySelectorAll("article"));
+      // Subtract the current map height so measuring again cannot cause a resize loop.
+      const fixedCardHeight = Math.max(0, ...cards.map((card) => {
+        const map = card.querySelector<HTMLElement>("[data-region-card-map]");
+        return card.getBoundingClientRect().height - (map?.getBoundingClientRect().height ?? 0);
+      }));
+      const stickyTop = parseFloat(getComputedStyle(tabBar).top) || 0;
+      const panelTop = stickyTop + tabBar.getBoundingClientRect().height;
       const viewport = window.visualViewport;
-      const viewportBottom = viewport
-        ? viewport.offsetTop + viewport.height
-        : window.innerHeight;
-      const contentBottom = Math.min(
-        viewportBottom,
-        footer.getBoundingClientRect().top,
-      );
-      const bottomPadding =
-        parseFloat(getComputedStyle(section).paddingBottom) || 0;
-      const panelHeight = Math.max(0, contentBottom - panelTop - bottomPadding);
-      const contentFrame = panel.parentElement!;
-      contentFrame.style.setProperty(
-        "--similar-panel-height",
-        `${panelHeight}px`,
-      );
-      const cardOffset =
-        carousel.getBoundingClientRect().top -
-        panel.getBoundingClientRect().top;
-      const paginationSpace =
-        (parseFloat(getComputedStyle(panel).rowGap) || 0) +
-        pagination.getBoundingClientRect().height;
-      const availableHeight = panelHeight - cardOffset - paginationSpace;
-      const isTabPinned =
-        Math.abs(tabBar.getBoundingClientRect().top - stickyTabTop) <= 1;
-      const actualCardTop = carousel.getBoundingClientRect().top;
-      const actualAvailableHeight =
-        contentBottom - actualCardTop - paginationSpace - bottomPadding;
-      const safeAvailableHeight = isTabPinned
-        ? Math.min(availableHeight, actualAvailableHeight)
-        : availableHeight;
-      setShowMap(Math.ceil(fullCardHeight) <= Math.floor(safeAvailableHeight));
+      const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      const bottom = Math.min(viewportBottom, footer.getBoundingClientRect().top);
+      const bottomPadding = parseFloat(getComputedStyle(section).paddingBottom) || 0;
+      const panelHeight = Math.max(0, bottom - panelTop - bottomPadding);
+      const cardOffset = carousel.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+      const paginationSpace = (parseFloat(getComputedStyle(panel).rowGap) || 0) + pagination.getBoundingClientRect().height;
+      const availableMapHeight = panelHeight - cardOffset - paginationSpace - fixedCardHeight;
+      const mapWidth = carousel.querySelector("[data-region-card-map]")?.getBoundingClientRect().width ?? 0;
+      const mapHeight = Math.max(0, Math.floor(Math.min(mapWidth * 200 / 304, availableMapHeight)));
+      carousel.style.setProperty("--similar-map-height", `${mapHeight}px`);
+      contentFrame.style.setProperty("--similar-panel-height", `${panelHeight}px`);
     };
-
     const scheduleUpdate = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(updateMapVisibility);
+      frame = requestAnimationFrame(updateMapHeight);
     };
     const observer = new ResizeObserver(scheduleUpdate);
-    for (const element of [
-      carousel,
-      panel,
-      footer,
-      tabBar,
-      pagination,
-      section,
-      ...carousel.querySelectorAll("article"),
-    ]) {
-      observer.observe(element);
-    }
+    [carousel, panel, tabBar, footer, section, pagination, ...carousel.querySelectorAll("article")].forEach((element) => observer.observe(element));
     window.addEventListener("resize", scheduleUpdate);
-    window.addEventListener("scrollend", scheduleUpdate);
     window.visualViewport?.addEventListener("resize", scheduleUpdate);
-    window.visualViewport?.addEventListener("scroll", scheduleUpdate);
-    updateMapVisibility();
+    updateMapHeight();
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
-      panel.parentElement?.style.removeProperty("--similar-panel-height");
+      contentFrame.style.removeProperty("--similar-panel-height");
+      carousel.style.removeProperty("--similar-map-height");
       window.removeEventListener("resize", scheduleUpdate);
-      window.removeEventListener("scrollend", scheduleUpdate);
       window.visualViewport?.removeEventListener("resize", scheduleUpdate);
-      window.visualViewport?.removeEventListener("scroll", scheduleUpdate);
     };
   }, [selectedCriterion, regionDetail]);
 
@@ -1376,28 +1533,30 @@ function SimilarPanel({
   };
 
   return (
-    <div className="relative flex flex-col gap-4 desktop:gap-6">
+    <div className="relative flex flex-col gap-4 desktop:min-h-[inherit] desktop:gap-0">
       <div
         aria-hidden="true"
-        className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[calc(var(--detail-header-height)+40px)]"
+        className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[var(--detail-header-height)]"
         ref={chipAnchorRef}
       />
-      <ListScrollArea
-        orientation="horizontal"
-        className="bg-gray-800 pt-4 desktop:pt-6 desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px)] desktop:z-10 desktop:isolate desktop:outline-2 desktop:outline-gray-800"
-        contentClassName="flex w-max min-w-full gap-2"
-      >
-        {criteria.map((label) => (
-          <TagButton
-            aria-pressed={selectedCriterion === label}
-            key={label}
-            label={label}
-            onClick={() => handleCriterionChange(label)}
-            size="l"
-            state={selectedCriterion === label ? "on" : "off"}
-          />
-        ))}
-      </ListScrollArea>
+      <DetailPanelNavigation tabs={tabs}>
+        <ListScrollArea
+          orientation="horizontal"
+          className="bg-gray-800 pt-4 desktop:py-0"
+          contentClassName="flex w-max min-w-full gap-2"
+        >
+          {criteria.map((label) => (
+            <TagButton
+              aria-pressed={selectedCriterion === label}
+              key={label}
+              label={label}
+              onClick={() => handleCriterionChange(label)}
+              size="l"
+              state={selectedCriterion === label ? "on" : "off"}
+            />
+          ))}
+        </ListScrollArea>
+      </DetailPanelNavigation>
 
       <div
         aria-label="유사 지역 카드"
@@ -1433,18 +1592,11 @@ function SimilarPanel({
               <RegionCard
                 {...cardProps}
                 className="w-full max-w-none"
-                showMap={showMap}
+                fitMapHeight
                 onDetailClick={() => moveToRegionDetail(region.region_code)}
                 onMapClick={() => moveToRegionMap(region.region_code)}
               />
-              <RegionCard
-                {...cardProps}
-                aria-hidden="true"
-                inert
-                data-map-measurement
-                className="invisible pointer-events-none absolute inset-x-0 top-0 w-full max-w-none"
-                mapPlaceholder
-              />
+
             </div>
           );
         })}
@@ -1516,7 +1668,9 @@ function createRentDistributions(
   regionDetail: RegionDetailResponse,
   housingRentItems?: HousingCostByHousingType[] | null,
 ): Record<string, RentDistributionValue> {
-  const detailRentItems = Array.isArray(regionDetail.housing_cost_by_housing_type)
+  const detailRentItems = Array.isArray(
+    regionDetail.housing_cost_by_housing_type,
+  )
     ? regionDetail.housing_cost_by_housing_type
     : [];
   const analysisRentItems = Array.isArray(housingRentItems)
@@ -1528,12 +1682,8 @@ function createRentDistributions(
     Record<string, RentDistributionValue>
   >((accumulator, item) => {
     const label = getHousingTypeLabel(item);
-    const cityAverage = getNullableFiniteNumber(
-      item.seoul_average_value,
-    );
-    const neighborhoodAverage = getNullableFiniteNumber(
-      item.average_value,
-    );
+    const cityAverage = getNullableFiniteNumber(item.seoul_average_value);
+    const neighborhoodAverage = getNullableFiniteNumber(item.average_value);
 
     accumulator[label] = {
       cityAverage,
@@ -1664,8 +1814,13 @@ function createScoreComparisonItems(
 function createScoreMetrics(
   metrics: RegionAnalysisMetric[] | undefined,
 ): ScoreMetricView[] {
-  return (metrics ?? []).map((metric) => ({
-    hasInfo: Boolean(metric.metric_key),
+  return (metrics ?? []).filter(hasVisiblePercentile).map((metric) => ({
+    description:
+      SCORE_METRIC_DESCRIPTIONS[
+        metric.display_name
+          .replace(/[\s·ㆍ]/g, "")
+          .replace("지하철접근성", "지하철역접근성")
+      ],
     label: metric.display_name,
     tone: metric.percentile_label === "bottom" ? "low" : "high",
     value: formatPercentile(
