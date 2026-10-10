@@ -297,7 +297,10 @@ export default function SetupFlow() {
   };
 
   const goToNextStep = () => {
-    const nextIndex = Math.min(activeStepIndex + 1, SETUP_STEPS.length - 1);
+    const nextIndex = Math.min(
+      Math.max(activeStepIndex + 1, maxReachedIndex),
+      SETUP_STEPS.length - 1,
+    );
 
     setMaxReachedIndex((currentIndex) => Math.max(currentIndex, nextIndex));
 
@@ -348,7 +351,7 @@ export default function SetupFlow() {
       <div className="relative h-dvh w-full overflow-hidden bg-[var(--setup-bg)] desktop:hidden">
         <AppHeader
           className="relative z-10"
-          onBackClick={() => router.back()}
+          showBackButton={false}
           variant="none"
         />
         <section className="relative z-10 flex flex-col gap-5">

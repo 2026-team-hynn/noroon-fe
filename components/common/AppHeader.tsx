@@ -15,6 +15,7 @@ interface AppHeaderProps {
   searchValue?: string;
   searchPlaceholder?: string;
   className?: string;
+  showBackButton?: boolean;
   onBackClick?: () => void;
   onCtaClick?: () => void;
   onHomeMenuClick?: () => void;
@@ -111,6 +112,7 @@ export default function AppHeader({
   searchValue = "",
   searchPlaceholder = "지역 명, 지하철 역",
   className,
+  showBackButton = true,
   onBackClick,
   onCtaClick,
   onHomeMenuClick,
@@ -131,7 +133,7 @@ export default function AppHeader({
       )}
       style={appHeaderColorStyle}
     >
-      {variant === "none" && (
+      {variant === "none" && showBackButton && (
         <BackButton
           className="text-[var(--app-header-text)] hover:text-[var(--app-header-muted-hover)] active:text-[var(--app-header-muted-active)]"
           onClick={onBackClick}
