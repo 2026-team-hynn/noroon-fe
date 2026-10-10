@@ -1,4 +1,29 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithoutRef, ComponentType, SVGProps } from "react";
+
+import Line1 from "@/src/assets/station/line_1.svg";
+import Line2 from "@/src/assets/station/line_2.svg";
+import Line3 from "@/src/assets/station/line_3.svg";
+import Line4 from "@/src/assets/station/line_4.svg";
+import Line5 from "@/src/assets/station/line_5.svg";
+import Line6 from "@/src/assets/station/line_6.svg";
+import Line7 from "@/src/assets/station/line_7.svg";
+import Line8 from "@/src/assets/station/line_8.svg";
+import Line9 from "@/src/assets/station/line_9.svg";
+import LineGJ from "@/src/assets/station/line_gj.svg";
+import LineSB1 from "@/src/assets/station/line_sb1.svg";
+import LineSB2 from "@/src/assets/station/line_sb2.svg";
+import LineGC from "@/src/assets/station/line_gc.svg";
+import LineGH from "@/src/assets/station/line_gh.svg";
+import LineUS from "@/src/assets/station/line_us.svg";
+import LineSL from "@/src/assets/station/line_sl.svg";
+import LineGTX from "@/src/assets/station/line_gtx.svg";
+import LineSH from "@/src/assets/station/line_sh.svg";
+import LineGP from "@/src/assets/station/line_gp.svg";
+import LineIC1 from "@/src/assets/station/line_ic1.svg";
+import LineUJ from "@/src/assets/station/line_uj.svg";
+import LineIC2 from "@/src/assets/station/line_ic2.svg";
+import LineYE from "@/src/assets/station/line_ye.svg";
+import LineGG from "@/src/assets/station/line_gg.svg";
 
 export type StationLine =
   | "1"
@@ -68,6 +93,34 @@ const STATION_LINE_CONFIG: Record<StationLine, StationLineConfig> = {
   gg: { backgroundClassName: "bg-[#1d2a54]", label: "경강" },
   gn: { backgroundClassName: "bg-[#0054a6]", label: "경원" },
   bn: { backgroundClassName: "bg-[#d4003b]", label: "별내" },
+};
+
+// Original Figma exports: preserve their intrinsic width/height and outlined lettering.
+const STATION_LINE_ICONS: Partial<Record<StationLine, ComponentType<SVGProps<SVGSVGElement>>>> = {
+  "1": Line1,
+  "2": Line2,
+  "3": Line3,
+  "4": Line4,
+  "5": Line5,
+  "6": Line6,
+  "7": Line7,
+  "8": Line8,
+  "9": Line9,
+  "gj": LineGJ,
+  "sb1": LineSB1,
+  "sb2": LineSB2,
+  "gc": LineGC,
+  "gh": LineGH,
+  "us": LineUS,
+  "sl": LineSL,
+  "gtx": LineGTX,
+  "sh": LineSH,
+  "gp": LineGP,
+  "ic1": LineIC1,
+  "uj": LineUJ,
+  "ic2": LineIC2,
+  "ye": LineYE,
+  "gg": LineGG,
 };
 
 const DEFAULT_STATION_LINE_CONFIG: StationLineConfig = {
@@ -143,7 +196,7 @@ const STATION_LINE_ALIAS: Record<string, StationLine> = {
  * @component StationTag
  *
  * @param {StationTagProps} props - 노선과 선택적인 표시 문구입니다.
- * @returns {JSX.Element} - 지하철 노선을 나타내는 텍스트 태그입니다.
+ * @returns {JSX.Element} - 피그마 원본 SVG로 지하철 노선을 표시하며 미지원 노선은 텍스트 태그로 표시합니다.
  * @example <StationTag line="2" />
  * @note 바깥 테두리는 --station-tag-surface를 따릅니다. 호버 배경이 바뀌는 부모는 이 변수도 함께 갱신합니다.
  * @author 목소연
@@ -161,6 +214,21 @@ export default function StationTag({
         ...DEFAULT_STATION_LINE_CONFIG,
         label: line,
       };
+  const Icon = normalizedLine ? STATION_LINE_ICONS[normalizedLine] : undefined;
+
+  if (Icon && (!label || label === config.label)) {
+    return (
+      <span
+        role="img"
+        aria-label={config.label}
+        {...props}
+        className={`relative inline-flex h-5 shrink-0 items-center rounded-[10px] ring-[1.5px] ring-[var(--station-tag-surface,var(--color-white))] transition-shadow ${className}`}
+      >
+        <Icon aria-hidden="true" focusable="false" />
+      </span>
+    );
+  }
+
   const isNumberLine = normalizedLine ? /^[1-9]$/.test(normalizedLine) : false;
 
   return (
