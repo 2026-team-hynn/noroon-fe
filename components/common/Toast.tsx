@@ -19,12 +19,16 @@ export const TOAST_DURATION_MS = 3320;
 interface ToastProps extends ComponentPropsWithoutRef<"div"> {
   message: string;
   icon?: ReactNode;
+  viewportBottom?: number;
+  viewportCenterX?: number;
 }
 
 export default function Toast({
   message,
   icon,
   className = "",
+  viewportBottom,
+  viewportCenterX,
   ...props
 }: ToastProps) {
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -39,21 +43,26 @@ export default function Toast({
       const content = contentRef.current;
       if (!anchor || !layer || !content) return;
       anchor.style.width = `${content.offsetWidth}px`;
-      const rect = anchor.getBoundingClientRect();
-      layer.style.left = `${rect.left}px`;
-      layer.style.top = `${rect.top}px`;
+      if (viewportBottom !== undefined) {
+        layer.style.left = `${(viewportCenterX ?? window.innerWidth / 2) - content.offsetWidth / 2}px`;
+        layer.style.top = `${window.innerHeight - viewportBottom - content.offsetHeight}px`;
+      } else {
+        const rect = anchor.getBoundingClientRect();
+        layer.style.left = `${rect.left}px`;
+        layer.style.top = `${rect.top}px`;
+      }
       frame = requestAnimationFrame(updatePosition);
     };
     updatePosition();
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [viewportBottom, viewportCenterX]);
 
   return (
     <>
       <div
         aria-hidden="true"
         ref={anchorRef}
-        className={`pointer-events-none h-11 w-max ${className}`}
+        className={`pointer-events-none h-11 w-max ${viewportBottom !== undefined ? "fixed invisible" : ""} ${className}`}
       />
       {typeof document !== "undefined" &&
         createPortal(

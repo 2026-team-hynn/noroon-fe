@@ -16,6 +16,7 @@ import Button from "@/components/common/Button";
 import CompareBar from "@/components/common/CompareBar";
 import DetailCard from "@/components/common/DetailCard";
 import EggScore from "@/components/common/EggScore";
+import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import InfoButton from "@/components/common/InfoButton";
 import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
@@ -27,6 +28,7 @@ import StationTag from "@/components/common/StationTag";
 import TabBar from "@/components/common/TabBar";
 import TagButton from "@/components/common/TagButton";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
+import IcCompareLimit from "@/src/assets/icon/ic_compare_limit.svg";
 import IcNext from "@/src/assets/icon/ic_next.svg";
 import {
   getOnboardingSetup,
@@ -184,16 +186,26 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   const addStoredCompareItem = useCompareItems((state) => state.addItem);
   const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
   const isCompareBarOpen = compareItems.length > 0;
+  const [compareLimitToastKey, setCompareLimitToastKey] = useState(0);
+
+  useEffect(() => {
+    if (!compareLimitToastKey) return;
+    const timer = window.setTimeout(() => setCompareLimitToastKey(0), TOAST_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [compareLimitToastKey]);
 
   const addCurrentRegion = () => {
     if (!regionDetail) {
       return;
     }
 
-    addStoredCompareItem({
+    const hasAdded = addStoredCompareItem({
       id: regionDetail.region_code,
       label: regionDetail.region_name,
     });
+    if (!hasAdded) {
+      setCompareLimitToastKey((key) => key + 1);
+    }
   };
 
   const removeCompareItem = (id: string) => {
@@ -548,11 +560,19 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
             className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 [overflow-anchor:none] desktop:left-[84px] desktop:pb-5 desktop:pt-5"
             ref={footerRef}
           >
-            <div className="mx-auto w-full max-w-[572px]">
+            <div className="relative mx-auto w-full max-w-[572px]">
+              {compareLimitToastKey > 0 && (
+                <Toast
+                  key={compareLimitToastKey}
+                  className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2"
+                  icon={<IcCompareLimit aria-hidden="true" className="shrink-0" />}
+                  message="최대 3개까지만 비교 가능해요"
+                />
+              )}
               <div className="flex w-full flex-col gap-3 desktop:hidden">
                 {isCompareBarOpen && (
                   <CompareBar
-                    className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
+                    className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)] desktop:!w-full"
                     items={compareItems}
                     onCompareClick={goToComparison}
                     onRemoveItem={removeCompareItem}
@@ -585,7 +605,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                     }`}
                   >
                     <CompareBar
-                      className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)]"
+                      className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_2px_rgb(0_0_0/10%)] desktop:!w-full"
                       items={compareItems}
                       onCompareClick={goToComparison}
                       onRemoveItem={removeCompareItem}

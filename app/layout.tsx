@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 
+import CacheClearFeedback from "@/components/common/CacheClearFeedback";
 import SessionRouteGuard from "@/components/common/SessionRouteGuard";
 import CompareItemsHydrator from "@/providers/CompareItemsHydrator";
 import MapViewportProvider from "@/providers/MapViewportProvider";
@@ -113,6 +114,7 @@ export default function RootLayout({
             <MapViewportProvider>{children}</MapViewportProvider>
           </CompareItemsHydrator>
         </SessionRouteGuard>
+        <CacheClearFeedback />
       </body>
     </html>
   );

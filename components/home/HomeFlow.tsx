@@ -27,6 +27,7 @@ import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
+import { showCacheClearFeedback } from "@/components/common/CacheClearFeedback";
 import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import { TooltipBubble } from "@/components/common/Tooltip";
 import MobileHomeSideMenu from "@/components/home/MobileHomeSideMenu";
@@ -78,7 +79,6 @@ interface HomeFlowProps {
 }
 
 const COMPARE_LIMIT_TOAST_DURATION_MS = TOAST_DURATION_MS;
-const CACHE_CLEAR_REDIRECT_DELAY_MS = 2000;
 const CUSTOM_SETUP_EDIT_ROUTE = `${ROUTES.setupEdit}?next=${encodeURIComponent(
   ROUTES.customSettings,
 )}`;
@@ -325,16 +325,6 @@ export default function HomeFlow({
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
   const [isMobileRegionSheetOpen, setIsMobileRegionSheetOpen] = useState(true);
   const [isMobileSideMenuOpen, setIsMobileSideMenuOpen] = useState(false);
-  const [isCacheToastVisible, setIsCacheToastVisible] = useState(false);
-  const [cacheToastKey, setCacheToastKey] = useState(0);
-  const cacheToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (cacheToastTimer.current !== null)
-        clearTimeout(cacheToastTimer.current);
-    },
-    [],
-  );
   const [compareLimitToastKey, setCompareLimitToastKey] = useState(0);
   const [isCompareLimitToastVisible, setIsCompareLimitToastVisible] =
     useState(false);
@@ -476,13 +466,8 @@ export default function HomeFlow({
   const handleMobileCacheClearClick = () => {
     clearStoredSession(false);
     setIsMobileSideMenuOpen(false);
-    setCacheToastKey((key) => key + 1);
-    setIsCacheToastVisible(true);
-    if (cacheToastTimer.current !== null) clearTimeout(cacheToastTimer.current);
-    cacheToastTimer.current = setTimeout(() => {
-      setIsCacheToastVisible(false);
-      router.replace(ROUTES.splash);
-    }, CACHE_CLEAR_REDIRECT_DELAY_MS);
+    showCacheClearFeedback();
+    router.replace(ROUTES.splash);
   };
 
   return (
@@ -511,8 +496,6 @@ export default function HomeFlow({
             zoom={zoom}
           />
           <MobileHomeOverlay
-            cacheToastKey={cacheToastKey}
-            isCacheToastVisible={isCacheToastVisible}
             compareItems={compareItems}
             compareLimitToastKey={compareLimitToastKey}
             isCompareLimitToastVisible={isCompareLimitToastVisible}
@@ -668,8 +651,6 @@ function HomeMapLoading() {
 }
 
 interface MobileHomeOverlayProps {
-  cacheToastKey: number;
-  isCacheToastVisible: boolean;
   isRegionSheetOpen: boolean;
   compareItems: CompareBarItem[];
   compareLimitToastKey: number;
@@ -702,8 +683,6 @@ interface MobileHomeOverlayProps {
  * @author 목소연
  */
 function MobileHomeOverlay({
-  cacheToastKey,
-  isCacheToastVisible,
   isRegionSheetOpen,
   compareItems,
   compareLimitToastKey,
@@ -763,13 +742,7 @@ function MobileHomeOverlay({
         className={`pointer-events-none absolute inset-x-4 z-50 flex flex-col items-end gap-2 ${shouldShowRegionSheet ? "bottom-[276px]" : "bottom-6"}`}
       >
         <div className="relative flex h-11 w-full items-center justify-end">
-          {isCacheToastVisible && (
-            <Toast
-              key={cacheToastKey}
-              className="absolute left-1/2 top-0 -translate-x-1/2"
-              message="캐시가 삭제되었어요"
-            />
-          )}
+
           <FloatingActionButton
             className="pointer-events-auto"
             onClick={onCurrentLocationClick}

@@ -136,22 +136,23 @@ export default function CompareBar({
   return (
     <div
       {...props}
+      data-compare-bar
       className={joinClassNames(
-        "flex h-[52px] w-full max-w-[328px] items-center justify-between rounded-lg bg-[var(--compare-bar-bg)] px-2 py-1 shadow-[2px_4px_4px_rgb(0_0_0/10%)]",
+        "flex h-[52px] w-full max-w-[328px] items-center justify-between gap-3 rounded-lg bg-[var(--compare-bar-bg)] px-2 py-1 shadow-[2px_4px_4px_rgb(0_0_0/10%)] desktop:w-max desktop:max-w-full",
         className,
       )}
       style={{ ...compareBarColorStyle, ...style }}
     >
-      <div className="flex min-w-0 shrink-0 items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         {visibleItems.map(({ id, label }) => (
           <button
             aria-label={`${label} 비교함에서 삭제`}
-            className="group flex h-11 min-w-0 shrink-0 flex-col items-center justify-center"
+            className="group flex h-11 min-w-[40px] shrink flex-col items-center justify-center"
             key={id}
             onClick={() => onRemoveItem?.(id)}
             type="button"
           >
-            <span className="flex h-9 max-w-[73px] items-center justify-center gap-1 rounded bg-[var(--compare-bar-chip-bg)] px-3 py-[7px] text-[var(--compare-bar-chip-text)] transition-colors group-hover:bg-[var(--compare-bar-chip-hover-bg)] group-active:bg-[var(--compare-bar-chip-press-bg)]">
+            <span className="flex h-9 w-full min-w-0 items-center justify-center gap-1 rounded bg-[var(--compare-bar-chip-bg)] px-3 py-[7px] text-[var(--compare-bar-chip-text)] transition-colors group-hover:bg-[var(--compare-bar-chip-hover-bg)] group-active:bg-[var(--compare-bar-chip-press-bg)]">
               <span className="min-w-0 truncate typo-body3-r-13">{label}</span>
               <IcX
                 aria-hidden="true"

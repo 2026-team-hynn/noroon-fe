@@ -3,7 +3,6 @@
 import {
   useState,
   useEffect,
-  useLayoutEffect,
   useRef,
   type ButtonHTMLAttributes,
   type ComponentType,
@@ -159,7 +158,7 @@ function MenuBarContent({
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [isCacheToastVisible, setIsCacheToastVisible] = useState(false);
   const [cacheToastKey, setCacheToastKey] = useState(0);
-  const cacheToastAnchorRef = useRef<HTMLDivElement>(null);
+  const [cacheToastPosition, setCacheToastPosition] = useState<{ bottom: number; centerX?: number }>({ bottom: 20 });
   const cacheToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -168,38 +167,6 @@ function MenuBarContent({
     },
     [],
   );
-  useLayoutEffect(() => {
-    if (!isCacheToastVisible) return;
-    let frame = 0;
-    const updateToastPosition = () => {
-      const anchor = cacheToastAnchorRef.current;
-      if (!anchor) return;
-      const map = Array.from(
-        document.querySelectorAll<HTMLElement>("[data-toast-map-area]"),
-      ).find((element) =>
-        element.checkVisibility({
-          checkOpacity: true,
-          checkVisibilityCSS: true,
-        }),
-      );
-      if (map) {
-        const rect = map.getBoundingClientRect();
-        const panel = map
-          .querySelector<HTMLElement>("[data-map-side-panel]")
-          ?.getBoundingClientRect();
-        const left = panel
-          ? Math.min(rect.right, Math.max(rect.left, panel.right))
-          : rect.left;
-        anchor.style.left = `${(left + rect.right) / 2}px`;
-      } else {
-        anchor.style.left = "50%";
-      }
-      // Follow the visible map area during side-panel transitions and resizing.
-      frame = requestAnimationFrame(updateToastPosition);
-    };
-    updateToastPosition();
-    return () => cancelAnimationFrame(frame);
-  }, [isCacheToastVisible]);
   const currentActiveItem = activeItem ?? getActiveMenuItem(pathname);
 
   const handleItemClick = (item: MenuItem) => {
@@ -219,6 +186,8 @@ function MenuBarContent({
   };
 
   const handleCacheClearClick = () => {
+    // Capture before clearing the session also clears the comparison bar.
+    setCacheToastPosition(getCacheToastPosition());
     clearStoredSession(false);
     setIsProfileMenuOpen(false);
     setCacheToastKey((key) => key + 1);
@@ -286,12 +255,12 @@ function MenuBarContent({
         )}
       </div>
       {isCacheToastVisible && (
-        <div
-          ref={cacheToastAnchorRef}
-          className="pointer-events-none fixed bottom-20 left-1/2 z-40 -translate-x-1/2"
-        >
-          <Toast key={cacheToastKey} message="캐시가 삭제되었어요" />
-        </div>
+        <Toast
+          key={cacheToastKey}
+          message="캐시가 삭제되었어요"
+          viewportBottom={cacheToastPosition.bottom}
+          viewportCenterX={cacheToastPosition.centerX}
+        />
       )}
     </nav>
   );
@@ -354,4 +323,23 @@ function MenuBarItem({
       </span>
     </button>
   );
+}
+
+function getCacheToastPosition(): { bottom: number; centerX?: number } {
+  const compareBar = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-compare-bar]"),
+  ).find((element) => {
+    if (!element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
+      return false;
+    }
+    const rect = element.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 &&
+      rect.top < window.innerHeight && rect.bottom > 0;
+  });
+  if (!compareBar) return { bottom: 20 };
+  const rect = compareBar.getBoundingClientRect();
+  return {
+    bottom: window.innerHeight - rect.top + 4,
+    centerX: rect.left + rect.width / 2,
+  };
 }
