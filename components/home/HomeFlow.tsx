@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -19,6 +18,7 @@ import Button from "@/components/common/Button";
 import CompareBar, {
   type CompareBarItem,
 } from "@/components/common/CompareBar";
+import DesktopMapControls from "@/components/common/DesktopMapControls";
 import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
 import ListScrollArea from "@/components/common/ListScrollArea";
@@ -41,6 +41,7 @@ import {
 import IcCompareLimit from "@/src/assets/icon/ic_compare_limit.svg";
 import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
 import IcRight16 from "@/src/assets/icon/ic_right_16.svg";
+import { DESKTOP_SIDE_PANEL_WIDTH } from "@/src/lib/map-layout";
 import { COLORS } from "@/src/lib/colors";
 import {
   getOnboardingSetup,
@@ -81,7 +82,6 @@ const CACHE_CLEAR_REDIRECT_DELAY_MS = 2000;
 const CUSTOM_SETUP_EDIT_ROUTE = `${ROUTES.setupEdit}?next=${encodeURIComponent(
   ROUTES.customSettings,
 )}`;
-const DESKTOP_SIDE_PANEL_WIDTH = 436;
 const DESKTOP_INITIAL_MAP_PAN_OFFSET_X = -(DESKTOP_SIDE_PANEL_WIDTH / 2);
 const DESKTOP_REGION_FOCUS_BOUNDS_OPTIONS: NaverMapFitBoundsOptions = {
   top: 40,
@@ -853,55 +853,6 @@ function DesktopMapOverlay({
   onSidePanelOpenChange,
   selectedRegion,
 }: DesktopMapOverlayProps) {
-  const compareBarRef = useRef<HTMLDivElement>(null);
-  const locationFabRef = useRef<HTMLDivElement>(null);
-  const [isLocationFabRaised, setIsLocationFabRaised] = useState(false);
-  const hasCompareItems = compareItems.length > 0;
-
-  useLayoutEffect(() => {
-    const compareBar = compareBarRef.current;
-    const fab = locationFabRef.current;
-    const container = compareBar?.parentElement;
-    if (!compareBar || !fab || !container) return;
-
-    let frame = 0;
-    const updatePosition = () => {
-      const gap =
-        fab.getBoundingClientRect().left -
-        compareBar.getBoundingClientRect().right;
-      setIsLocationFabRaised(hasCompareItems && gap <= 10);
-    };
-    // Follow the comparison bar while its side-panel transition is running.
-    const followTransition = () => {
-      updatePosition();
-      frame = requestAnimationFrame(followTransition);
-    };
-    const startTransition = () => {
-      cancelAnimationFrame(frame);
-      followTransition();
-    };
-    const endTransition = () => {
-      cancelAnimationFrame(frame);
-      updatePosition();
-    };
-    const observer = new ResizeObserver(updatePosition);
-    observer.observe(container);
-    observer.observe(compareBar);
-    observer.observe(fab);
-    compareBar.addEventListener("transitionrun", startTransition);
-    compareBar.addEventListener("transitionend", endTransition);
-    compareBar.addEventListener("transitioncancel", endTransition);
-    updatePosition();
-
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-      compareBar.removeEventListener("transitionrun", startTransition);
-      compareBar.removeEventListener("transitionend", endTransition);
-      compareBar.removeEventListener("transitioncancel", endTransition);
-    };
-  }, [hasCompareItems, isSidePanelOpen]);
-
   return (
     <>
       <SidePanel
@@ -926,36 +877,19 @@ function DesktopMapOverlay({
         />
       )}
 
-      <div
-        ref={locationFabRef}
-        className={`absolute right-5 z-30 ${isLocationFabRaised ? "bottom-20" : "bottom-5"}`}
-      >
-        <FloatingActionButton
-          onClick={onCurrentLocationClick}
-          size="l"
-          variant="location"
-        />
-      </div>
-
-      <div
-        ref={compareBarRef}
-        className={`absolute bottom-5 z-30 w-[328px] -translate-x-1/2 transition-[left] duration-300 ease-out ${
-          isSidePanelOpen ? "left-[calc(50%+218px)]" : "left-1/2"
-        }`}
-      >
-        {isCompareLimitToastVisible && (
+      <DesktopMapControls
+        compareItems={compareItems}
+        isSidePanelOpen={isSidePanelOpen}
+        onCompareClick={onCompareClick}
+        onRemoveCompareItem={onRemoveCompareItem}
+        onCurrentLocationClick={onCurrentLocationClick}
+        compareNotice={isCompareLimitToastVisible ? (
           <CompareLimitToast
             key={compareLimitToastKey}
             className="absolute left-1/2 bottom-[60px] -translate-x-1/2"
           />
-        )}
-        <CompareBar
-          className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_4px_rgb(0_0_0/10%)]"
-          items={compareItems}
-          onCompareClick={onCompareClick}
-          onRemoveItem={onRemoveCompareItem}
-        />
-      </div>
+        ) : null}
+      />
     </>
   );
 }
@@ -1088,7 +1022,7 @@ function HomeSidePanelRegionSummary({
   const regionScore = getFiniteNumber(regionDetail?.score ?? region.score, 0);
   const contractType =
     regionDetail?.housing_cost.contract_type ?? region.housing_cost.contract_type;
-  const nearbyStation = regionDetail?.nearby_stations[0] ?? null;
+  const nearbyStations = regionDetail?.nearby_stations ?? [];
   const rentDistributions = getHomeRentDistributions(rentByHousingType);
   const selectedRentDistribution = rentDistributions[selectedHousingType];
 
@@ -1131,6 +1065,8 @@ function HomeSidePanelRegionSummary({
       <ListScrollArea
         className="flex-1 px-4 pt-2 pb-5"
         contentClassName="flex flex-col gap-6"
+        reserveScrollbarSpace={false}
+        showScrollbar={false}
       >
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
@@ -1151,7 +1087,18 @@ function HomeSidePanelRegionSummary({
 
           <div className="flex flex-col gap-1">
             <SidePanelInfoRow label="근처 지하철 역">
-              <NearbyStationPill station={nearbyStation} />
+              {nearbyStations.length > 0 ? (
+                nearbyStations.map((station) => (
+                  <div
+                    className="flex h-11 shrink-0 items-center justify-end"
+                    key={station.station_id}
+                  >
+                    <NearbyStationPill station={station} />
+                  </div>
+                ))
+              ) : (
+                <NearbyStationPill station={null} />
+              )}
             </SidePanelInfoRow>
             <SidePanelInfoRow label={`${commuteStationName}까지`}>
               <span className="flex h-8 items-center justify-center rounded bg-gray-100 px-2 py-1 text-black typo-body1-r-15">
@@ -1251,12 +1198,10 @@ function NearbyStationPill({ station }: NearbyStationPillProps) {
   return (
     <span className="flex h-8 items-center justify-center rounded bg-gray-100 px-2 py-1 text-black">
       <span className="flex h-[22px] shrink-0 items-center gap-2">
-        <span className="flex shrink-0 items-center">
-          {station.lines.map((line, index) => (
+        <span className="flex shrink-0 items-center -space-x-0.5">
+          {station.lines.map((line) => (
             <StationTag
-              className={`[--station-tag-surface:var(--color-gray-100)] ${
-                index === 0 ? "-mr-0.5" : ""
-              }`}
+              className="[--station-tag-surface:var(--color-gray-100)]"
               key={`${station.station_id}-${line}`}
               line={line}
             />
@@ -1284,9 +1229,11 @@ interface SidePanelInfoRowProps {
  */
 function SidePanelInfoRow({ children, label }: SidePanelInfoRowProps) {
   return (
-    <div className="flex w-full items-center justify-between gap-4">
-      <span className="text-black typo-body1-r-15">{label}</span>
-      <div className="flex h-11 shrink-0 items-center justify-end">
+    <div className="flex w-full items-start justify-between gap-4">
+      <span className="flex h-11 shrink-0 items-center text-black typo-body1-r-15">
+        {label}
+      </span>
+      <div className="flex min-h-11 shrink-0 flex-col items-end justify-center">
         {children}
       </div>
     </div>

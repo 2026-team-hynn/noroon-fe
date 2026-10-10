@@ -13,10 +13,8 @@ import { useRouter } from "next/navigation";
 
 import AppHeader from "@/components/common/AppHeader";
 import Button from "@/components/common/Button";
-import CompareBar, {
-  type CompareBarItem,
-} from "@/components/common/CompareBar";
-import FloatingActionButton from "@/components/common/FloatingActionButton";
+import type { CompareBarItem } from "@/components/common/CompareBar";
+import DesktopMapControls from "@/components/common/DesktopMapControls";
 import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import Search from "@/components/common/Search";
@@ -484,6 +482,8 @@ function DesktopSearchMapView({
   trendingRegions,
   zoom,
 }: DesktopSearchMapViewProps) {
+  const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
+
   return (
     <section className="hidden h-dvh w-full bg-[var(--search-page-bg)] desktop:flex">
       <MenuBar />
@@ -500,22 +500,19 @@ function DesktopSearchMapView({
           regions={mapRegions}
           zoom={zoom}
         />
-        <FloatingActionButton
-          className="absolute right-5 bottom-5 z-30"
-          size="l"
-          onClick={onMoveToCurrentLocation}
-          variant="location"
+        <DesktopMapControls
+          compareItems={compareItems}
+          isSidePanelOpen={isSidePanelOpen}
+          onCompareClick={onCompareClick}
+          onRemoveCompareItem={onRemoveCompareItem}
+          onCurrentLocationClick={onMoveToCurrentLocation}
         />
-        <div className="absolute bottom-10 left-1/2 z-30 w-[328px] -translate-x-1/2">
-          <CompareBar
-            className="max-w-none rounded-lg px-2 py-1 shadow-[2px_4px_4px_rgb(0_0_0/10%)]"
-            items={compareItems}
-            onCompareClick={onCompareClick}
-            onRemoveItem={onRemoveCompareItem}
-          />
-        </div>
 
-        <SidePanel className="absolute inset-y-0 left-0 z-40" open>
+        <SidePanel
+          className="absolute inset-y-0 left-0 z-40"
+          open={isSidePanelOpen}
+          onOpenChange={setIsSidePanelOpen}
+        >
           <DesktopSearchPanelContent
             activeSort={activeSort}
             hasSetupRequiredState={hasSetupRequiredState}

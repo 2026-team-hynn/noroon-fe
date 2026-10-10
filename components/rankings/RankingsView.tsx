@@ -10,9 +10,8 @@ import {
 import { useRouter } from "next/navigation";
 
 import BackButton from "@/components/common/BackButton";
-import CompareBar, {
-  type CompareBarItem,
-} from "@/components/common/CompareBar";
+import type { CompareBarItem } from "@/components/common/CompareBar";
+import DesktopMapControls from "@/components/common/DesktopMapControls";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
 import ListScrollArea from "@/components/common/ListScrollArea";
 import MenuBar from "@/components/common/MenuBar";
@@ -163,7 +162,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
   }
 
   return (
-    <main className="min-h-dvh bg-gray-800 desktop:min-h-[768px] desktop:min-w-[1024px] desktop:bg-white">
+    <main className="min-h-dvh bg-gray-800 desktop:h-dvh desktop:min-h-0 desktop:min-w-[1024px] desktop:overflow-hidden desktop:bg-white">
       <section className="desktop:hidden">
         <div className="flex min-h-dvh flex-col bg-gray-800 text-white">
           <div className="sticky top-0 z-30 shrink-0 bg-gray-800">
@@ -218,7 +217,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
         </div>
       </section>
 
-      <section className="hidden h-dvh min-h-[768px] overflow-hidden desktop:flex">
+      <section className="hidden h-full min-h-0 overflow-hidden desktop:flex">
         <MenuBar activeItem="ranking" className="h-full" />
 
         <div
@@ -242,13 +241,12 @@ export default function RankingsView({ state }: RankingsViewProps) {
 
           <SidePanel
             className="absolute inset-y-0 left-0 z-20"
-            contentClassName="!gap-0"
             onOpenChange={setIsSidePanelOpen}
             open={isSidePanelOpen}
-            surfaceClassName="!bg-gray-50 !shadow-none"
+            surfaceClassName="!bg-gray-50"
             toggleClassName="!bg-gray-50 hover:!bg-gray-100 active:!bg-gray-200"
           >
-            <div className="flex h-full w-full flex-col bg-gray-50 px-4 py-5">
+            <div className="flex h-full min-h-0 w-full flex-col bg-gray-50 px-4 py-5">
               <RankingSearch
                 desktop
                 isError={isError}
@@ -466,21 +464,12 @@ function RankingMap({
         zoom={zoom}
       />
 
-      <CompareBar
-        className={`absolute bottom-10 z-10 max-w-[328px] rounded-lg px-2 py-1 shadow-[2px_4px_4px_rgb(0_0_0/10%)] transition-[left] duration-300 ease-out ${
-          isSidePanelOpen
-            ? "left-[calc(50%+218px)] -translate-x-1/2"
-            : "left-1/2 -translate-x-1/2"
-        }`}
-        items={compareItems}
+      <DesktopMapControls
+        compareItems={compareItems}
+        isSidePanelOpen={isSidePanelOpen}
         onCompareClick={onCompare}
-        onRemoveItem={onRemoveCompareItem}
-      />
-      <FloatingActionButton
-        className="absolute right-5 bottom-5 z-30"
-        size="l"
-        onClick={onCurrentLocationClick}
-        variant="location"
+        onRemoveCompareItem={onRemoveCompareItem}
+        onCurrentLocationClick={onCurrentLocationClick}
       />
     </div>
   );
