@@ -33,6 +33,7 @@ import { TooltipBubble } from "@/components/common/Tooltip";
 import MobileHomeSideMenu from "@/components/home/MobileHomeSideMenu";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
 import RentDistributionChart from "@/components/region-detail/RentDistributionChart";
+import HousingDataCaption from "@/components/region-detail/HousingDataCaption";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
 import {
   DEFAULT_MAP_CENTER,
@@ -1110,6 +1111,12 @@ function HomeSidePanelRegionSummary({
               서울시 평균
             </span>
           </div>
+          <HousingDataCaption
+            regionName={regionDetail?.region_name ?? region.region_name}
+            cityAverage={selectedRentDistribution.cityAverage}
+            neighborhoodAverage={selectedRentDistribution.neighborhoodAverage}
+            contractType={contractType}
+          />
           <RentDistributionChart
             cityAverage={selectedRentDistribution.cityAverage}
             contractType={contractType}

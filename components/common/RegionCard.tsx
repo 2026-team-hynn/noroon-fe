@@ -32,6 +32,7 @@ interface RegionCardBaseProps
   onMapClick?: MouseEventHandler<HTMLButtonElement>;
   onDetailClick?: MouseEventHandler<HTMLButtonElement>;
   showMap?: boolean;
+  fitMapHeight?: boolean;
   showMapLabel?: boolean;
   mapPlaceholder?: boolean;
   mapImageAlt?: string;
@@ -109,6 +110,7 @@ export default function RegionCard({
   eggScore,
   layout = "mobile",
   showMap = true,
+  fitMapHeight = false,
   showMapLabel = true,
   mapPlaceholder = false,
   mapImageAlt,
@@ -190,7 +192,7 @@ export default function RegionCard({
         {variant === "map" && showMap && (
           <div
             data-region-card-map
-            className="relative aspect-[304/200] w-full shrink-0 [&>button]:absolute [&>button]:inset-0"
+            className={`relative w-full shrink-0 [&>button]:absolute [&>button]:inset-0 ${fitMapHeight ? "h-[var(--similar-map-height,0px)]" : "aspect-[304/200]"}`}
           >
             {!mapPlaceholder && (
               <MapPreview
