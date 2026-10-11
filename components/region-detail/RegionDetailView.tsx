@@ -1352,10 +1352,19 @@ function SimilarPanel({
   >({});
   const carouselRef = useRef<HTMLDivElement>(null);
   const chipAnchorRef = useRef<HTMLDivElement>(null);
-  const criteria = ["노른 점수", "주거비", "교통"] as const;
+  const hasHousingCostCriterion =
+    Number.isFinite(regionDetail.housing_cost.value) &&
+    regionDetail.similar_regions.housing_cost.length > 0;
+  const criteria = hasHousingCostCriterion
+    ? (["노른 점수", "주거비", "교통"] as const)
+    : (["노른 점수", "교통"] as const);
+  const activeCriterion =
+    !hasHousingCostCriterion && selectedCriterion === "주거비"
+      ? "노른 점수"
+      : selectedCriterion;
   const similarRegions = getSimilarRegionsByCriterion(
     regionDetail,
-    selectedCriterion,
+    activeCriterion,
   );
   const knownHousingCosts = useMemo(() => {
     const costs = new Map<string, HousingCost>();
@@ -1480,7 +1489,7 @@ function SimilarPanel({
       window.removeEventListener("resize", scheduleUpdate);
       window.visualViewport?.removeEventListener("resize", scheduleUpdate);
     };
-  }, [selectedCriterion, regionDetail]);
+  }, [activeCriterion, regionDetail]);
 
   const handleCriterionChange = (criterion: string) => {
     setSelectedCriterion(criterion);
@@ -1547,12 +1556,12 @@ function SimilarPanel({
         >
           {criteria.map((label) => (
             <TagButton
-              aria-pressed={selectedCriterion === label}
+              aria-pressed={activeCriterion === label}
               key={label}
               label={label}
               onClick={() => handleCriterionChange(label)}
               size="l"
-              state={selectedCriterion === label ? "on" : "off"}
+              state={activeCriterion === label ? "on" : "off"}
             />
           ))}
         </ListScrollArea>
