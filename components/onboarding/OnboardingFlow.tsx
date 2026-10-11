@@ -1,7 +1,7 @@
 "use client";
 
-import type { CSSProperties } from "react";
-import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties, TouchEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image, { type StaticImageData } from "next/image";
 import { useRouter } from "next/navigation";
 
@@ -66,6 +66,7 @@ const MOBILE_SLIDE_TRANSLATE_CLASS = [
   "-translate-x-[200%]",
   "-translate-x-[300%]",
 ] as const;
+const MOBILE_SWIPE_MIN_DISTANCE = 50;
 
 /**
  * @function createOnboardingColorStyle
@@ -142,12 +143,18 @@ export default function OnboardingFlow() {
 
   const handleNext = async () => {
     if (!isLastSlide) {
-      setActiveIndex((currentIndex) => currentIndex + 1);
+      setActiveIndex((currentIndex) =>
+        Math.min(TUTORIAL_ITEMS.length - 1, currentIndex + 1),
+      );
       return;
     }
 
     await requestLocationPermission();
     router.push(ROUTES.setup);
+  };
+
+  const handlePrevious = () => {
+    setActiveIndex((currentIndex) => Math.max(0, currentIndex - 1));
   };
 
   return (
@@ -158,6 +165,7 @@ export default function OnboardingFlow() {
       <MobileOnboarding
         activeIndex={activeIndex}
         onNext={handleNext}
+        onPrevious={handlePrevious}
         onSkip={handleSkip}
       />
       <DesktopOnboarding onSkip={handleSkip} />
@@ -168,6 +176,7 @@ export default function OnboardingFlow() {
 interface MobileOnboardingProps {
   activeIndex: number;
   onNext: () => void;
+  onPrevious: () => void;
   onSkip: () => void;
 }
 
@@ -176,40 +185,81 @@ interface MobileOnboardingProps {
  *
  * @param {MobileOnboardingProps} props - 현재 튜토리얼 index와 이동 핸들러입니다.
  * @returns {JSX.Element} - 모바일 단계형 온보딩 UI입니다.
- * @example <MobileOnboarding activeIndex={0} onNext={handleNext} onSkip={handleSkip} />
- * @note Status Bar와 Tabs Mode Compact는 실제 앱 구현에서 제외합니다.
+ * @example <MobileOnboarding activeIndex={0} onNext={handleNext} onPrevious={handlePrevious} onSkip={handleSkip} />
+ * @note 버튼과 가로 스와이프로 슬라이드를 전환하며 Status Bar는 제외합니다.
  * @author 목소연
  */
 function MobileOnboarding({
   activeIndex,
   onNext,
+  onPrevious,
   onSkip,
 }: MobileOnboardingProps) {
-  const activeItem = TUTORIAL_ITEMS[activeIndex];
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    touchStartRef.current =
+      event.touches.length === 1 && touch
+        ? { x: touch.clientX, y: touch.clientY }
+        : null;
+  };
+
+  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    const touch = event.changedTouches[0];
+    touchStartRef.current = null;
+
+    if (!start || !touch) return;
+
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+    if (
+      Math.abs(deltaX) < MOBILE_SWIPE_MIN_DISTANCE ||
+      Math.abs(deltaX) <= Math.abs(deltaY) * 1.25
+    ) {
+      return;
+    }
+
+    if (deltaX < 0) onNext();
+    else onPrevious();
+  };
 
   return (
     <section className="flex h-dvh flex-col overflow-hidden desktop:hidden">
       <AppHeader onCtaClick={onSkip} variant="skip" />
 
       <div className="flex min-h-0 flex-1 flex-col px-4 pb-6 pt-4">
-        <div className="flex min-h-0 flex-1 flex-col items-center gap-[23.37px] overflow-hidden">
+        <div
+          className="flex min-h-0 flex-1 touch-pan-y flex-col items-center gap-[23.37px] overflow-hidden"
+          onTouchCancel={() => {
+            touchStartRef.current = null;
+          }}
+          onTouchEnd={handleTouchEnd}
+          onTouchStart={handleTouchStart}
+        >
           <div className="w-full shrink-0 overflow-hidden">
             <div
-              className={`flex transition-transform duration-500 ease-out ${MOBILE_SLIDE_TRANSLATE_CLASS[activeIndex]}`}
+              className={`flex transition-transform duration-500 ease-out motion-reduce:transition-none ${MOBILE_SLIDE_TRANSLATE_CLASS[activeIndex]}`}
             >
-              {TUTORIAL_ITEMS.map((item) => (
-                <TutorialText
-                  className="w-full shrink-0 px-0"
-                  item={item}
+              {TUTORIAL_ITEMS.map((item, index) => (
+                <div
+                  aria-hidden={index !== activeIndex}
+                  className="w-full shrink-0"
                   key={item.title}
-                  textAlign="center"
-                />
+                >
+                  <TutorialText
+                    className="w-full px-0"
+                    item={item}
+                    textAlign="center"
+                  />
+                </div>
               ))}
             </div>
           </div>
 
           <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-4 overflow-hidden">
-            <MockImageViewport item={activeItem} />
+            <MockImageViewport activeIndex={activeIndex} />
             <CarouselDots activeIndex={activeIndex} />
           </div>
         </div>
@@ -342,21 +392,35 @@ function TutorialText({ className = "", item, textAlign }: TutorialTextProps) {
 /**
  * @component MockImageViewport
  *
- * @param {{ item: TutorialItem }} props - 현재 튜토리얼 항목입니다.
+ * @param {{ activeIndex: number }} props - 현재 튜토리얼 인덱스입니다.
  * @returns {JSX.Element} - 모바일 튜토리얼 목업 이미지입니다.
- * @example <MockImageViewport item={TUTORIAL_ITEMS[0]} />
- * @note 남은 세로 영역을 기준으로 이미지 높이를 맞추고, 가로 초과 영역은 숨깁니다.
+ * @example <MockImageViewport activeIndex={0} />
+ * @note 텍스트와 같은 거리로 이동하며 남은 세로 영역에 목업 비율을 맞춥니다.
  * @author 목소연
  */
-function MockImageViewport({ item }: { item: TutorialItem }) {
+function MockImageViewport({ activeIndex }: { activeIndex: number }) {
   return (
-    <div className="relative flex min-h-0 w-full flex-1 justify-center overflow-hidden">
-      <Image
-        alt={`${item.title} 모바일 목업`}
-        className="h-full w-auto max-w-none object-contain"
-        priority
-        src={item.mobileMockup}
-      />
+    <div className="relative min-h-0 w-full flex-1 overflow-hidden">
+      <div
+        className={`flex h-full w-full transition-transform duration-500 ease-out motion-reduce:transition-none ${MOBILE_SLIDE_TRANSLATE_CLASS[activeIndex]}`}
+      >
+        {TUTORIAL_ITEMS.map((item, index) => (
+          <div
+            aria-hidden={index !== activeIndex}
+            className="flex h-full min-h-0 w-full shrink-0 items-center justify-center overflow-hidden"
+            key={item.title}
+          >
+            <Image
+              alt={`${item.title} 모바일 목업`}
+              className="h-full w-auto max-w-none object-contain"
+              draggable={false}
+              loading={index === 0 ? undefined : "eager"}
+              priority={index === 0}
+              src={item.mobileMockup}
+            />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
