@@ -104,36 +104,38 @@ export function StaticRegionMapVisual({
     <div
       className={`relative h-full w-full overflow-hidden rounded-lg bg-gray-700 ${className}`}
     >
-      {mapImageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          alt=""
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-          onError={() => setHasMapImageError(true)}
-          src={mapImageUrl}
-        />
-      ) : (
-        <div className="h-full w-full bg-gray-100 bg-[linear-gradient(90deg,rgb(220_220_220/0.65)_1px,transparent_1px),linear-gradient(rgb(220_220_220/0.65)_1px,transparent_1px)] bg-[size:32px_32px]" />
-      )}
-
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full"
-        preserveAspectRatio="none"
-        viewBox={`0 0 ${STATIC_MAP_WIDTH} ${STATIC_MAP_HEIGHT}`}
-      >
-        {polygonPaths.map((path, index) => (
-          <polygon
-            fill={COLORS.pri[500]}
-            fillOpacity={0.25}
-            key={`${region.region_code}-${index}`}
-            points={path}
-            stroke={COLORS.pri[700]}
-            strokeLinejoin="round"
-            strokeWidth={3}
+      <div className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none">
+        {mapImageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            alt=""
+            className="h-full w-full object-cover"
+            onError={() => setHasMapImageError(true)}
+            src={mapImageUrl}
           />
-        ))}
-      </svg>
+        ) : (
+          <div className="h-full w-full bg-gray-100 bg-[linear-gradient(90deg,rgb(220_220_220/0.65)_1px,transparent_1px),linear-gradient(rgb(220_220_220/0.65)_1px,transparent_1px)] bg-[size:32px_32px]" />
+        )}
+
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+          preserveAspectRatio="none"
+          viewBox={`0 0 ${STATIC_MAP_WIDTH} ${STATIC_MAP_HEIGHT}`}
+        >
+          {polygonPaths.map((path, index) => (
+            <polygon
+              fill={COLORS.pri[500]}
+              fillOpacity={0.25}
+              key={`${region.region_code}-${index}`}
+              points={path}
+              stroke={COLORS.pri[700]}
+              strokeLinejoin="round"
+              strokeWidth={3}
+            />
+          ))}
+        </svg>
+      </div>
 
       {showRegionLabel && (
         <span
