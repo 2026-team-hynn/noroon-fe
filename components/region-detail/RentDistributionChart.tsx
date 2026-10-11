@@ -129,7 +129,6 @@ export default function RentDistributionChart({
   neighborhoodAverage,
   variant = "dark",
 }: RentDistributionChartProps) {
-  const [isChartAnimated, setIsChartAnimated] = useState(false);
   const [labelPlacement, setLabelPlacement] =
     useState<ChartLabelPlacement | null>(null);
   const chartRef = useRef<HTMLElement | null>(null);
@@ -228,23 +227,6 @@ export default function RentDistributionChart({
     labelLayoutKey,
     neighborhoodAverage,
   ]);
-
-  useEffect(() => {
-    let animationFrameId = 0;
-    let nextAnimationFrameId = 0;
-
-    animationFrameId = requestAnimationFrame(() => {
-      setIsChartAnimated(false);
-      nextAnimationFrameId = requestAnimationFrame(() => {
-        setIsChartAnimated(true);
-      });
-    });
-
-    return () => {
-      cancelAnimationFrame(animationFrameId);
-      cancelAnimationFrame(nextAnimationFrameId);
-    };
-  }, [chartAnimationKey]);
 
   return (
     <figure
@@ -476,8 +458,10 @@ export default function RentDistributionChart({
       {chartMetrics.hasNeighborhoodAverage ? (
         <ChartValueLabel
           className="bg-[var(--rent-chart-neighborhood-label-bg)] text-[var(--rent-chart-neighborhood-label-text)] after:bg-[var(--rent-chart-neighborhood-label-bg)]"
-          isAnimated={isChartAnimated}
+          key={`${chartAnimationKey}-neighborhood`}
           labelRef={neighborhoodLabelRef}
+          motionDelay={80}
+          motionDuration={820}
           position={chartMetrics.neighborhoodPosition}
           top={
             labelPlacement?.key === labelLayoutKey
@@ -490,9 +474,10 @@ export default function RentDistributionChart({
       {chartMetrics.hasCityAverage ? (
         <ChartValueLabel
           className="bg-[var(--rent-chart-city-label-bg)] text-[var(--rent-chart-city-label-text)] after:bg-[var(--rent-chart-city-label-bg)]"
-          isAnimated={isChartAnimated}
+          key={`${chartAnimationKey}-city`}
           labelRef={cityLabelRef}
           motionDelay={120}
+          motionDuration={900}
           position={chartMetrics.cityPosition}
           top={
             labelPlacement?.key === labelLayoutKey
@@ -810,31 +795,48 @@ function formatRentChartValue(
 
 function ChartValueLabel({
   className,
-  isAnimated,
   labelRef,
   motionDelay = 0,
+  motionDuration,
   position,
   top,
   value,
 }: {
   className: string;
-  isAnimated: boolean;
   labelRef: Ref<HTMLSpanElement>;
   motionDelay?: number;
+  motionDuration: number;
   position: number;
   top: number;
   value: string;
 }) {
+  const [isAnimated, setIsAnimated] = useState(false);
+
+  useEffect(() => {
+    let nextAnimationFrameId = 0;
+    const animationFrameId = requestAnimationFrame(() => {
+      nextAnimationFrameId = requestAnimationFrame(() => setIsAnimated(true));
+    });
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      cancelAnimationFrame(nextAnimationFrameId);
+    };
+  }, []);
+
   return (
     <span
-      className={`absolute z-10 isolate -translate-x-1/2 whitespace-nowrap rounded-lg px-3 py-2 transition-all duration-500 ease-out motion-reduce:transition-none typo-body3-r-13 after:absolute after:bottom-[-6px] after:left-1/2 after:-z-10 after:size-[14px] after:-translate-x-1/2 after:rotate-45 after:rounded-[2px] ${
-        isAnimated ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
+      className={`absolute z-10 isolate -translate-x-1/2 whitespace-nowrap rounded-lg px-3 py-2 typo-body3-r-13 after:absolute after:bottom-[-6px] after:left-1/2 after:-z-10 after:size-[14px] after:-translate-x-1/2 after:rotate-45 after:rounded-[2px] ${
+        isAnimated
+          ? "translate-y-0 opacity-100 transition-all ease-out motion-reduce:transition-none"
+          : "translate-y-2 opacity-0"
       } ${className}`}
       ref={labelRef}
       style={{
         left: `calc(${RENT_CHART_HORIZONTAL_INSET}px + (100% - ${RENT_CHART_HORIZONTAL_INSET * 2}px) * ${position / 100})`,
         top,
         transitionDelay: `${motionDelay}ms`,
+        transitionDuration: `${motionDuration}ms`,
       }}
     >
       {value}
