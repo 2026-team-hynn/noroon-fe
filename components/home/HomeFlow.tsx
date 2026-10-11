@@ -57,7 +57,11 @@ import {
 } from "@/src/lib/regions";
 import { MEDIA_QUERIES } from "@/src/lib/responsive";
 import { getHousingCostLabel } from "@/src/lib/housing";
-import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
+import {
+  createRegionDetailRoute,
+  ROUTES,
+  type RegionDetailOrigin,
+} from "@/src/lib/routes";
 import { clearStoredSession, getStoredSession } from "@/src/lib/session";
 import type { NaverMapFitBoundsOptions } from "@/src/types/naver-map";
 import type { OnboardingDetailResponse } from "@/src/types/onboarding";
@@ -76,6 +80,7 @@ interface HomeColorStyle extends CSSProperties {
 
 interface HomeFlowProps {
   requestedRegionCode?: string;
+  regionDetailOrigin?: RegionDetailOrigin;
   shouldFocusRequestedRegion?: boolean;
 }
 
@@ -297,6 +302,7 @@ function getNullableFiniteNumber(
  */
 export default function HomeFlow({
   requestedRegionCode,
+  regionDetailOrigin = "home",
   shouldFocusRequestedRegion = false,
 }: HomeFlowProps) {
   const router = useRouter();
@@ -456,7 +462,9 @@ export default function HomeFlow({
       return;
     }
 
-    router.push(createRegionDetailRoute(selectedRegion.region_code));
+    router.push(
+      createRegionDetailRoute(selectedRegion.region_code, regionDetailOrigin),
+    );
   };
 
   const handleMobileMenuRouteClick = (href: string) => {

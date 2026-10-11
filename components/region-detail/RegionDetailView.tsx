@@ -45,7 +45,12 @@ import {
   formatHousingCost,
   getHousingCostLabel,
 } from "@/src/lib/housing";
-import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
+import {
+  createFocusedRegionRoute,
+  createRegionDetailRoute,
+  ROUTES,
+  type RegionDetailOrigin,
+} from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import type { OnboardingDetailResponse } from "@/src/types/onboarding";
 import type {
@@ -69,6 +74,7 @@ type DetailTab = "rent" | "score" | "similar";
 
 interface RegionDetailViewProps {
   regionId: string;
+  origin: RegionDetailOrigin;
 }
 
 type ScoreCategory = "교통" | "생활편의" | "안전" | "소음" | "인구특성";
@@ -189,12 +195,15 @@ function getStationLines(lines: string[]): string[] {
 /**
  * @component RegionDetailView
  *
- * @param {RegionDetailViewProps} props - 상세 조회할 지역 코드입니다.
+ * @param {RegionDetailViewProps} props - 상세 조회할 지역 코드와 진입 메뉴입니다.
  * @returns {JSX.Element} 지역 상세 정보와 비교 기능을 제공하는 반응형 화면입니다.
- * @example <RegionDetailView regionId="1174010700" />
+ * @example <RegionDetailView regionId="1174010700" origin="home" />
  * @author 목소연
  */
-export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
+export default function RegionDetailView({
+  regionId,
+  origin,
+}: RegionDetailViewProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<DetailTab>("rent");
   const [openModal, setOpenModal] = useState<"map" | "estate" | null>(null);
@@ -459,7 +468,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
   }, [activeTab, headerHeight]);
 
   if (!regionDetail && loadErrorMessage) {
-    return <PageError theme="dark" activeItem="home" />;
+    return <PageError theme="dark" activeItem={origin} />;
   }
 
   if (!regionDetail) {
@@ -535,6 +544,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
       } as CSSProperties}
     >
       <MenuBar
+        activeItem={origin}
         className="sticky top-0 hidden h-dvh self-start desktop:flex"
         theme="dark"
       />
@@ -647,6 +657,7 @@ export default function RegionDetailView({ regionId }: RegionDetailViewProps) {
                       tabs={detailTabBar}
                       key={regionDetail.region_code}
                       regionDetail={regionDetail}
+                      origin={origin}
                       commuteTargetName={commuteTargetName}
                       isCommuteTargetMatched={isCommuteTargetMatched}
                     />
@@ -1336,11 +1347,13 @@ function formatRatio(ratio: number): string {
 function SimilarPanel({
   tabs,
   regionDetail,
+  origin,
   commuteTargetName,
   isCommuteTargetMatched,
 }: {
   tabs: ReactNode;
   regionDetail: RegionDetailResponse;
+  origin: RegionDetailOrigin;
   commuteTargetName: string;
   isCommuteTargetMatched: boolean;
 }) {
@@ -1534,11 +1547,11 @@ function SimilarPanel({
   };
 
   const moveToRegionMap = (regionCode: string) => {
-    router.push(`${ROUTES.home}?region=${regionCode}&focus=region`);
+    router.push(createFocusedRegionRoute(regionCode, origin));
   };
 
   const moveToRegionDetail = (regionCode: string) => {
-    router.push(createRegionDetailRoute(regionCode));
+    router.push(createRegionDetailRoute(regionCode, origin));
   };
 
   return (

@@ -41,6 +41,7 @@ import {
 } from "@/src/lib/downloadElementAsImage";
 import { getOnboardingSetup } from "@/src/lib/onboarding";
 import {
+  createFocusedRegionRoute,
   createRecommendationShareRoute,
   createRegionDetailRoute,
   ROUTES,
@@ -173,11 +174,9 @@ export default function CustomResultsView({
   const goToProtectedRoute = (route: string) =>
     router.push(getStoredSession() ? route : ROUTES.splash);
   const goDetail = (regionId: string) =>
-    goToProtectedRoute(createRegionDetailRoute(regionId));
+    goToProtectedRoute(createRegionDetailRoute(regionId, "recommend"));
   const goMap = (regionId: string) =>
-    goToProtectedRoute(
-      `${ROUTES.home}?region=${encodeURIComponent(regionId)}&focus=region`,
-    );
+    goToProtectedRoute(createFocusedRegionRoute(regionId, "recommend"));
   const handleDownloadImage = async () => {
     const captureElement =
       window.innerWidth >= 1024

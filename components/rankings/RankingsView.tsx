@@ -28,7 +28,11 @@ import {
 import { getRankings } from "@/src/lib/ranking";
 import { formatHousingCost, getHousingCostLabel } from "@/src/lib/housing";
 import { getHomeMapRegions } from "@/src/lib/regions";
-import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
+import {
+  createFocusedRegionRoute,
+  createRegionDetailRoute,
+  ROUTES,
+} from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import type { RankingRegionItem, RankingsRequest } from "@/src/types/ranking";
 import type { MapRegionFeature } from "@/src/types/region";
@@ -133,11 +137,11 @@ export default function RankingsView({ state }: RankingsViewProps) {
   };
 
   const handleDetailClick = (regionCode: string) => {
-    router.push(createRegionDetailRoute(regionCode));
+    router.push(createRegionDetailRoute(regionCode, "ranking"));
   };
 
   const handleMapClick = (regionCode: string) => {
-    router.push(`${ROUTES.home}?region=${regionCode}&focus=region`);
+    router.push(createFocusedRegionRoute(regionCode, "ranking"));
   };
 
   const removeCompareItem = (id: string) => {
@@ -146,7 +150,9 @@ export default function RankingsView({ state }: RankingsViewProps) {
 
   const handleMapRegionSelect = useCallback(
     (region: MapRegionFeature) => {
-      router.push(`${ROUTES.home}?region=${region.region_code}`);
+      router.push(
+        `${ROUTES.home}?region=${encodeURIComponent(region.region_code)}&from=ranking`,
+      );
     },
     [router],
   );

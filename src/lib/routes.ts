@@ -15,17 +15,43 @@ export const ROUTES = {
   customResults: "/custom/results",
 } as const;
 
+/** 상세 페이지 진입 시 활성화할 사이드 메뉴입니다. */
+export type RegionDetailOrigin = "home" | "ranking" | "recommend" | "compare";
+
+/** 직접 연 상세 URL이나 잘못된 출처는 홈 메뉴로 표시합니다. */
+export function getRegionDetailOrigin(value?: string): RegionDetailOrigin {
+  if (value === "ranking" || value === "recommend" || value === "compare") {
+    return value;
+  }
+
+  return "home";
+}
+
 /**
  * @function createRegionDetailRoute
  *
  * @param {string} regionId - 상세 페이지로 이동할 법정동 코드입니다.
+ * @param {RegionDetailOrigin} origin - 상세에서 유지할 진입 메뉴입니다.
  * @returns {string} - 실제 라우팅에 사용할 지역 상세 경로입니다.
  * @example createRegionDetailRoute("1174010700")
  * @note ROUTES.regionDetail은 동적 라우트 패턴으로 유지하고, 이동 시에는 이 helper를 사용합니다.
  * @author 목소연
  */
-export function createRegionDetailRoute(regionId: string): string {
-  return `/regions/${encodeURIComponent(regionId)}`;
+export function createRegionDetailRoute(
+  regionId: string,
+  origin?: RegionDetailOrigin,
+): string {
+  const route = `/regions/${encodeURIComponent(regionId)}`;
+  return origin ? `${route}?from=${origin}` : route;
+}
+
+/** 결과에서 홈 지도의 지역을 열 때 진입 메뉴를 유지합니다. */
+export function createFocusedRegionRoute(
+  regionId: string,
+  origin?: RegionDetailOrigin,
+): string {
+  const route = `${ROUTES.home}?region=${encodeURIComponent(regionId)}&focus=region`;
+  return origin ? `${route}&from=${origin}` : route;
 }
 
 /** Returns a public, read-only link to a saved recommendation. */

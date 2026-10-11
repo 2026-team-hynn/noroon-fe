@@ -32,7 +32,11 @@ import {
   type ImageSaveData,
 } from "@/src/lib/downloadElementAsImage";
 import { formatHousingCost, getHousingCostLabel } from "@/src/lib/housing";
-import { createComparisonShareRoute, ROUTES } from "@/src/lib/routes";
+import {
+  createComparisonShareRoute,
+  createFocusedRegionRoute,
+  ROUTES,
+} from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import type {
   ComparisonCategory,
@@ -191,7 +195,7 @@ export default function CompareView({
   const openRegionOnMap = (regionCode: string) => {
     router.push(
       getStoredSession()
-        ? `${ROUTES.home}?region=${encodeURIComponent(regionCode)}&focus=region`
+        ? createFocusedRegionRoute(regionCode, "compare")
         : ROUTES.splash,
     );
   };
