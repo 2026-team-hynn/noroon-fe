@@ -4,11 +4,14 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { MapPinOff } from "lucide-react";
+import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 
 export interface MapCenter {
   lat: number;
@@ -79,9 +82,24 @@ export default function MapViewportProvider({
   const [currentLocation, setCurrentLocation] = useState<MapCenter | null>(
     null,
   );
-  const [isInitialLocationReady, setIsInitialLocationReady] = useState(false);
+  const [isInitialLocationReady, setIsInitialLocationReady] = useState(true);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [locationErrorKey, setLocationErrorKey] = useState(0);
   const hasInitializedCurrentLocationRef = useRef(false);
-  const hasUserChangedViewportRef = useRef(false);
+  const currentLocationRef = useRef<MapCenter | null>(null);
+  const locationRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    if (!locationError) {
+      return;
+    }
+
+    const timer = window.setTimeout(
+      () => setLocationError(null),
+      TOAST_DURATION_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [locationError, locationErrorKey]);
 
   const updateViewport = useCallback(
     ({
@@ -96,7 +114,6 @@ export default function MapViewportProvider({
           return previousCenter;
         }
 
-        hasUserChangedViewportRef.current = true;
         return nextCenter;
       });
 
@@ -109,47 +126,63 @@ export default function MapViewportProvider({
     [],
   );
 
-  const moveToFallbackCenter = useCallback(() => {
-    setCenter(DEFAULT_MAP_CENTER);
-    setCurrentLocation(null);
-    setIsInitialLocationReady(true);
-    setCenterUpdateKey((currentKey) => currentKey + 1);
-  }, []);
-
   const moveToMapCenter = useCallback((nextCenter: MapCenter) => {
     setCenter(nextCenter);
     setIsInitialLocationReady(true);
     setCenterUpdateKey((currentKey) => currentKey + 1);
-    hasUserChangedViewportRef.current = true;
   }, []);
 
   const moveToCurrentLocation = useCallback(() => {
+    setLocationError(null);
+    hasInitializedCurrentLocationRef.current = true;
+    const requestId = ++locationRequestIdRef.current;
+
+    if (currentLocationRef.current) {
+      setCenter(currentLocationRef.current);
+      setCenterUpdateKey((currentKey) => currentKey + 1);
+    }
+
     if (!navigator.geolocation) {
-      moveToFallbackCenter();
+      setLocationError("이 브라우저에서는 현재 위치를 확인할 수 없어요.");
+      setLocationErrorKey((key) => key + 1);
       return;
     }
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (requestId !== locationRequestIdRef.current) {
+          return;
+        }
+
         const nextCenter = {
           lat: position.coords.latitude,
           lng: position.coords.longitude,
         };
 
-        setCenter(nextCenter);
+        currentLocationRef.current = nextCenter;
         setCurrentLocation(nextCenter);
-        setIsInitialLocationReady(true);
+        setCenter(nextCenter);
         setCenterUpdateKey((currentKey) => currentKey + 1);
-        hasInitializedCurrentLocationRef.current = true;
       },
-      moveToFallbackCenter,
+      (error) => {
+        if (requestId !== locationRequestIdRef.current) {
+          return;
+        }
+
+        setLocationError(
+          error.code === 1
+            ? "브라우저에서 위치 권한을 허용해 주세요."
+            : "현재 위치를 확인하지 못했어요. 다시 시도해 주세요.",
+        );
+        setLocationErrorKey((key) => key + 1);
+      },
       {
-        enableHighAccuracy: true,
-        maximumAge: 0,
-        timeout: 5000,
+        enableHighAccuracy: false,
+        maximumAge: 60000,
+        timeout: 12000,
       },
     );
-  }, [moveToFallbackCenter]);
+  }, []);
 
   const initializeCurrentLocation = useCallback(() => {
     if (hasInitializedCurrentLocationRef.current) {
@@ -162,30 +195,27 @@ export default function MapViewportProvider({
     }
 
     hasInitializedCurrentLocationRef.current = true;
+    const requestId = ++locationRequestIdRef.current;
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (requestId !== locationRequestIdRef.current) {
+          return;
+        }
+
         const nextCenter = {
           lat: position.coords.latitude,
           lng: position.coords.longitude,
         };
 
-        if (!hasUserChangedViewportRef.current) {
-          setCenter(nextCenter);
-          setCenterUpdateKey((currentKey) => currentKey + 1);
-        }
-
+        currentLocationRef.current = nextCenter;
         setCurrentLocation(nextCenter);
-        setIsInitialLocationReady(true);
       },
-      () => {
-        setCurrentLocation(null);
-        setIsInitialLocationReady(true);
-      },
+      () => {},
       {
-        enableHighAccuracy: true,
+        enableHighAccuracy: false,
         maximumAge: 60000,
-        timeout: 5000,
+        timeout: 12000,
       },
     );
   }, []);
@@ -218,6 +248,14 @@ export default function MapViewportProvider({
   return (
     <MapViewportContext.Provider value={value}>
       {children}
+      {locationError && (
+        <Toast
+          key={locationErrorKey}
+          icon={<MapPinOff aria-hidden="true" className="size-5" />}
+          message={locationError}
+          viewportBottom={20}
+        />
+      )}
     </MapViewportContext.Provider>
   );
 }

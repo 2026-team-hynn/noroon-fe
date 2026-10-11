@@ -158,7 +158,9 @@ export default function NaverMapCanvas({
     });
   }, [sourceRegions]);
   const mapElementRef = useRef<HTMLDivElement | null>(null);
-  const initialCenterRef = useRef(initialCenter ?? center);
+  const initialCenterRef = useRef(
+    centerUpdateKey > 0 ? center : (initialCenter ?? center),
+  );
   const lastAppliedCenterUpdateKeyRef = useRef(centerUpdateKey);
   const lastFocusedRegionCodeRef = useRef<string | null>(null);
   const isApplyingFocusedRegionRef = useRef(false);
@@ -1257,9 +1259,7 @@ function updateRegionLabelMarkerVisibility(
   markers.forEach((markerOverlay) => {
     const { isSelected, marker } = markerOverlay;
 
-    marker.setMap(
-      shouldShowRegionLabel(currentZoom, isSelected) ? map : null,
-    );
+    marker.setMap(shouldShowRegionLabel(currentZoom, isSelected) ? map : null);
     updateRegionBoundaryOverlayStyle(markerOverlay);
   });
 }
