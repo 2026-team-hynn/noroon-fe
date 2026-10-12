@@ -45,10 +45,10 @@ export default function CompareResultChip({
       {!empty && (
         <>
           <span>{label}</span>
-          <span className="flex size-3 items-center justify-center">
+          <span className="flex size-3 shrink-0 items-center justify-center">
             <IcArrow
               aria-hidden="true"
-              className="size-3 stroke-black"
+              className="size-3 stroke-gray-500"
               focusable="false"
               strokeLinecap="round"
               strokeLinejoin="round"

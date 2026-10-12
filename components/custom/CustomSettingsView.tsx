@@ -97,7 +97,7 @@ export default function CustomSettingsView() {
 
       <div className="hidden h-dvh desktop:flex">
         <MenuBar activeItem="recommend" className="h-full" />
-        <section className="flex min-w-0 flex-1 flex-col items-center overflow-hidden px-4 pb-10">
+        <section className="flex min-w-0 flex-1 flex-col items-center overflow-hidden px-4 pb-5">
           <ListScrollArea
             className="w-full flex-1"
             contentClassName="flex justify-center pt-10 pb-7"

@@ -72,7 +72,7 @@ export default function Toast({
               {...props}
               ref={contentRef}
               role="status"
-              className={`flex h-11 w-max items-center justify-center gap-1 rounded-xl bg-white px-5 text-gray-700 shadow-[0_0_10px_rgb(0_0_0/10%)] typo-body1-m-15 ${styles.toast}`}
+              className={`flex h-11 w-max items-center justify-center gap-1 rounded-lg bg-white px-5 text-gray-700 shadow-[0_0_10px_rgb(0_0_0/10%)] typo-body1-m-15 ${styles.toast}`}
             >
               {icon ?? (
                 <IcToastSuccess aria-hidden="true" className="shrink-0" />
