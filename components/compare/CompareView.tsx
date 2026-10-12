@@ -38,6 +38,7 @@ import {
   ROUTES,
 } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
+import { getComparisonShareTitle } from "@/src/lib/sharePreview";
 import type {
   ComparisonCategory,
   ComparisonMetric,
@@ -205,10 +206,11 @@ export default function CompareView({
   const handleShare = async () => {
     if (status.state !== "success") return;
 
+    const regionNames = regions.map((region) => region.region_name);
     if (navigator.share) {
       await navigator.share({
-        title: "노른 지역 비교",
-        text: `${regions.map((region) => region.region_name).join(", ")} 비교 결과`,
+        title: getComparisonShareTitle(regionNames),
+        text: `${regionNames.join("·")} 중 어디가 더 좋을까? 비교 결과 같이 봐줘.`,
         url: `${window.location.origin}${createComparisonShareRoute(status.data.comparison_id)}`,
       });
       return;
