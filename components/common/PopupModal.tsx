@@ -130,7 +130,6 @@ export default function PopupModal(props: PopupModalProps) {
       <div className="flex w-full flex-col items-start gap-9 px-3 pb-3 md:gap-5 md:px-4 md:pb-5">
         {props.variant === "estate" ? (
           <EstateContent
-            budget={props.budget}
             contractType={props.contractType}
             titleId={titleId}
           />
@@ -139,7 +138,6 @@ export default function PopupModal(props: PopupModalProps) {
             departureStation={props.departureStation}
             destinationStation={props.destinationStation}
             duration={props.duration}
-            regionName={props.regionName}
             titleId={titleId}
           />
         )}
@@ -166,24 +164,21 @@ export default function PopupModal(props: PopupModalProps) {
 }
 
 interface EstateContentProps {
-  budget: string;
   contractType: "jeonse" | "monthly";
   titleId: string;
 }
 
-function EstateContent({ budget, contractType, titleId }: EstateContentProps) {
+function EstateContent({ contractType, titleId }: EstateContentProps) {
   const costLabel = contractType === "jeonse" ? "전세" : "월세";
-  const budgetText = budget === "상관 없음"
-    ? `${costLabel} 예산에 상관없이,`
-    : `내가 입력한 ${costLabel} 예산 ${budget} 기준,`;
 
   return (
     <div className="flex w-full flex-col gap-3 px-2 md:px-0">
       <h2 className="typo-head3-m-18 text-black" id={titleId}>
-        {budgetText}
-        <br />
-        <span className="text-pri-600">최근 {costLabel} 실거래 중간값</span>
-        이에요.
+        <span className="inline-block whitespace-nowrap text-pri-600">최근 5개년</span>{" "}
+        <span className="inline-block whitespace-nowrap">
+          <span className="text-pri-600">{costLabel} 실거래 중간값</span>
+          이에요.
+        </span>
       </h2>
       <p className="typo-caption1-r-11 text-gray-700 md:typo-body3-r-13">
         층수, 옵션, 신축 여부에 따라 달라질 수 있어요.
@@ -197,7 +192,6 @@ function EstateContent({ budget, contractType, titleId }: EstateContentProps) {
 }
 
 interface MapContentProps {
-  regionName: string;
   departureStation: string;
   destinationStation: string;
   duration: string;
@@ -208,13 +202,12 @@ function MapContent({
   departureStation,
   destinationStation,
   duration,
-  regionName,
   titleId,
 }: MapContentProps) {
   return (
     <div className="w-full px-2 md:px-0">
       <h2 className="typo-head3-m-18 text-black" id={titleId}>
-        {regionName} <span className="text-pri-600">{departureStation}</span>
+        <span className="text-pri-600">{departureStation}</span>
         에서 <span className="text-pri-600">{destinationStation}</span>까지는
         <br />
         <span className="text-pri-600">약 {duration}</span> 소요돼요.
