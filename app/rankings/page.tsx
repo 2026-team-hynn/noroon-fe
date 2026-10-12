@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 
 import RankingsView from "@/components/rankings/RankingsView";
+import { RESPONSIVE_DARK_VIEWPORT } from "@/src/lib/viewport";
+
+export const viewport = RESPONSIVE_DARK_VIEWPORT;
 
 export const metadata: Metadata = {
   title: "서울 노른자 랭킹 | NOROON",

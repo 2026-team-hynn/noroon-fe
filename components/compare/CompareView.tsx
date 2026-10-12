@@ -286,7 +286,10 @@ export default function CompareView({
       : EMPTY_SLOT_COUNT;
 
   return (
-    <div className="h-dvh overflow-hidden bg-gray-800 text-white desktop:flex desktop:h-auto desktop:min-h-dvh desktop:min-w-[1024px] desktop:overflow-visible">
+    <div
+      data-browser-theme="dark"
+      className="h-dvh overflow-hidden bg-gray-800 text-white desktop:flex desktop:h-auto desktop:min-h-dvh desktop:min-w-[1024px] desktop:overflow-visible"
+    >
       <MenuBar
         activeItem="compare"
         className="hidden h-dvh min-h-0 desktop:sticky desktop:top-0 desktop:flex"
@@ -533,7 +536,10 @@ function ComparisonStateView({ onRetry, state }: ComparisonStateViewProps) {
     return <PageError activeItem="compare" theme="dark" onRetry={onRetry} />;
 
   return (
-    <div className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]">
+    <div
+      data-browser-theme="dark"
+      className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]"
+    >
       <MenuBar
         activeItem="compare"
         className="hidden h-dvh min-h-0 desktop:sticky desktop:top-0 desktop:flex"

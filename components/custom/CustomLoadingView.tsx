@@ -48,7 +48,7 @@ export default function CustomLoadingView({
   }, [redirectToResults, router]);
 
   return (
-    <main className="min-h-dvh bg-gray-800 desktop:min-w-[1024px] desktop:bg-white">
+    <main data-browser-theme="responsive" className="min-h-dvh bg-gray-800 desktop:min-w-[1024px] desktop:bg-white">
       <div className="relative flex h-dvh flex-col bg-gray-800 desktop:hidden">
         <header className="absolute inset-x-0 top-0 z-10 flex h-12 items-center px-1">
           <BackButton className="text-white" onClick={() => router.back()} />

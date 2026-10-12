@@ -260,7 +260,10 @@ export default function CustomResultsView({
   );
 
   return (
-    <main className="h-dvh overflow-hidden bg-gray-800 text-white desktop:min-w-[1024px]">
+    <main
+      data-browser-theme="dark"
+      className="h-dvh overflow-hidden bg-gray-800 text-white desktop:min-w-[1024px]"
+    >
       <div className="flex h-full flex-col overflow-hidden desktop:hidden">
         <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center bg-gray-800 px-1">
           <BackButton className="text-white" onClick={() => router.back()} />
@@ -508,7 +511,10 @@ function ResultStateView({ onHome, onRetry, state }: ResultStateViewProps) {
     return <PageError activeItem="recommend" theme="dark" onRetry={onRetry} />;
 
   return (
-    <main className="flex min-h-dvh bg-gray-800 text-white desktop:min-w-[1024px]">
+    <main
+      data-browser-theme="dark"
+      className="flex min-h-dvh bg-gray-800 text-white desktop:min-w-[1024px]"
+    >
       <MenuBar
         activeItem="recommend"
         className="hidden h-dvh desktop:flex"
