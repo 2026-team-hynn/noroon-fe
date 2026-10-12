@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 type TagButtonSize = "s" | "l" | "xl_v1" | "xl_v2";
 type TagButtonState = "on" | "off" | "hover" | "press";
@@ -10,6 +10,8 @@ interface TagButtonProps extends Omit<
   "children"
 > {
   label: string;
+  selected?: boolean;
+  leftIcon?: ReactNode;
   size?: TagButtonSize;
   state?: TagButtonState;
   appearance?: "default" | "filled";
@@ -19,7 +21,7 @@ const SIZE_CLASS: Record<TagButtonSize, string> = {
   s: "h-7 px-2 py-1",
   l: "h-8 px-3 py-2",
   xl_v1: "px-3 py-1.5",
-  xl_v2: "border border-gray-500 px-3 py-1.5",
+  xl_v2: "border px-3 py-1.5",
 };
 
 const COLOR_CLASS: Record<
@@ -76,9 +78,15 @@ export default function TagButton({
   size = "l",
   state = "on",
   appearance = "default",
+  selected = false,
+  leftIcon,
   type = "button",
   ...props
 }: TagButtonProps) {
+  const colorClass = selected
+    ? "border-pri-300 bg-white text-black hover:bg-gray-100 active:bg-gray-200"
+    : `${size === "xl_v2" ? "border-gray-500" : ""} ${appearance === "filled" ? FILLED_COLOR_CLASS[state] : getColorClass(size, state)}`;
+
   return (
     <button
       {...props}
@@ -86,8 +94,9 @@ export default function TagButton({
       type={type}
     >
       <span
-        className={`typo-body1-r-15 flex items-center justify-center rounded-[44px] whitespace-nowrap ${SIZE_CLASS[size]} ${appearance === "filled" ? FILLED_COLOR_CLASS[state] : getColorClass(size, state)}`}
+        className={`typo-body1-r-15 flex items-center justify-center rounded-[44px] whitespace-nowrap ${SIZE_CLASS[size]} ${colorClass}`}
       >
+        {leftIcon}
         {label}
       </span>
     </button>

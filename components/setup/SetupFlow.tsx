@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useEffect,
   useMemo,
   useState,
   type CSSProperties,
@@ -13,16 +12,17 @@ import { useRouter } from "next/navigation";
 import AppHeader from "@/components/common/AppHeader";
 import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
-import Input from "@/components/common/Input";
+import SetupNoMatterButton from "@/components/setup/SetupNoMatterButton";
 import SetupSummaryTag from "@/components/setup/SetupSummaryTag";
-import StationSearchResults from "@/components/setup/StationSearchResults";
+import StationSearchField from "@/components/setup/StationSearchField";
+import useStationSearch from "@/components/setup/useStationSearch";
 import ContractTypeSelector from "@/components/setup/ContractTypeSelector";
 import NumericAmountInput from "@/components/setup/NumericAmountInput";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
 import { TooltipBubble } from "@/components/common/Tooltip";
 import IcChipDivider from "@/src/assets/icon/ic_chip_divider.svg";
-import { saveOnboardingSetup, searchStations } from "@/src/lib/onboarding";
+import { saveOnboardingSetup } from "@/src/lib/onboarding";
 import { COLORS } from "@/src/lib/colors";
 import { formatHousingBudget } from "@/src/lib/housing";
 import { ROUTES } from "@/src/lib/routes";
@@ -52,6 +52,8 @@ interface SetupValues {
   targetStation: StationSearchResult | null;
   maxCommuteMinutes: number | null;
   hasNoCommuteLimit: boolean;
+  noBudgetPreference: boolean;
+  noStationPreference: boolean;
 }
 
 interface NumericStepPreset {
@@ -104,7 +106,9 @@ const SETUP_STEPS: SetupStepConfig[] = [
 
 const INITIAL_VALUES: SetupValues = {
   contractType: null,
+  noBudgetPreference: false,
   housingBudget: null,
+  noStationPreference: false,
   targetStation: null,
   maxCommuteMinutes: 30,
   hasNoCommuteLimit: false,
@@ -251,9 +255,7 @@ export default function SetupFlow() {
   const [maxReachedIndex, setMaxReachedIndex] = useState(0);
   const [values, setValues] = useState<SetupValues>(INITIAL_VALUES);
   const [stationKeyword, setStationKeyword] = useState("");
-  const [stationResults, setStationResults] = useState<StationSearchResult[]>(
-    [],
-  );
+  const stationResults = useStationSearch(stationKeyword);
   const [isComplete, setIsComplete] = useState(false);
   const [isEditingAfterComplete, setIsEditingAfterComplete] = useState(false);
   const [hasOpenedEditSheet, setHasOpenedEditSheet] = useState(false);
@@ -269,24 +271,6 @@ export default function SetupFlow() {
     values.contractType,
   );
   const activeStepIndex = STEP_INDEX_BY_KEY[activeStepKey];
-
-  useEffect(() => {
-    let shouldIgnore = false;
-
-    const loadStations = async () => {
-      const response = await searchStations({ keyword: stationKeyword });
-
-      if (!shouldIgnore) {
-        setStationResults(response.stations);
-      }
-    };
-
-    void loadStations();
-
-    return () => {
-      shouldIgnore = true;
-    };
-  }, [stationKeyword]);
 
   const goToStep = (stepKey: SetupStepKey) => {
     if (isComplete) {
@@ -317,7 +301,6 @@ export default function SetupFlow() {
   const applyNoMatter = (stepKey: SetupStepKey, onDone: () => void) => {
     if (stepKey === "targetStation") {
       setStationKeyword("");
-      setStationResults([]);
     }
 
     handleNoMatter(stepKey, setValues, onDone);
@@ -401,13 +384,11 @@ export default function SetupFlow() {
                 }));
               }}
               onStationSelect={(station) => {
+                setStationKeyword(station.station_name.replace(/역$/, ""));
                 setValues((currentValues) => ({
                   ...currentValues,
-                  targetStation:
-                    currentValues.targetStation?.station_id ===
-                    station.station_id
-                      ? null
-                      : station,
+                  noStationPreference: false,
+                  targetStation: station,
                 }));
               }}
               onValuesChange={setValues}
@@ -460,13 +441,11 @@ export default function SetupFlow() {
                 }));
               }}
               onStationSelect={(station) => {
+                setStationKeyword(station.station_name.replace(/역$/, ""));
                 setValues((currentValues) => ({
                   ...currentValues,
-                  targetStation:
-                    currentValues.targetStation?.station_id ===
-                    station.station_id
-                      ? null
-                      : station,
+                  noStationPreference: false,
+                  targetStation: station,
                 }));
               }}
               onValuesChange={setValues}
@@ -491,12 +470,11 @@ export default function SetupFlow() {
           }));
         }}
         onStationSelect={(station) => {
+          setStationKeyword(station.station_name.replace(/역$/, ""));
           setValues((currentValues) => ({
             ...currentValues,
-            targetStation:
-              currentValues.targetStation?.station_id === station.station_id
-                ? null
-                : station,
+            noStationPreference: false,
+            targetStation: station,
           }));
         }}
         onValuesChange={setValues}
@@ -549,12 +527,14 @@ function DesktopSetupFlow({
               onValuesChange((currentValues) => ({
                 ...currentValues,
                 contractType,
+                noBudgetPreference: false,
                 housingBudget: null,
               }))
             }
             value={values.contractType}
           />
           <DesktopNumericSection
+            noMatterSelected={values.noBudgetPreference}
             onNoMatter={() => onNoMatter("housingBudget")}
             onPresetClick={(amount) =>
               onValuesChange((currentValues) =>
@@ -580,6 +560,7 @@ function DesktopSetupFlow({
             value={values.housingBudget ?? 0}
           />
           <DesktopStationSection
+            noMatterSelected={values.noStationPreference}
             keyword={stationKeyword}
             onKeywordChange={onStationKeywordChange}
             onNoMatter={() => onNoMatter("targetStation")}
@@ -589,6 +570,7 @@ function DesktopSetupFlow({
             step={SETUP_STEPS[2]}
           />
           <DesktopNumericSection
+            noMatterSelected={values.hasNoCommuteLimit}
             onNoMatter={() => onNoMatter("maxCommuteMinutes")}
             onPresetClick={(amount) =>
               onValuesChange((currentValues) =>
@@ -623,6 +605,7 @@ function DesktopSetupFlow({
 }
 
 interface DesktopNumericSectionProps {
+  noMatterSelected: boolean;
   presets: NumericStepPreset[];
   step: SetupStepConfig;
   suffix: string;
@@ -662,6 +645,7 @@ function DesktopContractTypeSection({
  * @author 목소연
  */
 function DesktopNumericSection({
+  noMatterSelected,
   onNoMatter,
   onPresetClick,
   onValueChange,
@@ -679,6 +663,7 @@ function DesktopNumericSection({
       <DesktopQuestionHeader step={step} />
       <div className="flex flex-col gap-3">
         <DesktopPresetRow
+          noMatterSelected={noMatterSelected}
           onNoMatter={onNoMatter}
           presets={presets}
           onPresetClick={onPresetClick}
@@ -695,6 +680,7 @@ function DesktopNumericSection({
 }
 
 interface DesktopStationSectionProps {
+  noMatterSelected: boolean;
   keyword: string;
   results: StationSearchResult[];
   selectedStation: StationSearchResult | null;
@@ -714,6 +700,7 @@ interface DesktopStationSectionProps {
  * @author 목소연
  */
 function DesktopStationSection({
+  noMatterSelected,
   keyword,
   onKeywordChange,
   onNoMatter,
@@ -729,36 +716,18 @@ function DesktopStationSection({
       tabIndex={-1}
     >
       <DesktopQuestionHeader step={step} />
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2">
-          <div className="flex h-11 items-center">
-            <DesktopNoMatterButton onClick={onNoMatter} />
-          </div>
-          <div className="pb-2">
-            <Input
-              className="max-w-none"
-              onChange={(event) => onKeywordChange(event.target.value)}
-              onClear={() => onKeywordChange("")}
-              placeholder="수유"
-              state={keyword || selectedStation ? "focus" : "default"}
-              suffix="역"
-              value={
-                selectedStation
-                  ? selectedStation.station_name.replace(/역$/, "")
-                  : keyword
-              }
-            />
-          </div>
+      <div className="flex flex-col gap-2">
+        <div className="flex h-11 items-center">
+          <SetupNoMatterButton selected={noMatterSelected} onClick={onNoMatter} />
         </div>
-        {results.length > 0 && (
-          <StationSearchResults
-            key={keyword}
-            variant="desktop"
-            results={results}
-            selectedStationId={selectedStation?.station_id}
-            onStationSelect={onStationSelect}
-          />
-        )}
+        <StationSearchField
+          variant="desktop"
+          keyword={keyword}
+          results={results}
+          selectedStation={selectedStation}
+          onKeywordChange={onKeywordChange}
+          onStationSelect={onStationSelect}
+        />
       </div>
     </section>
   );
@@ -789,6 +758,7 @@ function DesktopQuestionHeader({ step }: DesktopQuestionHeaderProps) {
 }
 
 interface DesktopPresetRowProps {
+  noMatterSelected: boolean;
   presets: NumericStepPreset[];
   onNoMatter?: () => void;
   onPresetClick: (amount: number) => void;
@@ -804,6 +774,7 @@ interface DesktopPresetRowProps {
  * @author 목소연
  */
 function DesktopPresetRow({
+  noMatterSelected,
   onNoMatter,
   onPresetClick,
   presets,
@@ -812,7 +783,7 @@ function DesktopPresetRow({
     <div className="flex h-11 items-center gap-4">
       {onNoMatter && (
         <>
-          <DesktopNoMatterButton onClick={onNoMatter} />
+          <SetupNoMatterButton selected={noMatterSelected} onClick={onNoMatter} />
           <span aria-hidden="true" className="relative w-0 shrink-0 self-stretch">
             <IcChipDivider className="absolute top-0 -left-[0.5px] h-full w-px" />
           </span>
@@ -830,25 +801,6 @@ function DesktopPresetRow({
         ))}
       </div>
     </div>
-  );
-}
-
-interface DesktopNoMatterButtonProps {
-  onClick: () => void;
-}
-
-/**
- * @component DesktopNoMatterButton
- *
- * @param {DesktopNoMatterButtonProps} props - 클릭 핸들러입니다.
- * @returns {JSX.Element} - 데스크탑 상관없음 태그 버튼입니다.
- * @example <DesktopNoMatterButton onClick={handleNoMatter} />
- * @note 공통 TagButton의 outline 칩과 44px 클릭 영역을 사용합니다.
- * @author 목소연
- */
-function DesktopNoMatterButton({ onClick }: DesktopNoMatterButtonProps) {
-  return (
-    <TagButton label="상관없음" onClick={onClick} size="xl_v2" state="on" />
   );
 }
 
@@ -1162,6 +1114,7 @@ function SetupStepPanel({
             onValuesChange((currentValues) => ({
               ...currentValues,
               contractType,
+              noBudgetPreference: false,
               housingBudget: null,
             }))
           }
@@ -1313,27 +1266,13 @@ function StationSetupInput({
   selectedStation,
 }: StationSetupInputProps) {
   return (
-    <div className={`grid gap-4 ${results.length === 0 ? "pb-2" : ""}`}>
-      <Input
-        onChange={(event) => onKeywordChange(event.target.value)}
-        onClear={() => onKeywordChange("")}
-        placeholder="수유"
-        state={keyword || selectedStation ? "focus" : "default"}
-        suffix="역"
-        value={
-          selectedStation
-            ? selectedStation.station_name.replace(/역$/, "")
-            : keyword
-        }
-      />
-      {results.length > 0 && (
-        <StationSearchResults
-          results={results}
-          selectedStationId={selectedStation?.station_id}
-          onStationSelect={onStationSelect}
-        />
-      )}
-    </div>
+    <StationSearchField
+      keyword={keyword}
+      results={results}
+      selectedStation={selectedStation}
+      onKeywordChange={onKeywordChange}
+      onStationSelect={onStationSelect}
+    />
   );
 }
 
@@ -1465,6 +1404,7 @@ function setNumericValue(
   if (stepKey === "housingBudget") {
     return {
       ...values,
+      noBudgetPreference: false,
       housingBudget:
         normalizedValue === 0
           ? null
@@ -1503,7 +1443,7 @@ function handleNoMatter(
 ): void {
   setValues((currentValues) => {
     if (stepKey === "targetStation") {
-      return { ...currentValues, targetStation: null };
+      return { ...currentValues, targetStation: null, noStationPreference: true };
     }
 
     if (stepKey === "maxCommuteMinutes") {
@@ -1515,7 +1455,7 @@ function handleNoMatter(
     }
 
     return stepKey === "housingBudget"
-      ? { ...currentValues, housingBudget: null }
+      ? { ...currentValues, housingBudget: null, noBudgetPreference: true }
       : setNumericValue(currentValues, stepKey, 0);
   });
   onDone();
