@@ -72,6 +72,27 @@ export default function RankingsView({ state }: RankingsViewProps) {
   const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
   const isError = rankingStatus === "error";
   const [hasRequestError, setHasRequestError] = useState(state === "error");
+  const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
+
+  useEffect(() => {
+    let frame = 0;
+    const updateVisibility = () => {
+      frame = 0;
+      setIsScrollTopVisible(window.scrollY >= window.innerHeight);
+    };
+    const scheduleUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateVisibility);
+    };
+
+    scheduleUpdate();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+    };
+  }, []);
 
   const loadRankingRegions = useCallback(async (keyword?: string) => {
     const storedSession = getStoredSession();
@@ -173,7 +194,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
         <div className="flex min-h-dvh flex-col bg-gray-800 text-white">
           <div className="sticky top-0 z-30 shrink-0 bg-gray-800">
             <MobileHeader onBack={() => router.back()} />
-            <div className="px-4">
+            <div className="px-4 pb-2">
               <h1 className="typo-head1-m-24 mb-4 text-pri-500">
                 서울 노른자 랭킹
               </h1>
@@ -210,7 +231,10 @@ export default function RankingsView({ state }: RankingsViewProps) {
 
           {!isError && rankingRegions.length > 0 && (
             <FloatingActionButton
-              className="fixed right-4 bottom-6 z-20"
+              aria-hidden={!isScrollTopVisible}
+              tabIndex={isScrollTopVisible ? 0 : -1}
+              inert={!isScrollTopVisible}
+              className={`fixed right-4 bottom-4 z-20 transition-opacity duration-200 ease-out motion-reduce:transition-none ${isScrollTopVisible ? "opacity-100" : "pointer-events-none opacity-0"}`}
               onClick={() =>
                 window.scrollTo({
                   top: 0,

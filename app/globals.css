@@ -58,6 +58,11 @@ body {
   background-color: var(--color-white);
 }
 
+/* Reserve the viewport scrollbar space even while a detail popup locks scrolling. */
+html:has([data-page="region-detail"]) {
+  scrollbar-gutter: stable;
+}
+
 /* Keep the document canvas opaque during region-detail overscroll. */
 html:has([data-page="region-detail"]),
 body:has([data-page="region-detail"]) {

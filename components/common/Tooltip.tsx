@@ -156,6 +156,7 @@ export function TooltipBubble({
           />
         )}
         <span
+          data-tooltip-text
           className={`min-w-0 whitespace-pre-line [word-break:keep-all] [overflow-wrap:normal] ${textClassName}`}
         >
           {content}
@@ -194,6 +195,7 @@ export default function Tooltip({
   );
   const [leftPosition, setLeftPosition] = useState<number | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
   const tooltipId = useId();
   const isControlled = open !== undefined;
   const isOpen = open ?? internalOpen;
@@ -334,6 +336,38 @@ export default function Tooltip({
     };
   }, [isInline, isLeft, isOpen]);
 
+  useLayoutEffect(() => {
+    const bubble = bubbleRef.current;
+    const text = bubble?.querySelector("[data-tooltip-text]");
+    if (!bubble || !text || !topPosition || isInline || isLeft) return;
+
+    bubble.style.removeProperty("width");
+    bubble.style.removeProperty("min-width");
+    bubble.style.removeProperty("--tooltip-arrow-left");
+    if (window.matchMedia("(min-width: 64rem)").matches) return;
+
+    // First wrap at the available maximum, then hug the longest rendered line.
+    bubble.style.minWidth = "0px";
+    bubble.style.width = `${topPosition.maxWidth}px`;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const lineWidth = Math.max(
+      0,
+      ...Array.from(range.getClientRects(), (rect) => rect.width),
+    );
+    const width = Math.min(topPosition.maxWidth, Math.ceil(lineWidth) + 24);
+    bubble.style.width = `${width}px`;
+    // Keep the tail inside the bubble even when the text is very short.
+    const tailCenter = Math.max(
+      8,
+      Math.min(topPosition.arrowTrackLeft + ARROW_TRACK_HALF_WIDTH, width - 8),
+    );
+    bubble.style.setProperty(
+      "--tooltip-arrow-left",
+      `${tailCenter - ARROW_TRACK_HALF_WIDTH}px`,
+    );
+  }, [content, isInline, isLeft, topPosition]);
+
   const tooltipPositionStyle: TooltipPositionStyle = isLeft
     ? {
         "--tooltip-left": `${leftPosition ?? 0}px`,
@@ -384,6 +418,7 @@ export default function Tooltip({
                 : "top-[var(--tooltip-top)] left-[var(--tooltip-left)] w-max min-w-[var(--tooltip-min-width)] max-w-[var(--tooltip-max-width)]"
             }`}
             id={tooltipId}
+            ref={bubbleRef}
             role="tooltip"
           >
             {isLeft ? (

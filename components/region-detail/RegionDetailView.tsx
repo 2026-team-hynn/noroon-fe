@@ -120,7 +120,7 @@ const SCORE_METRIC_DESCRIPTIONS: Record<string, string> = {
   편의시설수: "동일 면적 당 편의시설 수가 얼마나 많은지를 나타내요.",
   의료시설수: "동일 면적 당 의료시설 수가 얼마나 많은지를 나타내요.",
   여가및교육시설수:
-    "동일 면적 당 여가 시설 혹은 교육시설 수가 얼마나 많은지를 나타내요.\n학교도 포함돼요.",
+    "동일 면적 당 여가 시설 혹은 교육시설 수가 얼마나 많은지를 나타내요.",
   CCTV수: "해당 지역에 설치된 CCTV가 얼마나 많은지를 나타내요.",
   피해침수발생건수:
     "최근 5년 동안 해당 지역에서 침수로 인한 피해가 발생한 건수를 나타내요",
@@ -1468,7 +1468,12 @@ function SimilarPanel({
       // Subtract the current map height so measuring again cannot cause a resize loop.
       const fixedCardHeight = Math.max(0, ...cards.map((card) => {
         const map = card.querySelector<HTMLElement>("[data-region-card-map]");
-        return card.getBoundingClientRect().height - (map?.getBoundingClientRect().height ?? 0);
+        // Include the map gap in the measurement even while hidden, so the
+        // 80px threshold stays stable across ResizeObserver updates.
+        const hiddenMapGap = map?.style.display === "none" && map.parentElement
+          ? parseFloat(getComputedStyle(map.parentElement).rowGap) || 0
+          : 0;
+        return card.getBoundingClientRect().height - (map?.getBoundingClientRect().height ?? 0) + hiddenMapGap;
       }));
       const stickyTop = parseFloat(getComputedStyle(tabBar).top) || 0;
       const panelTop = stickyTop + tabBar.getBoundingClientRect().height;
@@ -1480,9 +1485,13 @@ function SimilarPanel({
       const cardOffset = carousel.getBoundingClientRect().top - panel.getBoundingClientRect().top;
       const paginationSpace = (parseFloat(getComputedStyle(panel).rowGap) || 0) + pagination.getBoundingClientRect().height;
       const availableMapHeight = panelHeight - cardOffset - paginationSpace - fixedCardHeight;
-      const mapWidth = carousel.querySelector("[data-region-card-map]")?.getBoundingClientRect().width ?? 0;
+      const maps = Array.from(carousel.querySelectorAll<HTMLElement>("[data-region-card-map]"));
+      const mapWidth = maps[0]?.parentElement?.getBoundingClientRect().width ?? 0;
       const mapHeight = Math.max(0, Math.floor(Math.min(mapWidth * 200 / 304, availableMapHeight)));
       carousel.style.setProperty("--similar-map-height", `${mapHeight}px`);
+      maps.forEach((map) => {
+        map.style.display = mapHeight < 80 ? "none" : "";
+      });
       contentFrame.style.setProperty("--similar-panel-height", `${panelHeight}px`);
     };
     const scheduleUpdate = () => {
@@ -1499,6 +1508,9 @@ function SimilarPanel({
       cancelAnimationFrame(frame);
       contentFrame.style.removeProperty("--similar-panel-height");
       carousel.style.removeProperty("--similar-map-height");
+      carousel.querySelectorAll<HTMLElement>("[data-region-card-map]").forEach((map) => {
+        map.style.removeProperty("display");
+      });
       window.removeEventListener("resize", scheduleUpdate);
       window.visualViewport?.removeEventListener("resize", scheduleUpdate);
     };

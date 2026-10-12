@@ -198,7 +198,7 @@ const STATION_LINE_ALIAS: Record<string, StationLine> = {
  * @param {StationTagProps} props - 노선과 선택적인 표시 문구입니다.
  * @returns {JSX.Element} - 피그마 원본 SVG로 지하철 노선을 표시하며 미지원 노선은 텍스트 태그로 표시합니다.
  * @example <StationTag line="2" />
- * @note 바깥 테두리는 --station-tag-surface를 따릅니다. 호버 배경이 바뀌는 부모는 이 변수도 함께 갱신합니다.
+ * @note SVG 배경 도형에 바깥 1.5px 테두리를 그립니다. 색상은 --station-tag-surface를 따릅니다.
  * @author 목소연
  */
 export default function StationTag({
@@ -222,9 +222,16 @@ export default function StationTag({
         role="img"
         aria-label={config.label}
         {...props}
-        className={`relative inline-flex h-5 shrink-0 items-center rounded-[10px] ring-[1.5px] ring-[var(--station-tag-surface,var(--color-white))] transition-shadow ${className}`}
+        className={`relative inline-flex h-5 shrink-0 items-center ${className}`}
       >
-        <Icon aria-hidden="true" focusable="false" />
+        {/* Paint a centered 3px stroke first, then cover its inner half with
+            the original fill. The visible 1.5px outline follows the exact
+            same SVG curve rather than a separately rounded HTML box. */}
+        <Icon
+          aria-hidden="true"
+          focusable="false"
+          className="block h-5 shrink-0 overflow-visible [&_rect]:[paint-order:stroke_fill] [&_rect]:[stroke-width:3px] [&_rect]:[stroke:var(--station-tag-surface,var(--color-white))]"
+        />
       </span>
     );
   }

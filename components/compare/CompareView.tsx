@@ -584,7 +584,7 @@ function CompareActions({
   onShare,
 }: CompareActionsProps) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 desktop:left-[84px] desktop:px-0 desktop:pb-10 desktop:pt-3">
+    <div className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 desktop:left-[84px] desktop:px-0 desktop:pb-5 desktop:pt-3">
       <div className="mx-auto flex w-full gap-2 desktop:w-[572px]">
         {canCompare ? (
           <>
