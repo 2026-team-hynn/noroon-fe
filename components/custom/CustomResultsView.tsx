@@ -54,6 +54,7 @@ const DEFAULT_PRIORITY_CATEGORIES: CategoryScoreKey[] = [
   "safety",
   "noise",
 ];
+const MIN_RECOMMENDATION_LOADING_MS = 5000;
 /**
  * @component CustomResultsView
  *
@@ -82,6 +83,8 @@ export default function CustomResultsView({
 
   useEffect(() => {
     let active = true;
+    let resultTimer: number | undefined;
+    const startedAt = performance.now();
 
     const storedSession = sharedResultId ? null : getStoredSession();
     const recommendationPromise = sharedResultId
@@ -96,11 +99,26 @@ export default function CustomResultsView({
     recommendationPromise
       .then((data) => {
         if (!active) return;
-        setStatus({
-          state: data.regions.length === 0 ? "empty" : "success",
-          data,
-          error: null,
-        });
+
+        const showResult = () => {
+          if (!active) return;
+          setStatus({
+            state: data.regions.length === 0 ? "empty" : "success",
+            data,
+            error: null,
+          });
+        };
+
+        if (sharedResultId) {
+          showResult();
+          return;
+        }
+
+        const remainingTime = Math.max(
+          0,
+          MIN_RECOMMENDATION_LOADING_MS - (performance.now() - startedAt),
+        );
+        resultTimer = window.setTimeout(showResult, remainingTime);
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -113,6 +131,9 @@ export default function CustomResultsView({
 
     return () => {
       active = false;
+      if (resultTimer !== undefined) {
+        window.clearTimeout(resultTimer);
+      }
     };
   }, [reloadKey, sharedResultId]);
 
