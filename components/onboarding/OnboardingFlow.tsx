@@ -33,28 +33,28 @@ const TUTORIAL_ITEMS: TutorialItem[] = [
   {
     title: "지도로 둘러보는 노른자 동네",
     description:
-      "지역별 노른 점수와 주요 정보를 지도에서 확인하고\n관심 있는 동네를 쉽게 찾아볼 수 있어요",
+      "지역별 노른 점수와 주요 정보를 지도에서 확인하고\n관심 있는 동네를 쉽게 찾아볼 수 있어요.",
     mobileMockup: mobileMockup1,
     desktopMockup: desktopMockup1,
   },
   {
     title: "3개 동네까지 한눈에 비교",
     description:
-      "노른 점수와 세부 데이터를 바탕으로\n동네 간의 차이를 한눈에 비교할 수 있어요",
+      "노른 점수와 세부 데이터를 바탕으로\n동네 간의 차이를 한눈에 비교할 수 있어요.",
     mobileMockup: mobileMockup2,
     desktopMockup: desktopMockup2,
   },
   {
     title: "나만의 노른자 동네 조건 설정",
     description:
-      "보증금, 월세, 출퇴근 시간 등\n원하는 조건을 자유롭게 설정할 수 있어요",
+      "보증금, 월세, 출퇴근 시간 등\n원하는 조건을 자유롭게 설정할 수 있어요.",
     mobileMockup: mobileMockup3,
     desktopMockup: desktopMockup3,
   },
   {
     title: "숫자로 확인하는 지역 정보",
     description:
-      "평균 월세와 소음, 안전, 생활 편의 점수까지\n객관적인 데이터로 확인할 수 있어요",
+      "평균 월세와 소음, 안전, 생활 편의 점수까지\n객관적인 데이터로 확인할 수 있어요.",
     mobileMockup: mobileMockup4,
     desktopMockup: desktopMockup4,
   },
@@ -223,7 +223,7 @@ function MobileOnboarding({
             size="l"
             variant="pri"
           >
-            다음
+            {activeIndex === TUTORIAL_ITEMS.length - 1 ? "시작하기" : "다음"}
           </Button>
         </div>
       </div>
@@ -247,7 +247,7 @@ interface DesktopOnboardingProps {
 function DesktopOnboarding({ onSkip }: DesktopOnboardingProps) {
   return (
     <section className="hidden min-h-dvh desktop:flex desktop:flex-col">
-      <div className="mx-auto flex w-full max-w-[1024px] flex-col gap-10 px-4 pb-20 pt-10">
+      <div className="mx-auto flex w-full max-w-[1024px] flex-col gap-10 px-4 pb-20 pt-5">
         <AppHeader
           className="sticky top-0 z-20 desktop:h-14"
           onCtaClick={onSkip}
@@ -262,6 +262,18 @@ function DesktopOnboarding({ onSkip }: DesktopOnboardingProps) {
             />
           ))}
         </div>
+      </div>
+      <div className="flex w-full justify-center px-4 pt-3 pb-5">
+        <Button
+          className="w-full max-w-[656px]"
+          leftIcon={null}
+          onClick={onSkip}
+          rightIcon={null}
+          size="l"
+          variant="pri"
+        >
+          시작하기
+        </Button>
       </div>
     </section>
   );
