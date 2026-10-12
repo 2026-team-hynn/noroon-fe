@@ -69,6 +69,8 @@ const SIGUNGU_BOUNDARY_Z_INDEX = 1;
 const SIGUNGU_LABEL_MARKER_Z_INDEX = 5;
 const REGION_BOUNDARY_Z_INDEX = 2;
 const REGION_LABEL_MIN_ZOOM = 15;
+const REGION_FOCUS_DURATION_MS = 650;
+const REGION_FOCUS_INNER_PADDING = 12;
 const LABEL_CENTER_GRID_SIZE = 16;
 const MAP_CENTER_EPSILON = 0.00005;
 const REGION_RENDER_BOUNDS_PADDING_RATIO = 0.35;
@@ -521,6 +523,20 @@ export default function NaverMapCanvas({
     );
   }, [isMapReady, regions, selectedRegionCode]);
 
+  const selectAndFocusRegion = useCallback(
+    (region: MapRegionFeature) => {
+      const maps = getNaverMaps();
+      const map = mapRef.current;
+
+      onRegionSelect(region);
+
+      if (maps && map) {
+        animateMapToRegion(map, maps, region, focusBoundsOptions);
+      }
+    },
+    [focusBoundsOptions, onRegionSelect],
+  );
+
   useEffect(() => {
     const maps = getNaverMaps();
 
@@ -554,7 +570,7 @@ export default function NaverMapCanvas({
         zIndex: REGION_BOUNDARY_Z_INDEX,
       });
       const listener = maps.Event.addListener(polygon, "click", () =>
-        onRegionSelect(region),
+        selectAndFocusRegion(region),
       );
       const labelCenter = getGeometryLabelCenter(region.geometry, {
         lat: region.center_lat,
@@ -572,7 +588,7 @@ export default function NaverMapCanvas({
           : REGION_LABEL_MARKER_Z_INDEX,
       });
       const markerListener = maps.Event.addListener(regionMarker, "click", () =>
-        onRegionSelect(region),
+        selectAndFocusRegion(region),
       );
       const regionOverlay: RegionLabelMarker = {
         isHovered: false,
@@ -615,7 +631,7 @@ export default function NaverMapCanvas({
   }, [
     clearRegionOverlays,
     isMapReady,
-    onRegionSelect,
+    selectAndFocusRegion,
     renderableRegionCodes,
     regions,
     selectedRegionCode,
@@ -661,23 +677,9 @@ export default function NaverMapCanvas({
       return;
     }
 
-    const bounds = getGeometryBounds(focusedRegion.geometry);
-
     lastFocusedRegionCodeRef.current = focusedRegion.region_code;
     isApplyingFocusedRegionRef.current = true;
-
-    if (bounds && mapRef.current.fitBounds) {
-      mapRef.current.fitBounds(bounds, focusBoundsOptions);
-      return;
-    }
-
-    const labelCenter = getGeometryLabelCenter(focusedRegion.geometry, {
-      lat: focusedRegion.center_lat,
-      lng: focusedRegion.center_lng,
-    });
-
-    mapRef.current.setCenter(new maps.LatLng(labelCenter.lat, labelCenter.lng));
-    mapRef.current.setZoom(focusBoundsOptions?.maxZoom ?? 18, true);
+    fitMapToRegion(mapRef.current, maps, focusedRegion, focusBoundsOptions);
   }, [focusBoundsOptions, focusedRegion, isMapReady]);
 
   useEffect(() => {
@@ -739,6 +741,135 @@ export default function NaverMapCanvas({
       )}
     </>
   );
+}
+
+/**
+ * @function fitMapToRegion
+ * @param {NaverMap} map - Active map instance.
+ * @param {NaverMapsNamespace} maps - Naver Maps constructors.
+ * @param {MapRegionFeature} region - Region to display.
+ * @param {NaverMapFitBoundsOptions} options - Visible-area margins and zoom cap.
+ * @returns {void}
+ * @example fitMapToRegion(map, maps, region, focusBoundsOptions)
+ * @note Includes every polygon ring for route-based region focus.
+ */
+function fitMapToRegion(
+  map: NaverMap,
+  maps: NaverMapsNamespace,
+  region: MapRegionFeature,
+  options?: NaverMapFitBoundsOptions,
+): void {
+  const bounds = getGeometryBounds(region.geometry);
+
+  if (bounds && map.fitBounds) {
+    map.fitBounds(bounds, options);
+    return;
+  }
+
+  const labelCenter = getGeometryLabelCenter(region.geometry, {
+    lat: region.center_lat,
+    lng: region.center_lng,
+  });
+
+  map.setCenter(new maps.LatLng(labelCenter.lat, labelCenter.lng));
+  map.setZoom(options?.maxZoom ?? 18, true);
+}
+
+/**
+ * @function animateMapToRegion
+ * @param {NaverMap} map - Active map instance.
+ * @param {NaverMapsNamespace} maps - Naver Maps constructors.
+ * @param {MapRegionFeature} region - Selected region and its boundary.
+ * @param {NaverMapFitBoundsOptions} options - Area reserved for map overlays.
+ * @returns {void}
+ * @example animateMapToRegion(map, maps, region, focusBoundsOptions)
+ * @note Centers the actual label in the visible area and keeps dong labels visible.
+ */
+function animateMapToRegion(
+  map: NaverMap,
+  maps: NaverMapsNamespace,
+  region: MapRegionFeature,
+  options?: NaverMapFitBoundsOptions,
+): void {
+  const labelCenter = getGeometryLabelCenter(region.geometry, {
+    lat: region.center_lat,
+    lng: region.center_lng,
+  });
+  const labelPosition = new maps.LatLng(labelCenter.lat, labelCenter.lng);
+  const bounds = getGeometryBounds(region.geometry);
+  const projection = map.getProjection();
+  const { width, height } = map.getSize();
+  const left = options?.left ?? 0;
+  const right = options?.right ?? 0;
+  const top = options?.top ?? 0;
+  const bottom = options?.bottom ?? 0;
+  const halfWidth = (width - left - right) / 2 - REGION_FOCUS_INNER_PADDING;
+  const halfHeight = (height - top - bottom) / 2 - REGION_FOCUS_INNER_PADDING;
+
+  if (!bounds || halfWidth <= 0 || halfHeight <= 0) {
+    if (map.morph) {
+      map.morph(labelPosition, REGION_LABEL_MIN_ZOOM, {
+        duration: REGION_FOCUS_DURATION_MS,
+      });
+    } else {
+      map.setCenter(labelPosition);
+      map.setZoom(REGION_LABEL_MIN_ZOOM, true);
+    }
+
+    return;
+  }
+
+  const labelPoint = projection.fromCoordToPoint(labelPosition);
+  const southWestPoint = projection.fromCoordToPoint(
+    new maps.LatLng(bounds.south, bounds.west),
+  );
+  const northEastPoint = projection.fromCoordToPoint(
+    new maps.LatLng(bounds.north, bounds.east),
+  );
+  const horizontalSpan = Math.max(
+    Math.abs(labelPoint.x - southWestPoint.x),
+    Math.abs(labelPoint.x - northEastPoint.x),
+  );
+  const verticalSpan = Math.max(
+    Math.abs(labelPoint.y - southWestPoint.y),
+    Math.abs(labelPoint.y - northEastPoint.y),
+  );
+  const maxZoom = Math.max(
+    REGION_LABEL_MIN_ZOOM,
+    Math.floor(options?.maxZoom ?? 18),
+  );
+  let targetZoom = REGION_LABEL_MIN_ZOOM;
+
+  for (let zoom = maxZoom; zoom >= REGION_LABEL_MIN_ZOOM; zoom -= 1) {
+    const scale = projection.factor(zoom);
+
+    if (
+      horizontalSpan * scale <= halfWidth &&
+      verticalSpan * scale <= halfHeight
+    ) {
+      targetZoom = zoom;
+      break;
+    }
+  }
+
+  const scale = projection.factor(targetZoom);
+  const visibleCenterX = (left + width - right) / 2;
+  const visibleCenterY = (top + height - bottom) / 2;
+  const targetCenter = projection.fromPointToCoord(
+    new maps.Point(
+      labelPoint.x - (visibleCenterX - width / 2) / scale,
+      labelPoint.y - (visibleCenterY - height / 2) / scale,
+    ),
+  );
+
+  if (map.morph) {
+    map.morph(targetCenter, targetZoom, {
+      duration: REGION_FOCUS_DURATION_MS,
+    });
+  } else {
+    map.setCenter(targetCenter);
+    map.setZoom(targetZoom, true);
+  }
 }
 
 /**
