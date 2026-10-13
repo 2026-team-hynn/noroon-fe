@@ -1547,7 +1547,7 @@ function SimilarPanel({
   };
 
   const moveToRegionMap = (regionCode: string) => {
-    router.push(createFocusedRegionRoute(regionCode, origin));
+    router.push(createFocusedRegionRoute(regionCode));
   };
 
   const moveToRegionDetail = (regionCode: string) => {

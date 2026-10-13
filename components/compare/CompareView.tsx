@@ -196,7 +196,7 @@ export default function CompareView({
   const openRegionOnMap = (regionCode: string) => {
     router.push(
       getStoredSession()
-        ? createFocusedRegionRoute(regionCode, "compare")
+        ? createFocusedRegionRoute(regionCode)
         : ROUTES.splash,
     );
   };

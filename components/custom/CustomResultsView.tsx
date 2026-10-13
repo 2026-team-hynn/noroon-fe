@@ -171,7 +171,7 @@ export default function CustomResultsView({
   const goDetail = (regionId: string) =>
     goToProtectedRoute(createRegionDetailRoute(regionId, "recommend"));
   const goMap = (regionId: string) =>
-    goToProtectedRoute(createFocusedRegionRoute(regionId, "recommend"));
+    goToProtectedRoute(createFocusedRegionRoute(regionId));
   const handleDownloadImage = async () => {
     const captureElement =
       window.innerWidth >= 1024

@@ -141,7 +141,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
   };
 
   const handleMapClick = (regionCode: string) => {
-    router.push(createFocusedRegionRoute(regionCode, "ranking"));
+    router.push(createFocusedRegionRoute(regionCode));
   };
 
   const removeCompareItem = (id: string) => {
@@ -151,7 +151,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
   const handleMapRegionSelect = useCallback(
     (region: MapRegionFeature) => {
       router.push(
-        `${ROUTES.home}?region=${encodeURIComponent(region.region_code)}&from=ranking`,
+        `${ROUTES.home}?region=${encodeURIComponent(region.region_code)}`,
       );
     },
     [router],
