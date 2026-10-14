@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { COLORS } from "@/src/lib/colors";
 import { ROUTES } from "@/src/lib/routes";
@@ -33,17 +33,30 @@ interface ProjectedPoint {
   y: number;
 }
 
-interface PolygonViewBox {
+interface StaticMapView {
+  centerLat: number;
+  centerLng: number;
+  level: number;
+}
+
+interface ViewportSize {
   height: number;
-  minX: number;
-  minY: number;
   width: number;
+}
+
+interface ProjectedBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
 }
 
 const STATIC_MAP_WIDTH = 680;
 const STATIC_MAP_HEIGHT = 512;
 const STATIC_MAP_LEVEL = 15;
-const POLYGON_PADDING = 16;
+// Static Map uses a 512px projected world at level 0 in displayed CSS pixels.
+const STATIC_MAP_WORLD_SIZE_AT_LEVEL_ZERO = 512;
+const POLYGON_PADDING = 24;
 
 /**
  * @component StaticRegionMap
@@ -93,16 +106,53 @@ export function StaticRegionMapVisual({
   region,
   showRegionLabel = true,
 }: StaticRegionMapVisualProps) {
-  const [hasMapImageError, setHasMapImageError] = useState(false);
-  const staticMapUrl = createNaverStaticMapUrl(region, boundary);
-  const mapImageUrl = hasMapImageError ? null : staticMapUrl;
-  const polygonPaths = boundary
-    ? createPolygonPaths(boundary, STATIC_MAP_WIDTH, STATIC_MAP_HEIGHT)
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [viewportSize, setViewportSize] = useState<ViewportSize>({
+    height: STATIC_MAP_HEIGHT,
+    width: STATIC_MAP_WIDTH,
+  });
+  const [failedMapUrl, setFailedMapUrl] = useState<string | null>(null);
+  const projectedRings = useMemo(
+    () =>
+      boundary
+        ? getBoundaryRings(boundary).map((ring) => ring.map(projectCoordinate))
+        : [],
+    [boundary],
+  );
+  const mapView = useMemo(
+    () => createStaticMapView(region, boundary, projectedRings, viewportSize),
+    [region, boundary, projectedRings, viewportSize],
+  );
+  const staticMapUrl = createNaverStaticMapUrl(mapView);
+  const mapImageUrl = staticMapUrl === failedMapUrl ? null : staticMapUrl;
+  const polygonPaths = mapView
+    ? createPolygonPaths(projectedRings, mapView)
     : [];
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const updateSize = () => {
+      const { width, height } = container.getBoundingClientRect();
+      if (width <= 0 || height <= 0) return;
+      setViewportSize((current) =>
+        current.width === width && current.height === height
+          ? current
+          : { width, height },
+      );
+    };
+
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(container);
+    updateSize();
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div
       className={`relative h-full w-full overflow-hidden rounded-lg bg-gray-700 ${className}`}
+      ref={containerRef}
     >
       <div className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none">
         {mapImageUrl ? (
@@ -110,7 +160,7 @@ export function StaticRegionMapVisual({
           <img
             alt=""
             className="h-full w-full object-cover"
-            onError={() => setHasMapImageError(true)}
+            onError={() => setFailedMapUrl(staticMapUrl)}
             src={mapImageUrl}
           />
         ) : (
@@ -120,7 +170,7 @@ export function StaticRegionMapVisual({
         <svg
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 h-full w-full"
-          preserveAspectRatio="none"
+          preserveAspectRatio="xMidYMid slice"
           viewBox={`0 0 ${STATIC_MAP_WIDTH} ${STATIC_MAP_HEIGHT}`}
         >
           {polygonPaths.map((path, index) => (
@@ -151,30 +201,24 @@ export function StaticRegionMapVisual({
 /**
  * @function createNaverStaticMapUrl
  *
- * @param {StaticRegionMapRegion} region - 지도 중심으로 사용할 지역 정보입니다.
- * @param {MapBoundary | null} boundary - 중심 좌표 fallback으로 사용할 경계 정보입니다.
+ * @param {StaticMapView | null} mapView - 이미지와 경계가 공유할 중심 좌표 및 줌입니다.
  * @returns {string | null} - 네이버 Static Map 이미지 URL입니다.
- * @example createNaverStaticMapUrl(region, boundary)
+ * @example createNaverStaticMapUrl(mapView)
  * @note NEXT_PUBLIC_NAVER_MAP_CLIENT_ID가 없거나 중심 좌표가 없으면 fallback 배경을 표시합니다.
  * @author 목소연
  */
-function createNaverStaticMapUrl(
-  region: StaticRegionMapRegion,
-  boundary: MapBoundary | null,
-): string | null {
+function createNaverStaticMapUrl(mapView: StaticMapView | null): string | null {
   const clientId = process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID;
-  const centerLat = region.center_lat ?? boundary?.center_lat;
-  const centerLng = region.center_lng ?? boundary?.center_lng;
 
-  if (!clientId || centerLat === undefined || centerLng === undefined) {
+  if (!clientId || !mapView) {
     return null;
   }
 
   const params = new URLSearchParams({
     "X-NCP-APIGW-API-KEY-ID": clientId,
-    center: `${centerLng},${centerLat}`,
+    center: `${mapView.centerLng},${mapView.centerLat}`,
     h: String(STATIC_MAP_HEIGHT),
-    level: String(STATIC_MAP_LEVEL),
+    level: String(mapView.level),
     scale: "2",
     w: String(STATIC_MAP_WIDTH),
   });
@@ -185,31 +229,25 @@ function createNaverStaticMapUrl(
 /**
  * @function createPolygonPaths
  *
- * @param {MapBoundary} boundary - GeoJSON 경계 응답입니다.
- * @param {number} width - SVG viewBox 너비입니다.
- * @param {number} height - SVG viewBox 높이입니다.
+ * @param {ProjectedPoint[][]} rings - 지도 투영 좌표로 변환한 경계입니다.
+ * @param {StaticMapView} mapView - 정적 이미지와 동일한 중심 및 줌입니다.
  * @returns {string[]} - polygon points 문자열 목록입니다.
- * @example createPolygonPaths(boundary, 680, 512)
+ * @example createPolygonPaths(rings, mapView)
  * @note Polygon과 MultiPolygon을 모두 SVG polygon 목록으로 변환합니다.
  * @author 목소연
  */
 function createPolygonPaths(
-  boundary: MapBoundary,
-  width: number,
-  height: number,
+  rings: ProjectedPoint[][],
+  mapView: StaticMapView,
 ): string[] {
-  const rings = getBoundaryRings(boundary);
-  const projectedRings = rings.map((ring) => ring.map(projectCoordinate));
-  const viewBox = createPolygonViewBox(projectedRings);
+  const center = projectCoordinate([mapView.centerLng, mapView.centerLat]);
 
-  if (!viewBox) {
-    return [];
-  }
-
-  return projectedRings.map((ring) =>
+  return rings.map((ring) =>
     ring
-      .map((point) => normalizePoint(point, viewBox, width, height))
-      .map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`)
+      .map((point) => {
+        const { x, y } = normalizePoint(point, center, mapView.level);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
       .join(" "),
   );
 }
@@ -251,67 +289,107 @@ function projectCoordinate([lng, lat]: RegionCoordinate): ProjectedPoint {
 }
 
 /**
+ * @function createStaticMapView
+ * @param {StaticRegionMapRegion} region - 경계가 없을 때 사용할 지역 중심입니다.
+ * @param {MapBoundary | null} boundary - 경계 중심 좌표의 대체값입니다.
+ * @param {ProjectedPoint[][]} rings - 투영된 경계 좌표입니다.
+ * @param {ViewportSize} viewport - CSS 레이아웃에서 측정한 지도 크기입니다.
+ * @returns {StaticMapView | null} - 이미지와 SVG가 공유할 중심 좌표 및 줌입니다.
+ * @example createStaticMapView(region, boundary, rings, viewport)
+ */
+function createStaticMapView(
+  region: StaticRegionMapRegion,
+  boundary: MapBoundary | null,
+  rings: ProjectedPoint[][],
+  viewport: ViewportSize,
+): StaticMapView | null {
+  const bounds = createPolygonViewBox(rings);
+  if (bounds) {
+    const centerX = (bounds.minX + bounds.maxX) / 2;
+    const centerY = (bounds.minY + bounds.maxY) / 2;
+    const coverScale = Math.max(
+      viewport.width / STATIC_MAP_WIDTH,
+      viewport.height / STATIC_MAP_HEIGHT,
+    );
+    const visibleWidth = viewport.width / coverScale;
+    const visibleHeight = viewport.height / coverScale;
+    const maxWorldSize = Math.min(
+      (visibleWidth - POLYGON_PADDING * 2) /
+        Math.max(bounds.maxX - bounds.minX, Number.EPSILON),
+      (visibleHeight - POLYGON_PADDING * 2) /
+        Math.max(bounds.maxY - bounds.minY, Number.EPSILON),
+    );
+    const level = Math.max(
+      0,
+      Math.min(
+        20,
+        Math.floor(
+          Math.log2(maxWorldSize / STATIC_MAP_WORLD_SIZE_AT_LEVEL_ZERO),
+        ),
+      ),
+    );
+
+    return {
+      centerLat:
+        (Math.atan(Math.sinh(Math.PI * (1 - 2 * centerY))) * 180) / Math.PI,
+      centerLng: centerX * 360 - 180,
+      level,
+    };
+  }
+
+  const centerLat = region.center_lat ?? boundary?.center_lat;
+  const centerLng = region.center_lng ?? boundary?.center_lng;
+  return centerLat !== undefined && centerLng !== undefined
+    ? { centerLat, centerLng, level: STATIC_MAP_LEVEL }
+    : null;
+}
+
+/**
  * @function createPolygonViewBox
  *
  * @param {ProjectedPoint[][]} rings - 투영된 경계 ring 목록입니다.
- * @returns {PolygonViewBox | null} - normalize 기준 영역입니다.
+ * @returns {ProjectedBounds | null} - 경계를 포함하는 투영 좌표 범위입니다.
  * @example createPolygonViewBox(rings)
  * @author 목소연
  */
 function createPolygonViewBox(
   rings: ProjectedPoint[][],
-): PolygonViewBox | null {
-  const points = rings.flat();
-
-  if (points.length === 0) {
-    return null;
+): ProjectedBounds | null {
+  let bounds: ProjectedBounds | null = null;
+  for (const ring of rings) {
+    for (const point of ring) {
+      if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
+      bounds = bounds
+        ? {
+            minX: Math.min(bounds.minX, point.x),
+            maxX: Math.max(bounds.maxX, point.x),
+            minY: Math.min(bounds.minY, point.y),
+            maxY: Math.max(bounds.maxY, point.y),
+          }
+        : { minX: point.x, maxX: point.x, minY: point.y, maxY: point.y };
+    }
   }
-
-  const xs = points.map((point) => point.x);
-  const ys = points.map((point) => point.y);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-
-  return {
-    height: Math.max(Number.EPSILON, maxY - minY),
-    minX,
-    minY,
-    width: Math.max(Number.EPSILON, maxX - minX),
-  };
+  return bounds;
 }
 
 /**
  * @function normalizePoint
  *
- * @param {ProjectedPoint} point - 투영된 좌표입니다.
- * @param {PolygonViewBox} viewBox - polygon 경계 영역입니다.
- * @param {number} width - SVG viewBox 너비입니다.
- * @param {number} height - SVG viewBox 높이입니다.
- * @returns {ProjectedPoint} - SVG 좌표계로 변환된 좌표입니다.
- * @example normalizePoint(point, viewBox, 680, 512)
+ * @param {ProjectedPoint} point - 투영된 경계 좌표입니다.
+ * @param {ProjectedPoint} center - 지도 중심의 투영 좌표입니다.
+ * @param {number} level - 정적 지도 이미지의 줌 레벨입니다.
+ * @returns {ProjectedPoint} - 정적 이미지와 일치하는 SVG 픽셀 좌표입니다.
+ * @example normalizePoint(point, center, 15)
  * @author 목소연
  */
 function normalizePoint(
   point: ProjectedPoint,
-  viewBox: PolygonViewBox,
-  width: number,
-  height: number,
+  center: ProjectedPoint,
+  level: number,
 ): ProjectedPoint {
-  const drawableWidth = width - POLYGON_PADDING * 2;
-  const drawableHeight = height - POLYGON_PADDING * 2;
-  const scale = Math.min(
-    drawableWidth / viewBox.width,
-    drawableHeight / viewBox.height,
-  );
-  const renderedWidth = viewBox.width * scale;
-  const renderedHeight = viewBox.height * scale;
-  const offsetX = (width - renderedWidth) / 2;
-  const offsetY = (height - renderedHeight) / 2;
-
+  const worldSize = STATIC_MAP_WORLD_SIZE_AT_LEVEL_ZERO * 2 ** level;
   return {
-    x: offsetX + (point.x - viewBox.minX) * scale,
-    y: offsetY + (point.y - viewBox.minY) * scale,
+    x: STATIC_MAP_WIDTH / 2 + (point.x - center.x) * worldSize,
+    y: STATIC_MAP_HEIGHT / 2 + (point.y - center.y) * worldSize,
   };
 }
