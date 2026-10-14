@@ -32,8 +32,8 @@ import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import { TooltipBubble } from "@/components/common/Tooltip";
 import MobileHomeSideMenu from "@/components/home/MobileHomeSideMenu";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
+import HousingCostEmptyState from "@/components/region-detail/HousingCostEmptyState";
 import RentDistributionChart from "@/components/region-detail/RentDistributionChart";
-import HousingDataCaption from "@/components/region-detail/HousingDataCaption";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
 import {
   DEFAULT_MAP_CENTER,
@@ -116,6 +116,7 @@ interface HomeRentDistribution {
 interface HomeRentByHousingState {
   regionCode: string;
   items: HousingCostByHousingType[];
+  loaded: boolean;
 }
 
 interface HomeRegionDetailState {
@@ -989,9 +990,13 @@ function HomeSidePanelRegionSummary({
     useState<HomeRentByHousingState | null>(null);
   const { regionDetail, commuteStationName, commuteMinutes } =
     useHomeRegionDetail(region.region_code);
-  const rentByHousingType =
+  const currentRentState =
     rentByHousingState?.regionCode === region.region_code
-      ? rentByHousingState.items
+      ? rentByHousingState
+      : null;
+  const rentByHousingType =
+    currentRentState?.items.length
+      ? currentRentState.items
       : (regionDetail?.housing_cost_by_housing_type ?? null);
   const regionScore = getFiniteNumber(regionDetail?.score ?? region.score, 0);
   const contractType =
@@ -999,6 +1004,9 @@ function HomeSidePanelRegionSummary({
   const nearbyStations = regionDetail?.nearby_stations ?? [];
   const rentDistributions = getHomeRentDistributions(rentByHousingType);
   const selectedRentDistribution = rentDistributions[selectedHousingType];
+  const showHousingCostEmpty =
+    (currentRentState?.loaded || regionDetail !== null) &&
+    selectedRentDistribution.neighborhoodAverage === null;
 
   useEffect(() => {
     let shouldIgnore = false;
@@ -1015,6 +1023,7 @@ function HomeSidePanelRegionSummary({
           setRentByHousingState({
             regionCode: region.region_code,
             items: response.housing_cost_by_housing_type ?? [],
+            loaded: true,
           });
         }
       } catch {
@@ -1022,6 +1031,7 @@ function HomeSidePanelRegionSummary({
           setRentByHousingState({
             regionCode: region.region_code,
             items: [],
+            loaded: false,
           });
         }
       }
@@ -1101,29 +1111,32 @@ function HomeSidePanelRegionSummary({
               />
             ))}
           </div>
-          <div className="flex items-center gap-4 text-black typo-body1-r-15">
-            <span className="flex items-center gap-1">
-              <span className="size-3 rounded-full bg-pri-500" />
-              {regionDetail?.region_name ?? region.region_name} 평균
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="size-3 rounded-full bg-gray-600" />
-              서울시 평균
-            </span>
-          </div>
-          <HousingDataCaption
-            regionName={regionDetail?.region_name ?? region.region_name}
-            cityAverage={selectedRentDistribution.cityAverage}
-            neighborhoodAverage={selectedRentDistribution.neighborhoodAverage}
-            contractType={contractType}
-          />
-          <RentDistributionChart
-            cityAverage={selectedRentDistribution.cityAverage}
-            contractType={contractType}
-            housingType={selectedRentDistribution.housingType}
-            neighborhoodAverage={selectedRentDistribution.neighborhoodAverage}
-            variant="white"
-          />
+          {showHousingCostEmpty ? (
+            <HousingCostEmptyState
+              regionName={regionDetail?.region_name ?? region.region_name}
+              variant="light"
+            />
+          ) : (
+            <>
+              <div className="flex items-center gap-4 text-black typo-body1-r-15">
+                <span className="flex items-center gap-1">
+                  <span className="size-3 rounded-full bg-pri-500" />
+                  {regionDetail?.region_name ?? region.region_name} 평균
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="size-3 rounded-full bg-gray-600" />
+                  서울시 평균
+                </span>
+              </div>
+              <RentDistributionChart
+                cityAverage={selectedRentDistribution.cityAverage}
+                contractType={contractType}
+                housingType={selectedRentDistribution.housingType}
+                neighborhoodAverage={selectedRentDistribution.neighborhoodAverage}
+                variant="white"
+              />
+            </>
+          )}
         </section>
       </ListScrollArea>
 
