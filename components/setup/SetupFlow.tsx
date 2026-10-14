@@ -3,6 +3,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type Dispatch,
@@ -18,6 +19,7 @@ import SetupSummaryTag from "@/components/setup/SetupSummaryTag";
 import StationSearchResults from "@/components/setup/StationSearchResults";
 import ContractTypeSelector from "@/components/setup/ContractTypeSelector";
 import NumericAmountInput from "@/components/setup/NumericAmountInput";
+import { getCommuteStepCopy } from "@/components/setup/commuteStepCopy";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
 import { TooltipBubble } from "@/components/common/Tooltip";
@@ -97,8 +99,7 @@ const SETUP_STEPS: SetupStepConfig[] = [
   {
     key: "maxCommuteMinutes",
     label: "이동 가능 시간",
-    title: "해당 역까지 최대 몇 분 정도 걸려도 괜찮으신가요?",
-    description: "이동 시간을 기준으로 접근성이 좋은 동네를 추려드릴게요.",
+    ...getCommuteStepCopy(null),
   },
 ];
 
@@ -108,6 +109,11 @@ const INITIAL_VALUES: SetupValues = {
   targetStation: null,
   maxCommuteMinutes: 30,
   hasNoCommuteLimit: false,
+};
+
+const DEFAULT_HOUSING_BUDGET: Record<ContractType, number> = {
+  jeonse: 1,
+  monthly: 50,
 };
 
 const JEONSE_PRESETS: NumericStepPreset[] = [
@@ -147,7 +153,12 @@ const STEP_INDEX_BY_KEY = SETUP_STEPS.reduce<Record<SetupStepKey, number>>(
 function getSetupStepConfig(
   step: SetupStepConfig,
   contractType: ContractType | null,
+  targetStationName?: string,
 ): SetupStepConfig {
+  if (step.key === "maxCommuteMinutes") {
+    return { ...step, ...getCommuteStepCopy(targetStationName) };
+  }
+
   if (step.key !== "housingBudget") {
     return step;
   }
@@ -260,6 +271,9 @@ export default function SetupFlow() {
   const [isSaving, setIsSaving] = useState(false);
   const [isDirectInputTooltipVisible, setIsDirectInputTooltipVisible] =
     useState(true);
+  const [isDesktopDirectInputTooltipVisible, setIsDesktopDirectInputTooltipVisible] =
+    useState(false);
+  const desktopDirectInputTooltipTimeoutRef = useRef<number | null>(null);
   const setupColorStyle = useMemo(() => createSetupColorStyle(), []);
   const bottomSheetSetupStyle: BottomSheetSetupStyle = {
     "--bottom-sheet-bg": "var(--setup-sheet-bg)",
@@ -267,8 +281,29 @@ export default function SetupFlow() {
   const activeStep = getSetupStepConfig(
     SETUP_STEPS[STEP_INDEX_BY_KEY[activeStepKey]],
     values.contractType,
+    values.targetStation?.station_name,
   );
   const activeStepIndex = STEP_INDEX_BY_KEY[activeStepKey];
+
+  useEffect(() => {
+    return () => {
+      if (desktopDirectInputTooltipTimeoutRef.current !== null) {
+        window.clearTimeout(desktopDirectInputTooltipTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const showDesktopDirectInputTooltip = () => {
+    if (desktopDirectInputTooltipTimeoutRef.current !== null) {
+      window.clearTimeout(desktopDirectInputTooltipTimeoutRef.current);
+    }
+
+    setIsDesktopDirectInputTooltipVisible(true);
+    desktopDirectInputTooltipTimeoutRef.current = window.setTimeout(() => {
+      setIsDesktopDirectInputTooltipVisible(false);
+      desktopDirectInputTooltipTimeoutRef.current = null;
+    }, 3000);
+  };
 
   useEffect(() => {
     let shouldIgnore = false;
@@ -481,6 +516,10 @@ export default function SetupFlow() {
       </div>
       <DesktopSetupFlow
         isSaving={isSaving}
+        isDirectInputTooltipVisible={isDesktopDirectInputTooltipVisible}
+        onDirectInputInteract={() =>
+          setIsDesktopDirectInputTooltipVisible(false)
+        }
         onNoMatter={(stepKey) => applyNoMatter(stepKey, noop)}
         onSave={saveSetup}
         onStationKeywordChange={(keyword) => {
@@ -499,6 +538,7 @@ export default function SetupFlow() {
                 : station,
           }));
         }}
+        onContractTypeChange={showDesktopDirectInputTooltip}
         onValuesChange={setValues}
         stationKeyword={stationKeyword}
         stationResults={stationResults}
@@ -510,9 +550,12 @@ export default function SetupFlow() {
 
 interface DesktopSetupFlowProps {
   isSaving: boolean;
+  isDirectInputTooltipVisible: boolean;
   stationKeyword: string;
   stationResults: StationSearchResult[];
   values: SetupValues;
+  onContractTypeChange: () => void;
+  onDirectInputInteract: () => void;
   onNoMatter: (stepKey: SetupStepKey) => void;
   onSave: () => void;
   onStationKeywordChange: (keyword: string) => void;
@@ -531,6 +574,9 @@ interface DesktopSetupFlowProps {
  */
 function DesktopSetupFlow({
   isSaving,
+  isDirectInputTooltipVisible,
+  onContractTypeChange,
+  onDirectInputInteract,
   onNoMatter,
   onSave,
   onStationKeywordChange,
@@ -545,31 +591,37 @@ function DesktopSetupFlow({
       <div className="flex w-full max-w-[1280px] items-start justify-between gap-[100px] px-4">
         <div className="flex w-[655px] shrink-0 flex-col gap-[100px] py-10 pb-20">
           <DesktopContractTypeSection
-            onChange={(contractType) =>
+            onChange={(contractType) => {
               onValuesChange((currentValues) => ({
                 ...currentValues,
                 contractType,
-                housingBudget: null,
-              }))
-            }
+                housingBudget: DEFAULT_HOUSING_BUDGET[contractType],
+              }));
+              onContractTypeChange();
+            }}
             value={values.contractType}
           />
           <DesktopNumericSection
+            isDisabled={values.contractType === null}
+            isDirectInputTooltipVisible={isDirectInputTooltipVisible}
+            onDirectInputInteract={onDirectInputInteract}
             onNoMatter={() => onNoMatter("housingBudget")}
-            onPresetClick={(amount) =>
+            onPresetClick={(amount) => {
+              onDirectInputInteract();
               onValuesChange((currentValues) =>
                 setNumericValue(
                   currentValues,
                   "housingBudget",
                   (currentValues.housingBudget ?? 0) + amount,
                 ),
-              )
-            }
-            onValueChange={(value) =>
+              );
+            }}
+            onValueChange={(value) => {
+              onDirectInputInteract();
               onValuesChange((currentValues) =>
                 setNumericValue(currentValues, "housingBudget", value),
-              )
-            }
+              );
+            }}
             presets={
               values.contractType === "jeonse"
                 ? JEONSE_PRESETS
@@ -605,7 +657,11 @@ function DesktopSetupFlow({
               )
             }
             presets={COMMUTE_PRESETS}
-            step={SETUP_STEPS[3]}
+            step={getSetupStepConfig(
+              SETUP_STEPS[3],
+              values.contractType,
+              values.targetStation?.station_name,
+            )}
             suffix="분"
             value={
               values.hasNoCommuteLimit ? 0 : (values.maxCommuteMinutes ?? 0)
@@ -627,6 +683,9 @@ interface DesktopNumericSectionProps {
   step: SetupStepConfig;
   suffix: string;
   value: number;
+  isDisabled?: boolean;
+  isDirectInputTooltipVisible?: boolean;
+  onDirectInputInteract?: () => void;
   onNoMatter?: () => void;
   onPresetClick: (amount: number) => void;
   onValueChange: (value: number) => void;
@@ -662,6 +721,9 @@ function DesktopContractTypeSection({
  * @author 목소연
  */
 function DesktopNumericSection({
+  isDisabled = false,
+  isDirectInputTooltipVisible = false,
+  onDirectInputInteract,
   onNoMatter,
   onPresetClick,
   onValueChange,
@@ -679,16 +741,26 @@ function DesktopNumericSection({
       <DesktopQuestionHeader step={step} />
       <div className="flex flex-col gap-3">
         <DesktopPresetRow
+          isDisabled={isDisabled}
           onNoMatter={onNoMatter}
           presets={presets}
           onPresetClick={onPresetClick}
         />
-        <NumericAmountInput
-          className="max-w-none"
-          onValueChange={onValueChange}
-          suffix={suffix}
-          value={value}
-        />
+        <div
+          className="relative w-full"
+          onPointerDownCapture={onDirectInputInteract}
+          onClickCapture={onDirectInputInteract}
+        >
+          <NumericAmountInput
+            className="max-w-none"
+            disabled={isDisabled}
+            onFocus={onDirectInputInteract}
+            onValueChange={onValueChange}
+            suffix={suffix}
+            value={value}
+          />
+          {isDirectInputTooltipVisible && <SetupDirectInputTooltip />}
+        </div>
       </div>
     </section>
   );
@@ -790,6 +862,7 @@ function DesktopQuestionHeader({ step }: DesktopQuestionHeaderProps) {
 
 interface DesktopPresetRowProps {
   presets: NumericStepPreset[];
+  isDisabled?: boolean;
   onNoMatter?: () => void;
   onPresetClick: (amount: number) => void;
 }
@@ -804,6 +877,7 @@ interface DesktopPresetRowProps {
  * @author 목소연
  */
 function DesktopPresetRow({
+  isDisabled = false,
   onNoMatter,
   onPresetClick,
   presets,
@@ -812,7 +886,7 @@ function DesktopPresetRow({
     <div className="flex h-11 items-center gap-4">
       {onNoMatter && (
         <>
-          <DesktopNoMatterButton onClick={onNoMatter} />
+          <DesktopNoMatterButton disabled={isDisabled} onClick={onNoMatter} />
           <span aria-hidden="true" className="relative w-0 shrink-0 self-stretch">
             <IcChipDivider className="absolute top-0 -left-[0.5px] h-full w-px" />
           </span>
@@ -821,6 +895,8 @@ function DesktopPresetRow({
       <div className="flex gap-2">
         {presets.map((preset) => (
           <TagButton
+            className="disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={isDisabled}
             key={preset.label}
             label={preset.label}
             onClick={() => onPresetClick(preset.amount)}
@@ -834,6 +910,7 @@ function DesktopPresetRow({
 }
 
 interface DesktopNoMatterButtonProps {
+  disabled?: boolean;
   onClick: () => void;
 }
 
@@ -846,9 +923,19 @@ interface DesktopNoMatterButtonProps {
  * @note 공통 TagButton의 outline 칩과 44px 클릭 영역을 사용합니다.
  * @author 목소연
  */
-function DesktopNoMatterButton({ onClick }: DesktopNoMatterButtonProps) {
+function DesktopNoMatterButton({
+  disabled = false,
+  onClick,
+}: DesktopNoMatterButtonProps) {
   return (
-    <TagButton label="상관없음" onClick={onClick} size="xl_v2" state="on" />
+    <TagButton
+      className="disabled:cursor-not-allowed disabled:opacity-50"
+      disabled={disabled}
+      label="상관없음"
+      onClick={onClick}
+      size="xl_v2"
+      state="on"
+    />
   );
 }
 
@@ -1134,6 +1221,9 @@ function SetupStepPanel({
 
       {numericStep && (
         <NumericSetupInput
+          isDisabled={
+            activeStepKey === "housingBudget" && values.contractType === null
+          }
           onDirectInputInteract={onDirectInputInteract}
           onPresetClick={(amount) =>
             onValuesChange((currentValues) =>
@@ -1162,7 +1252,7 @@ function SetupStepPanel({
             onValuesChange((currentValues) => ({
               ...currentValues,
               contractType,
-              housingBudget: null,
+              housingBudget: DEFAULT_HOUSING_BUDGET[contractType],
             }))
           }
           value={values.contractType}
@@ -1183,6 +1273,9 @@ function SetupStepPanel({
         {activeStepKey !== "contractType" && (
           <Button
             className="w-[91px]"
+            isDisabled={
+              activeStepKey === "housingBudget" && values.contractType === null
+            }
             leftIcon={null}
             onClick={onNoMatter}
             rightIcon={null}
@@ -1195,7 +1288,9 @@ function SetupStepPanel({
         <Button
           className="min-w-0 flex-1"
           isDisabled={
-            activeStepKey === "contractType" && values.contractType === null
+            (activeStepKey === "contractType" ||
+              activeStepKey === "housingBudget") &&
+            values.contractType === null
           }
           leftIcon={null}
           onClick={onNext}
@@ -1212,6 +1307,7 @@ function SetupStepPanel({
 
 interface NumericSetupInputProps {
   presets: NumericStepPreset[];
+  isDisabled?: boolean;
   shouldShowDirectInputTooltip?: boolean;
   onDirectInputInteract?: () => void;
   suffix: string;
@@ -1230,6 +1326,7 @@ interface NumericSetupInputProps {
  * @author 목소연
  */
 function NumericSetupInput({
+  isDisabled = false,
   onDirectInputInteract,
   onPresetClick,
   onValueChange,
@@ -1243,6 +1340,8 @@ function NumericSetupInput({
       <div className="flex flex-wrap gap-2">
         {presets.map((preset) => (
           <TagButton
+            className="disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={isDisabled}
             key={preset.label}
             label={preset.label}
             onClick={() => onPresetClick(preset.amount)}
@@ -1257,6 +1356,7 @@ function NumericSetupInput({
         onClickCapture={onDirectInputInteract}
       >
         <NumericAmountInput
+          disabled={isDisabled}
           onFocus={onDirectInputInteract}
           onValueChange={onValueChange}
           suffix={suffix}

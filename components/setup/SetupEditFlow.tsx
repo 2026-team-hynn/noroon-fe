@@ -26,6 +26,7 @@ import SetupSummaryTag from "@/components/setup/SetupSummaryTag";
 import StationSearchResults from "@/components/setup/StationSearchResults";
 import ContractTypeSelector from "@/components/setup/ContractTypeSelector";
 import NumericAmountInput from "@/components/setup/NumericAmountInput";
+import { getCommuteStepCopy } from "@/components/setup/commuteStepCopy";
 import IcChipDivider from "@/src/assets/icon/ic_chip_divider.svg";
 import { ApiError } from "@/src/lib/api";
 import { COLORS } from "@/src/lib/colors";
@@ -115,8 +116,7 @@ const SETUP_EDIT_STEPS: SetupEditStepConfig[] = [
   {
     key: "maxCommuteMinutes",
     label: "이동 가능 시간",
-    title: "해당 역까지 최대 몇 분 정도 걸려도 괜찮으신가요?",
-    description: "이동 시간을 기준으로 접근성이 좋은 동네를 추려드릴게요.",
+    ...getCommuteStepCopy(null),
   },
 ];
 
@@ -159,7 +159,12 @@ const COMMUTE_PRESETS: NumericStepPreset[] = [
 function resolveSetupEditStep(
   step: SetupEditStepConfig,
   contractType: ContractType,
+  targetStationName?: string,
 ): SetupEditStepConfig {
+  if (step.key === "maxCommuteMinutes") {
+    return { ...step, ...getCommuteStepCopy(targetStationName) };
+  }
+
   if (step.key !== "housingBudget") return step;
 
   return contractType === "jeonse"
@@ -257,9 +262,15 @@ export default function SetupEditFlow({
   const activeStep = useMemo(
     () => {
       const step = SETUP_EDIT_STEPS.find((item) => item.key === activeStepKey);
-      return step ? resolveSetupEditStep(step, values.contractType) : null;
+      return step
+        ? resolveSetupEditStep(
+            step,
+            values.contractType,
+            values.targetStation?.station_name,
+          )
+        : null;
     },
-    [activeStepKey, values.contractType],
+    [activeStepKey, values.contractType, values.targetStation?.station_name],
   );
   const bottomSheetStyle: BottomSheetSetupEditStyle = {
     "--bottom-sheet-bg":
@@ -741,7 +752,11 @@ function DesktopSetupEditFlow({
                   )
                 }
                 presets={COMMUTE_PRESETS}
-                step={SETUP_EDIT_STEPS[3]}
+                step={resolveSetupEditStep(
+                  SETUP_EDIT_STEPS[3],
+                  values.contractType,
+                  values.targetStation?.station_name,
+                )}
                 suffix="분"
                 value={
                   values.hasNoCommuteLimit ? 0 : (values.maxCommuteMinutes ?? 0)

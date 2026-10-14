@@ -10,6 +10,7 @@ interface NumericAmountInputProps {
   onValueChange: (value: number) => void;
   onFocus?: () => void;
   className?: string;
+  disabled?: boolean;
 }
 
 /**
@@ -17,6 +18,7 @@ interface NumericAmountInputProps {
  */
 export default function NumericAmountInput({
   className,
+  disabled = false,
   onFocus,
   onValueChange,
   suffix,
@@ -49,6 +51,7 @@ export default function NumericAmountInput({
   return (
     <Input
       className={className}
+      disabled={disabled}
       idleIcon="none"
       inputMode={allowsDecimal ? "decimal" : "numeric"}
       onBlur={() => setDraft(null)}
