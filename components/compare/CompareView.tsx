@@ -38,6 +38,7 @@ import {
   ROUTES,
 } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
+import { getComparisonShareTitle } from "@/src/lib/sharePreview";
 import type {
   ComparisonCategory,
   ComparisonMetric,
@@ -195,7 +196,7 @@ export default function CompareView({
   const openRegionOnMap = (regionCode: string) => {
     router.push(
       getStoredSession()
-        ? createFocusedRegionRoute(regionCode, "compare")
+        ? createFocusedRegionRoute(regionCode)
         : ROUTES.splash,
     );
   };
@@ -205,10 +206,11 @@ export default function CompareView({
   const handleShare = async () => {
     if (status.state !== "success") return;
 
+    const regionNames = regions.map((region) => region.region_name);
     if (navigator.share) {
       await navigator.share({
-        title: "노른 지역 비교",
-        text: `${regions.map((region) => region.region_name).join(", ")} 비교 결과`,
+        title: getComparisonShareTitle(regionNames),
+        text: `${regionNames.join("·")} 중 어디가 더 좋을까? 비교 결과 같이 봐줘.`,
         url: `${window.location.origin}${createComparisonShareRoute(status.data.comparison_id)}`,
       });
       return;
@@ -286,7 +288,10 @@ export default function CompareView({
       : EMPTY_SLOT_COUNT;
 
   return (
-    <div className="h-dvh overflow-hidden bg-gray-800 text-white desktop:flex desktop:h-auto desktop:min-h-dvh desktop:min-w-[1024px] desktop:overflow-visible">
+    <div
+      data-browser-theme="dark"
+      className="h-dvh overflow-hidden bg-gray-800 text-white desktop:flex desktop:h-auto desktop:min-h-dvh desktop:min-w-[1024px] desktop:overflow-visible"
+    >
       <MenuBar
         activeItem="compare"
         className="hidden h-dvh min-h-0 desktop:sticky desktop:top-0 desktop:flex"
@@ -533,7 +538,10 @@ function ComparisonStateView({ onRetry, state }: ComparisonStateViewProps) {
     return <PageError activeItem="compare" theme="dark" onRetry={onRetry} />;
 
   return (
-    <div className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]">
+    <div
+      data-browser-theme="dark"
+      className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]"
+    >
       <MenuBar
         activeItem="compare"
         className="hidden h-dvh min-h-0 desktop:sticky desktop:top-0 desktop:flex"

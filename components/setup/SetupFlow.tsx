@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type Dispatch,
@@ -18,6 +20,7 @@ import StationSearchField from "@/components/setup/StationSearchField";
 import useStationSearch from "@/components/setup/useStationSearch";
 import ContractTypeSelector from "@/components/setup/ContractTypeSelector";
 import NumericAmountInput from "@/components/setup/NumericAmountInput";
+import { getCommuteStepCopy } from "@/components/setup/commuteStepCopy";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
 import { TooltipBubble } from "@/components/common/Tooltip";
@@ -34,10 +37,7 @@ import type {
 import type { ContractType } from "@/src/types/housing";
 
 type SetupStepKey =
-  | "contractType"
-  | "housingBudget"
-  | "targetStation"
-  | "maxCommuteMinutes";
+  "contractType" | "housingBudget" | "targetStation" | "maxCommuteMinutes";
 
 interface SetupStepConfig {
   key: SetupStepKey;
@@ -99,8 +99,7 @@ const SETUP_STEPS: SetupStepConfig[] = [
   {
     key: "maxCommuteMinutes",
     label: "이동 가능 시간",
-    title: "해당 역까지 최대 몇 분 정도 걸려도 괜찮으신가요?",
-    description: "이동 시간을 기준으로 접근성이 좋은 동네를 추려드릴게요.",
+    ...getCommuteStepCopy(null),
   },
 ];
 
@@ -112,6 +111,11 @@ const INITIAL_VALUES: SetupValues = {
   targetStation: null,
   maxCommuteMinutes: 30,
   hasNoCommuteLimit: false,
+};
+
+const DEFAULT_HOUSING_BUDGET: Record<ContractType, number> = {
+  jeonse: 1,
+  monthly: 50,
 };
 
 const JEONSE_PRESETS: NumericStepPreset[] = [
@@ -151,7 +155,12 @@ const STEP_INDEX_BY_KEY = SETUP_STEPS.reduce<Record<SetupStepKey, number>>(
 function getSetupStepConfig(
   step: SetupStepConfig,
   contractType: ContractType | null,
+  targetStationName?: string,
 ): SetupStepConfig {
+  if (step.key === "maxCommuteMinutes") {
+    return { ...step, ...getCommuteStepCopy(targetStationName) };
+  }
+
   if (step.key !== "housingBudget") {
     return step;
   }
@@ -262,6 +271,11 @@ export default function SetupFlow() {
   const [isSaving, setIsSaving] = useState(false);
   const [isDirectInputTooltipVisible, setIsDirectInputTooltipVisible] =
     useState(true);
+  const [
+    isDesktopDirectInputTooltipVisible,
+    setIsDesktopDirectInputTooltipVisible,
+  ] = useState(false);
+  const desktopDirectInputTooltipTimeoutRef = useRef<number | null>(null);
   const setupColorStyle = useMemo(() => createSetupColorStyle(), []);
   const bottomSheetSetupStyle: BottomSheetSetupStyle = {
     "--bottom-sheet-bg": "var(--setup-sheet-bg)",
@@ -269,8 +283,29 @@ export default function SetupFlow() {
   const activeStep = getSetupStepConfig(
     SETUP_STEPS[STEP_INDEX_BY_KEY[activeStepKey]],
     values.contractType,
+    values.targetStation?.station_name,
   );
   const activeStepIndex = STEP_INDEX_BY_KEY[activeStepKey];
+
+  useEffect(() => {
+    return () => {
+      if (desktopDirectInputTooltipTimeoutRef.current !== null) {
+        window.clearTimeout(desktopDirectInputTooltipTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const showDesktopDirectInputTooltip = () => {
+    if (desktopDirectInputTooltipTimeoutRef.current !== null) {
+      window.clearTimeout(desktopDirectInputTooltipTimeoutRef.current);
+    }
+
+    setIsDesktopDirectInputTooltipVisible(true);
+    desktopDirectInputTooltipTimeoutRef.current = window.setTimeout(() => {
+      setIsDesktopDirectInputTooltipVisible(false);
+      desktopDirectInputTooltipTimeoutRef.current = null;
+    }, 3000);
+  };
 
   const goToStep = (stepKey: SetupStepKey) => {
     if (isComplete) {
@@ -392,7 +427,9 @@ export default function SetupFlow() {
                 }));
               }}
               onValuesChange={setValues}
-              onDirectInputInteract={() => setIsDirectInputTooltipVisible(false)}
+              onDirectInputInteract={() =>
+                setIsDirectInputTooltipVisible(false)
+              }
               shouldShowDirectInputTooltip={
                 activeStepKey === "housingBudget" && isDirectInputTooltipVisible
               }
@@ -460,6 +497,10 @@ export default function SetupFlow() {
       </div>
       <DesktopSetupFlow
         isSaving={isSaving}
+        isDirectInputTooltipVisible={isDesktopDirectInputTooltipVisible}
+        onDirectInputInteract={() =>
+          setIsDesktopDirectInputTooltipVisible(false)
+        }
         onNoMatter={(stepKey) => applyNoMatter(stepKey, noop)}
         onSave={saveSetup}
         onStationKeywordChange={(keyword) => {
@@ -477,6 +518,7 @@ export default function SetupFlow() {
             targetStation: station,
           }));
         }}
+        onContractTypeChange={showDesktopDirectInputTooltip}
         onValuesChange={setValues}
         stationKeyword={stationKeyword}
         stationResults={stationResults}
@@ -488,9 +530,12 @@ export default function SetupFlow() {
 
 interface DesktopSetupFlowProps {
   isSaving: boolean;
+  isDirectInputTooltipVisible: boolean;
   stationKeyword: string;
   stationResults: StationSearchResult[];
   values: SetupValues;
+  onContractTypeChange: () => void;
+  onDirectInputInteract: () => void;
   onNoMatter: (stepKey: SetupStepKey) => void;
   onSave: () => void;
   onStationKeywordChange: (keyword: string) => void;
@@ -509,6 +554,9 @@ interface DesktopSetupFlowProps {
  */
 function DesktopSetupFlow({
   isSaving,
+  isDirectInputTooltipVisible,
+  onContractTypeChange,
+  onDirectInputInteract,
   onNoMatter,
   onSave,
   onStationKeywordChange,
@@ -523,33 +571,39 @@ function DesktopSetupFlow({
       <div className="flex w-full max-w-[1280px] items-start justify-between gap-[100px] px-4">
         <div className="flex w-[655px] shrink-0 flex-col gap-[100px] py-10 pb-20">
           <DesktopContractTypeSection
-            onChange={(contractType) =>
+            onChange={(contractType) => {
               onValuesChange((currentValues) => ({
                 ...currentValues,
                 contractType,
                 noBudgetPreference: false,
-                housingBudget: null,
-              }))
-            }
+                housingBudget: DEFAULT_HOUSING_BUDGET[contractType],
+              }));
+              onContractTypeChange();
+            }}
             value={values.contractType}
           />
           <DesktopNumericSection
             noMatterSelected={values.noBudgetPreference}
+            isDisabled={values.contractType === null}
+            isDirectInputTooltipVisible={isDirectInputTooltipVisible}
+            onDirectInputInteract={onDirectInputInteract}
             onNoMatter={() => onNoMatter("housingBudget")}
-            onPresetClick={(amount) =>
+            onPresetClick={(amount) => {
+              onDirectInputInteract();
               onValuesChange((currentValues) =>
                 setNumericValue(
                   currentValues,
                   "housingBudget",
                   (currentValues.housingBudget ?? 0) + amount,
                 ),
-              )
-            }
-            onValueChange={(value) =>
+              );
+            }}
+            onValueChange={(value) => {
+              onDirectInputInteract();
               onValuesChange((currentValues) =>
                 setNumericValue(currentValues, "housingBudget", value),
-              )
-            }
+              );
+            }}
             presets={
               values.contractType === "jeonse"
                 ? JEONSE_PRESETS
@@ -587,7 +641,11 @@ function DesktopSetupFlow({
               )
             }
             presets={COMMUTE_PRESETS}
-            step={SETUP_STEPS[3]}
+            step={getSetupStepConfig(
+              SETUP_STEPS[3],
+              values.contractType,
+              values.targetStation?.station_name,
+            )}
             suffix="분"
             value={
               values.hasNoCommuteLimit ? 0 : (values.maxCommuteMinutes ?? 0)
@@ -610,6 +668,9 @@ interface DesktopNumericSectionProps {
   step: SetupStepConfig;
   suffix: string;
   value: number;
+  isDisabled?: boolean;
+  isDirectInputTooltipVisible?: boolean;
+  onDirectInputInteract?: () => void;
   onNoMatter?: () => void;
   onPresetClick: (amount: number) => void;
   onValueChange: (value: number) => void;
@@ -630,7 +691,11 @@ function DesktopContractTypeSection({
       tabIndex={-1}
     >
       <DesktopQuestionHeader step={SETUP_STEPS[0]} />
-      <ContractTypeSelector className="mt-6" onChange={onChange} value={value} />
+      <ContractTypeSelector
+        className="mt-6"
+        onChange={onChange}
+        value={value}
+      />
     </section>
   );
 }
@@ -646,6 +711,9 @@ function DesktopContractTypeSection({
  */
 function DesktopNumericSection({
   noMatterSelected,
+  isDisabled = false,
+  isDirectInputTooltipVisible = false,
+  onDirectInputInteract,
   onNoMatter,
   onPresetClick,
   onValueChange,
@@ -664,16 +732,26 @@ function DesktopNumericSection({
       <div className="flex flex-col gap-3">
         <DesktopPresetRow
           noMatterSelected={noMatterSelected}
+          isDisabled={isDisabled}
           onNoMatter={onNoMatter}
           presets={presets}
           onPresetClick={onPresetClick}
         />
-        <NumericAmountInput
-          className="max-w-none"
-          onValueChange={onValueChange}
-          suffix={suffix}
-          value={value}
-        />
+        <div
+          className="relative w-full"
+          onPointerDownCapture={onDirectInputInteract}
+          onClickCapture={onDirectInputInteract}
+        >
+          <NumericAmountInput
+            className="max-w-none"
+            disabled={isDisabled}
+            onFocus={onDirectInputInteract}
+            onValueChange={onValueChange}
+            suffix={suffix}
+            value={value}
+          />
+          {isDirectInputTooltipVisible && <SetupDirectInputTooltip />}
+        </div>
       </div>
     </section>
   );
@@ -718,7 +796,10 @@ function DesktopStationSection({
       <DesktopQuestionHeader step={step} />
       <div className="flex flex-col gap-2">
         <div className="flex h-11 items-center">
-          <SetupNoMatterButton selected={noMatterSelected} onClick={onNoMatter} />
+          <SetupNoMatterButton
+            selected={noMatterSelected}
+            onClick={onNoMatter}
+          />
         </div>
         <StationSearchField
           variant="desktop"
@@ -760,6 +841,7 @@ function DesktopQuestionHeader({ step }: DesktopQuestionHeaderProps) {
 interface DesktopPresetRowProps {
   noMatterSelected: boolean;
   presets: NumericStepPreset[];
+  isDisabled?: boolean;
   onNoMatter?: () => void;
   onPresetClick: (amount: number) => void;
 }
@@ -775,6 +857,7 @@ interface DesktopPresetRowProps {
  */
 function DesktopPresetRow({
   noMatterSelected,
+  isDisabled = false,
   onNoMatter,
   onPresetClick,
   presets,
@@ -783,8 +866,15 @@ function DesktopPresetRow({
     <div className="flex h-11 items-center gap-4">
       {onNoMatter && (
         <>
-          <SetupNoMatterButton selected={noMatterSelected} onClick={onNoMatter} />
-          <span aria-hidden="true" className="relative w-0 shrink-0 self-stretch">
+          <SetupNoMatterButton
+            disabled={isDisabled}
+            selected={noMatterSelected}
+            onClick={onNoMatter}
+          />
+          <span
+            aria-hidden="true"
+            className="relative w-0 shrink-0 self-stretch"
+          >
             <IcChipDivider className="absolute top-0 -left-[0.5px] h-full w-px" />
           </span>
         </>
@@ -792,6 +882,8 @@ function DesktopPresetRow({
       <div className="flex gap-2">
         {presets.map((preset) => (
           <TagButton
+            className="disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={isDisabled}
             key={preset.label}
             label={preset.label}
             onClick={() => onPresetClick(preset.amount)}
@@ -831,25 +923,37 @@ function DesktopSummaryPanel({
           const step = getSetupStepConfig(rawStep, values.contractType);
 
           return (
-          <div
-            data-setup-summary-row
-            className="flex h-11 min-w-0 items-center justify-between gap-2 typo-body1-r-15"
-            key={step.key}
-          >
-            <span data-setup-summary-label className="shrink-0">{step.label}</span>
-            <button
-              aria-label={`${step.label} 질문으로 이동`}
-              className="flex h-11 min-w-0 items-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pri-500"
-              onClick={() => {
-                const question = document.getElementById(`setup-question-${step.key}`);
-                question?.focus({ preventScroll: true });
-                question?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
-              type="button"
+            <div
+              data-setup-summary-row
+              className="flex h-11 min-w-0 items-center justify-between gap-2 typo-body1-r-15"
+              key={step.key}
             >
-              <SummaryValue desktop isActive={false} step={step} values={values} />
-            </button>
-          </div>
+              <span data-setup-summary-label className="shrink-0">
+                {step.label}
+              </span>
+              <button
+                aria-label={`${step.label} 질문으로 이동`}
+                className="flex h-11 min-w-0 items-center rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pri-500"
+                onClick={() => {
+                  const question = document.getElementById(
+                    `setup-question-${step.key}`,
+                  );
+                  question?.focus({ preventScroll: true });
+                  question?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                  });
+                }}
+                type="button"
+              >
+                <SummaryValue
+                  desktop
+                  isActive={false}
+                  step={step}
+                  values={values}
+                />
+              </button>
+            </div>
           );
         })}
       </div>
@@ -883,7 +987,10 @@ interface SetupProgressBarProps {
  * @note 수정으로 이전 step을 열어도 progress는 마지막 도달 단계에서 줄어들지 않습니다.
  * @author 목소연
  */
-function SetupProgressBar({ isComplete, maxReachedIndex }: SetupProgressBarProps) {
+function SetupProgressBar({
+  isComplete,
+  maxReachedIndex,
+}: SetupProgressBarProps) {
   const progressWidth = isComplete
     ? "100%"
     : `${(maxReachedIndex / SETUP_STEPS.length) * 100}%`;
@@ -939,19 +1046,19 @@ function SetupSummary({
         const step = getSetupStepConfig(rawStep, values.contractType);
 
         return (
-        <button
-          className="flex h-11 w-full min-w-0 items-center justify-between gap-2 px-4 text-left typo-body1-r-15"
-          key={step.key}
-          onClick={() => onSummaryClick(step.key)}
-          type="button"
-        >
-          <span className="shrink-0">{step.label}</span>
-          <SummaryValue
-            isActive={activeStepKey === step.key}
-            step={step}
-            values={values}
-          />
-        </button>
+          <button
+            className="flex h-11 w-full min-w-0 items-center justify-between gap-2 px-4 text-left typo-body1-r-15"
+            key={step.key}
+            onClick={() => onSummaryClick(step.key)}
+            type="button"
+          >
+            <span className="shrink-0">{step.label}</span>
+            <SummaryValue
+              isActive={activeStepKey === step.key}
+              step={step}
+              values={values}
+            />
+          </button>
         );
       })}
 
@@ -980,24 +1087,31 @@ interface SummaryValueProps {
  * @note 기준 역은 StationTag와 역명을 함께 표시합니다.
  * @author 목소연
  */
-function SummaryValue({ desktop = false, isActive, step, values }: SummaryValueProps) {
+function SummaryValue({
+  desktop = false,
+  isActive,
+  step,
+  values,
+}: SummaryValueProps) {
   const valueText = formatSummaryValue(step.key, values);
 
   if (desktop) {
     return (
       <SetupSummaryTag
         value={valueText}
-        leading={step.key === "targetStation" && values.targetStation ? (
-          <span className="flex shrink-0 -space-x-0.5">
-            {values.targetStation.lines.map((line) => (
-              <StationTag
-                className="[--station-tag-surface:var(--setup-summary-bg)]"
-                key={line}
-                line={line}
-              />
-            ))}
-          </span>
-        ) : undefined}
+        leading={
+          step.key === "targetStation" && values.targetStation ? (
+            <span className="flex shrink-0 -space-x-0.5">
+              {values.targetStation.lines.map((line) => (
+                <StationTag
+                  className="[--station-tag-surface:var(--setup-summary-bg)]"
+                  key={line}
+                  line={line}
+                />
+              ))}
+            </span>
+          ) : undefined
+        }
       />
     );
   }
@@ -1086,6 +1200,9 @@ function SetupStepPanel({
 
       {numericStep && (
         <NumericSetupInput
+          isDisabled={
+            activeStepKey === "housingBudget" && values.contractType === null
+          }
           onDirectInputInteract={onDirectInputInteract}
           onPresetClick={(amount) =>
             onValuesChange((currentValues) =>
@@ -1115,7 +1232,7 @@ function SetupStepPanel({
               ...currentValues,
               contractType,
               noBudgetPreference: false,
-              housingBudget: null,
+              housingBudget: DEFAULT_HOUSING_BUDGET[contractType],
             }))
           }
           value={values.contractType}
@@ -1136,6 +1253,9 @@ function SetupStepPanel({
         {activeStepKey !== "contractType" && (
           <Button
             className="w-[91px]"
+            isDisabled={
+              activeStepKey === "housingBudget" && values.contractType === null
+            }
             leftIcon={null}
             onClick={onNoMatter}
             rightIcon={null}
@@ -1148,7 +1268,9 @@ function SetupStepPanel({
         <Button
           className="min-w-0 flex-1"
           isDisabled={
-            activeStepKey === "contractType" && values.contractType === null
+            (activeStepKey === "contractType" ||
+              activeStepKey === "housingBudget") &&
+            values.contractType === null
           }
           leftIcon={null}
           onClick={onNext}
@@ -1165,6 +1287,7 @@ function SetupStepPanel({
 
 interface NumericSetupInputProps {
   presets: NumericStepPreset[];
+  isDisabled?: boolean;
   shouldShowDirectInputTooltip?: boolean;
   onDirectInputInteract?: () => void;
   suffix: string;
@@ -1183,6 +1306,7 @@ interface NumericSetupInputProps {
  * @author 목소연
  */
 function NumericSetupInput({
+  isDisabled = false,
   onDirectInputInteract,
   onPresetClick,
   onValueChange,
@@ -1196,6 +1320,8 @@ function NumericSetupInput({
       <div className="flex flex-wrap gap-2">
         {presets.map((preset) => (
           <TagButton
+            className="disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={isDisabled}
             key={preset.label}
             label={preset.label}
             onClick={() => onPresetClick(preset.amount)}
@@ -1210,6 +1336,7 @@ function NumericSetupInput({
         onClickCapture={onDirectInputInteract}
       >
         <NumericAmountInput
+          disabled={isDisabled}
           onFocus={onDirectInputInteract}
           onValueChange={onValueChange}
           suffix={suffix}
@@ -1409,8 +1536,8 @@ function setNumericValue(
         normalizedValue === 0
           ? null
           : values.contractType === "jeonse"
-          ? Math.round(normalizedValue * 10) / 10
-          : Math.round(normalizedValue),
+            ? Math.round(normalizedValue * 10) / 10
+            : Math.round(normalizedValue),
     };
   }
 
@@ -1443,7 +1570,11 @@ function handleNoMatter(
 ): void {
   setValues((currentValues) => {
     if (stepKey === "targetStation") {
-      return { ...currentValues, targetStation: null, noStationPreference: true };
+      return {
+        ...currentValues,
+        targetStation: null,
+        noStationPreference: true,
+      };
     }
 
     if (stepKey === "maxCommuteMinutes") {

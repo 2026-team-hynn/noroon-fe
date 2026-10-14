@@ -162,7 +162,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
   };
 
   const handleMapClick = (regionCode: string) => {
-    router.push(createFocusedRegionRoute(regionCode, "ranking"));
+    router.push(createFocusedRegionRoute(regionCode));
   };
 
   const removeCompareItem = (id: string) => {
@@ -172,7 +172,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
   const handleMapRegionSelect = useCallback(
     (region: MapRegionFeature) => {
       router.push(
-        `${ROUTES.home}?region=${encodeURIComponent(region.region_code)}&from=ranking`,
+        `${ROUTES.home}?region=${encodeURIComponent(region.region_code)}`,
       );
     },
     [router],
@@ -189,7 +189,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
   }
 
   return (
-    <main className="min-h-dvh bg-gray-800 desktop:h-dvh desktop:min-h-0 desktop:min-w-[1024px] desktop:overflow-hidden desktop:bg-white">
+    <main data-browser-theme="responsive" className="min-h-dvh bg-gray-800 desktop:h-dvh desktop:min-h-0 desktop:min-w-[1024px] desktop:overflow-hidden desktop:bg-white">
       <section className="desktop:hidden">
         <div className="flex min-h-dvh flex-col bg-gray-800 text-white">
           <div className="sticky top-0 z-30 shrink-0 bg-gray-800">

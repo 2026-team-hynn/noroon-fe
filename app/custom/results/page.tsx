@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 
 import CustomResultsView from "@/components/custom/CustomResultsView";
+import { RESPONSIVE_DARK_VIEWPORT } from "@/src/lib/viewport";
+
+export const viewport = RESPONSIVE_DARK_VIEWPORT;
 
 export const metadata: Metadata = {
   title: "맞춤 동네 결과 | NOROON",

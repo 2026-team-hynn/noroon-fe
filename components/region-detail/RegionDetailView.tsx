@@ -67,8 +67,8 @@ import type {
   HousingCostByHousingType,
 } from "@/src/types/housing";
 
+import HousingCostEmptyState from "./HousingCostEmptyState";
 import RentDistributionChart from "./RentDistributionChart";
-import HousingDataCaption from "./HousingDataCaption";
 
 type DetailTab = "rent" | "score" | "similar";
 
@@ -962,35 +962,34 @@ function RentPanel({
           </button>
         </div>
       </DetailPanelNavigation>
-      <div className="mb-4 flex items-center gap-4 typo-body1-r-15 desktop:typo-body3-r-13">
-        <span className="flex items-center gap-1 whitespace-nowrap text-pri-500">
-          <span
-            aria-hidden="true"
-            className="size-3 shrink-0 rounded-full bg-pri-500"
+      {Number.isFinite(selectedRent.neighborhoodAverage) ? (
+        <>
+          <div className="mb-4 flex items-center gap-4 typo-body1-r-15 desktop:typo-body3-r-13">
+            <span className="flex items-center gap-1 whitespace-nowrap text-pri-500">
+              <span
+                aria-hidden="true"
+                className="size-3 shrink-0 rounded-full bg-pri-500"
+              />
+              {regionDetail.region_name} 평균
+            </span>
+            <span className="flex items-center gap-1 whitespace-nowrap text-gray-100">
+              <span
+                aria-hidden="true"
+                className="size-3 shrink-0 rounded-full bg-gray-100"
+              />
+              서울시 평균
+            </span>
+          </div>
+          <RentDistributionChart
+            cityAverage={selectedRent.cityAverage}
+            contractType={regionDetail.housing_cost.contract_type}
+            housingType={selectedHousing}
+            neighborhoodAverage={selectedRent.neighborhoodAverage}
           />
-          {regionDetail.region_name} 평균
-        </span>
-        <span className="flex items-center gap-1 whitespace-nowrap text-gray-100">
-          <span
-            aria-hidden="true"
-            className="size-3 shrink-0 rounded-full bg-gray-100"
-          />
-          서울시 평균
-        </span>
-      </div>
-      <HousingDataCaption
-        className="mb-4"
-        regionName={regionDetail.region_name}
-        cityAverage={selectedRent.cityAverage}
-        neighborhoodAverage={selectedRent.neighborhoodAverage}
-        contractType={regionDetail.housing_cost.contract_type}
-      />
-      <RentDistributionChart
-        cityAverage={selectedRent.cityAverage}
-        contractType={regionDetail.housing_cost.contract_type}
-        housingType={selectedHousing}
-        neighborhoodAverage={selectedRent.neighborhoodAverage}
-      />
+        </>
+      ) : (
+        <HousingCostEmptyState regionName={regionDetail.region_name} />
+      )}
     </div>
   );
 }
@@ -1559,7 +1558,7 @@ function SimilarPanel({
   };
 
   const moveToRegionMap = (regionCode: string) => {
-    router.push(createFocusedRegionRoute(regionCode, origin));
+    router.push(createFocusedRegionRoute(regionCode));
   };
 
   const moveToRegionDetail = (regionCode: string) => {
@@ -1695,7 +1694,7 @@ interface RentDistributionValue {
  * @param {RegionDetailResponse} regionDetail - 지역 상세 조회 응답입니다.
  * @returns {Record<string, RentDistributionValue>} - 주거 유형 라벨별 월세 그래프 값입니다.
  * @example createRentDistributions(regionDetail)
- * @note 분석 응답의 명시적 null은 유지하며 데이터가 없는 유형은 빈 그래프로 표시합니다.
+ * @note 분석 응답의 명시적 null은 유지하며 데이터가 없는 유형은 빈 상태로 표시합니다.
  * @author 목소연
  */
 function createRentDistributions(

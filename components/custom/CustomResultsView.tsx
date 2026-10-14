@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 
 import Image from "next/image";
-import type { StaticImageData } from "next/image";
 import { useRouter } from "next/navigation";
 
 import BackButton from "@/components/common/BackButton";
@@ -15,24 +14,17 @@ import PageError from "@/components/common/PageError";
 import RegionCard from "@/components/common/RegionCard";
 import SharedResultErrorView from "@/components/common/SharedResultErrorView";
 import CustomLoadingView from "@/components/custom/CustomLoadingView";
+import RecommendationConstraintErrorView, {
+  getRecommendationConstraintCode,
+} from "@/components/custom/RecommendationConstraintErrorView";
 import ShareIcon from "@/components/common/ShareIcon";
 import {
   createRecommendation,
   getRecommendation,
 } from "@/src/apis/recommendation";
-import CatImage from "@/src/assets/character/img_char_cat.png";
-import ChickenImage from "@/src/assets/character/img_char_chicken.png";
-import DeerImage from "@/src/assets/character/img_char_deer.png";
-import DogImage from "@/src/assets/character/img_char_dog.png";
-import FishImage from "@/src/assets/character/img_char_fish.png";
-import FoxImage from "@/src/assets/character/img_char_fox.png";
-import GiraffeImage from "@/src/assets/character/img_char_giraffe.png";
-import GooseImage from "@/src/assets/character/img_char_goose.png";
-import RabbitImage from "@/src/assets/character/img_char_rabbit.png";
-import TurtleImage from "@/src/assets/character/img_char_seaturtle.png";
-import SnailImage from "@/src/assets/character/img_char_snail.png";
-import TortoiseImage from "@/src/assets/character/img_char_tortoise.png";
 import { COLORS } from "@/src/lib/colors";
+import { getPersonaCharacterImage } from "@/src/lib/personaImages";
+import { getRecommendationShareTitle } from "@/src/lib/sharePreview";
 import { getRecommendationDescriptionLines } from "@/src/lib/recommendationDescription";
 import { hasApiBaseUrl } from "@/src/lib/api";
 import {
@@ -65,21 +57,7 @@ const DEFAULT_PRIORITY_CATEGORIES: CategoryScoreKey[] = [
   "safety",
   "noise",
 ];
-const PERSONA_CHARACTER_IMAGE_MAP: Record<string, StaticImageData> = {
-  강아지: DogImage,
-  거위: GooseImage,
-  고양이: CatImage,
-  기린: GiraffeImage,
-  달팽이: SnailImage,
-  닭: ChickenImage,
-  금붕어: FishImage,
-  바다거북: TurtleImage,
-  사슴: DeerImage,
-  육지거북: TortoiseImage,
-  여우: FoxImage,
-  토끼: RabbitImage,
-};
-
+const MIN_RECOMMENDATION_LOADING_MS = 5000;
 /**
  * @component CustomResultsView
  *
@@ -108,6 +86,8 @@ export default function CustomResultsView({
 
   useEffect(() => {
     let active = true;
+    let resultTimer: number | undefined;
+    const startedAt = performance.now();
 
     const storedSession = sharedResultId ? null : getStoredSession();
     const recommendationPromise = sharedResultId
@@ -122,11 +102,26 @@ export default function CustomResultsView({
     recommendationPromise
       .then((data) => {
         if (!active) return;
-        setStatus({
-          state: data.regions.length === 0 ? "empty" : "success",
-          data,
-          error: null,
-        });
+
+        const showResult = () => {
+          if (!active) return;
+          setStatus({
+            state: data.regions.length === 0 ? "empty" : "success",
+            data,
+            error: null,
+          });
+        };
+
+        if (sharedResultId) {
+          showResult();
+          return;
+        }
+
+        const remainingTime = Math.max(
+          0,
+          MIN_RECOMMENDATION_LOADING_MS - (performance.now() - startedAt),
+        );
+        resultTimer = window.setTimeout(showResult, remainingTime);
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -139,6 +134,9 @@ export default function CustomResultsView({
 
     return () => {
       active = false;
+      if (resultTimer !== undefined) {
+        window.clearTimeout(resultTimer);
+      }
     };
   }, [reloadKey, sharedResultId]);
 
@@ -176,7 +174,7 @@ export default function CustomResultsView({
   const goDetail = (regionId: string) =>
     goToProtectedRoute(createRegionDetailRoute(regionId, "recommend"));
   const goMap = (regionId: string) =>
-    goToProtectedRoute(createFocusedRegionRoute(regionId, "recommend"));
+    goToProtectedRoute(createFocusedRegionRoute(regionId));
   const handleDownloadImage = async () => {
     const captureElement =
       window.innerWidth >= 1024
@@ -207,9 +205,12 @@ export default function CustomResultsView({
   const handleShare = async () => {
     if (status.state !== "success") return;
 
+    const firstRegion = status.data.regions[0]?.regionName;
     const shareData = {
-      title: "나만의 노른자 동네",
-      text: "내 생활 조건에 맞는 추천 동네 결과를 확인해보세요.",
+      title: getRecommendationShareTitle(firstRegion),
+      text: firstRegion
+        ? `내 추천 1위는 ${firstRegion}이야. 결과 같이 볼래?`
+        : "내 추천 결과를 같이 볼래?",
       url: `${window.location.origin}${createRecommendationShareRoute(status.data.request_id)}`,
     };
 
@@ -239,6 +240,11 @@ export default function CustomResultsView({
       );
     }
 
+    const constraintCode = getRecommendationConstraintCode(status.error);
+    if (constraintCode) {
+      return <RecommendationConstraintErrorView code={constraintCode} />;
+    }
+
     return (
       <ResultStateView
         onRetry={() => {
@@ -260,7 +266,10 @@ export default function CustomResultsView({
   );
 
   return (
-    <main className="h-dvh overflow-hidden bg-gray-800 text-white desktop:min-w-[1024px]">
+    <main
+      data-browser-theme="dark"
+      className="h-dvh overflow-hidden bg-gray-800 text-white desktop:min-w-[1024px]"
+    >
       <div className="flex h-full flex-col overflow-hidden desktop:hidden">
         <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center bg-gray-800 px-1">
           <BackButton className="text-white" onClick={() => router.back()} />
@@ -508,7 +517,10 @@ function ResultStateView({ onHome, onRetry, state }: ResultStateViewProps) {
     return <PageError activeItem="recommend" theme="dark" onRetry={onRetry} />;
 
   return (
-    <main className="flex min-h-dvh bg-gray-800 text-white desktop:min-w-[1024px]">
+    <main
+      data-browser-theme="dark"
+      className="flex min-h-dvh bg-gray-800 text-white desktop:min-w-[1024px]"
+    >
       <MenuBar
         activeItem="recommend"
         className="hidden h-dvh desktop:flex"
@@ -567,34 +579,16 @@ function ResultHero({ mobile = false, summary }: ResultHeroProps) {
       <p
         className={`${mobile ? "w-full typo-body3-m-13 text-white" : "typo-body1-m-15 text-gray-300"} text-center`}
       >
-        {getRecommendationDescriptionLines(summary.persona.description, mobile).map(
-          (line, index) => (
-            <span className="block" key={`${index}-${line}`}>
-              {line}
-            </span>
-          ),
-        )}
+        {getRecommendationDescriptionLines(
+          summary.persona.description,
+          mobile,
+        ).map((line, index) => (
+          <span className="block" key={`${index}-${line}`}>
+            {line}
+          </span>
+        ))}
       </p>
     </section>
-  );
-}
-
-/**
- * @function getPersonaCharacterImage
- *
- * @param {string} personaName - 추천 응답에서 받은 페르소나 캐릭터 이름입니다.
- * @returns {StaticImageData} - 결과 화면에 표시할 페르소나 캐릭터 이미지입니다.
- * @example getPersonaCharacterImage("바다거북")
- * @note 매핑되지 않은 페르소나는 기존 바다거북 이미지를 fallback으로 사용합니다.
- * @author 목소연
- */
-function getPersonaCharacterImage(personaName: string): StaticImageData {
-  const normalizedPersonaName = personaName.trim().replace(/\s/g, "");
-
-  return (
-    Object.entries(PERSONA_CHARACTER_IMAGE_MAP).find(([keyword]) =>
-      normalizedPersonaName.includes(keyword),
-    )?.[1] ?? TurtleImage
   );
 }
 

@@ -23,6 +23,17 @@ export interface NaverMapFitBoundsOptions {
   maxZoom?: number;
 }
 
+export interface NaverMapProjection {
+  factor(zoom: number): number;
+  fromCoordToPoint(coord: NaverMapLatLng): NaverMapPoint;
+  fromPointToCoord(point: NaverMapPoint): NaverMapLatLng;
+}
+
+export interface NaverMapSize {
+  width: number;
+  height: number;
+}
+
 export interface NaverMap {
   fitBounds?(
     bounds: NaverMapLatLngBoundsLiteral,
@@ -30,6 +41,8 @@ export interface NaverMap {
   ): void;
   getBounds(): NaverMapBounds;
   getCenter(): NaverMapLatLng;
+  getProjection(): NaverMapProjection;
+  getSize(): NaverMapSize;
   getZoom(): number;
   morph?(
     latLng: NaverMapLatLng,

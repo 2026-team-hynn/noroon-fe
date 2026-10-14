@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import CompareView, {
   type CompareRegionCount,
 } from "@/components/compare/CompareView";
+import { RESPONSIVE_DARK_VIEWPORT } from "@/src/lib/viewport";
+
+export const viewport = RESPONSIVE_DARK_VIEWPORT;
 
 export const metadata: Metadata = {
   title: "지역 비교 | NOROON",

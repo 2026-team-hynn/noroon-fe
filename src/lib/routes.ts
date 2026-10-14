@@ -45,13 +45,9 @@ export function createRegionDetailRoute(
   return origin ? `${route}?from=${origin}` : route;
 }
 
-/** 결과에서 홈 지도의 지역을 열 때 진입 메뉴를 유지합니다. */
-export function createFocusedRegionRoute(
-  regionId: string,
-  origin?: RegionDetailOrigin,
-): string {
-  const route = `${ROUTES.home}?region=${encodeURIComponent(regionId)}&focus=region`;
-  return origin ? `${route}&from=${origin}` : route;
+/** 홈 지도로 이동하면 이전 상세 진입 메뉴를 초기화합니다. */
+export function createFocusedRegionRoute(regionId: string): string {
+  return `${ROUTES.home}?region=${encodeURIComponent(regionId)}&focus=region`;
 }
 
 /** Returns a public, read-only link to a saved recommendation. */

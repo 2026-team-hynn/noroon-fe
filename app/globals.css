@@ -63,6 +63,20 @@ html:has([data-page="region-detail"]) {
   scrollbar-gutter: stable;
 }
 
+html:has([data-browser-theme="dark"]),
+body:has([data-browser-theme="dark"]),
+html:has([data-browser-theme="responsive"]),
+body:has([data-browser-theme="responsive"]) {
+  background-color: var(--color-gray-800);
+}
+
+@media (min-width: 64rem) {
+  html:has([data-browser-theme="responsive"]),
+  body:has([data-browser-theme="responsive"]) {
+    background-color: var(--color-white);
+  }
+}
+
 /* Keep the document canvas opaque during region-detail overscroll. */
 html:has([data-page="region-detail"]),
 body:has([data-page="region-detail"]) {
