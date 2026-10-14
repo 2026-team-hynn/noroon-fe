@@ -14,6 +14,9 @@ import PageError from "@/components/common/PageError";
 import RegionCard from "@/components/common/RegionCard";
 import SharedResultErrorView from "@/components/common/SharedResultErrorView";
 import CustomLoadingView from "@/components/custom/CustomLoadingView";
+import RecommendationConstraintErrorView, {
+  getRecommendationConstraintCode,
+} from "@/components/custom/RecommendationConstraintErrorView";
 import ShareIcon from "@/components/common/ShareIcon";
 import {
   createRecommendation,
@@ -235,6 +238,11 @@ export default function CustomResultsView({
           }}
         />
       );
+    }
+
+    const constraintCode = getRecommendationConstraintCode(status.error);
+    if (constraintCode) {
+      return <RecommendationConstraintErrorView code={constraintCode} />;
     }
 
     return (
