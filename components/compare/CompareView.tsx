@@ -310,9 +310,9 @@ export default function CompareView({
           reserveScrollbarSpace={false}
           showScrollbar={false}
         >
-          <div className="mx-auto flex w-full flex-1 flex-col px-4 pb-2 pt-4 desktop:h-dvh desktop:w-[908px] desktop:max-w-none desktop:justify-center desktop:px-0 desktop:pb-[128px] desktop:pt-10">
+          <div className="mx-auto flex w-full flex-1 flex-col px-4 pb-2 pt-4 desktop:min-h-dvh desktop:w-[908px] desktop:max-w-none desktop:justify-center desktop:px-0 desktop:pb-[128px] desktop:pt-10">
             <div
-              className="grid flex-1 content-start gap-10 desktop:max-h-[533px] desktop:grid-cols-[404px_404px] desktop:gap-[100px]"
+              className="grid flex-1 content-start gap-10 desktop:flex-none desktop:grid-cols-[404px_404px] desktop:gap-[100px]"
               ref={captureRef}
             >
               <section aria-label="지역별 주요 지표 비교" className="min-w-0">
