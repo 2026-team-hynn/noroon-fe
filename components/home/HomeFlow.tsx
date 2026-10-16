@@ -48,6 +48,7 @@ import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
 import IcRight16 from "@/src/assets/icon/ic_right_16.svg";
 import { DESKTOP_SIDE_PANEL_WIDTH } from "@/src/lib/map-layout";
 import { COLORS } from "@/src/lib/colors";
+import { consumeFirstHomeTooltip } from "@/src/lib/first-home-tooltip";
 import {
   getOnboardingSetup,
   getStoredOnboardingDetail,
@@ -88,6 +89,7 @@ interface HomeFlowProps {
 }
 
 const COMPARE_LIMIT_TOAST_DURATION_MS = TOAST_DURATION_MS;
+const HOME_TOOLTIP_DURATION_MS = 3000;
 const CUSTOM_SETUP_EDIT_ROUTE = `${ROUTES.setupEdit}?next=${encodeURIComponent(
   ROUTES.customSettings,
 )}`;
@@ -337,6 +339,7 @@ export default function HomeFlow({
   const [isCompareLimitToastVisible, setIsCompareLimitToastVisible] =
     useState(false);
   const [isTooltipVisible, setIsTooltipVisible] = useState(true);
+  const [isMobileTooltipVisible, setIsMobileTooltipVisible] = useState(false);
   const routedSelectedRegion = useMemo(() => {
     if (
       !requestedRegionCode ||
@@ -385,10 +388,39 @@ export default function HomeFlow({
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setIsTooltipVisible(false);
-    }, 3000);
+    }, HOME_TOOLTIP_DURATION_MS);
 
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (isDesktopViewport === null) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (
+        consumeFirstHomeTooltip(getStoredSession()?.sessionId) &&
+        !isDesktopViewport
+      ) {
+        setIsMobileTooltipVisible(true);
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [isDesktopViewport]);
+
+  useEffect(() => {
+    if (!isMobileTooltipVisible) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setIsMobileTooltipVisible(false);
+    }, HOME_TOOLTIP_DURATION_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [isMobileTooltipVisible]);
 
   useEffect(
     () => () => {
@@ -523,7 +555,7 @@ export default function HomeFlow({
             isCompareLimitToastVisible={isCompareLimitToastVisible}
             isSideMenuOpen={isMobileSideMenuOpen}
             isRegionSheetOpen={isMobileRegionSheetOpen}
-            isTooltipVisible={isTooltipVisible}
+            isTooltipVisible={isMobileTooltipVisible}
             onCompareAdd={addCompareItem}
             onCompareClick={() => handleMobileMenuRouteClick(ROUTES.compare)}
             onCurrentLocationClick={moveToCurrentLocation}

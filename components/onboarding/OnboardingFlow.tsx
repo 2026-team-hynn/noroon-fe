@@ -16,8 +16,11 @@ import mobileMockup2 from "@/src/assets/mockup/img_mockup_mobile_2.png";
 import mobileMockup3 from "@/src/assets/mockup/img_mockup_mobile_3.png";
 import mobileMockup4 from "@/src/assets/mockup/img_mockup_mobile_4.png";
 import { COLORS } from "@/src/lib/colors";
+import { markInitialSetupStarted } from "@/src/lib/first-home-tooltip";
+import { getStoredOnboardingDetail } from "@/src/lib/onboarding";
 import { MEDIA_QUERIES } from "@/src/lib/responsive";
 import { ROUTES } from "@/src/lib/routes";
+import { getStoredSession } from "@/src/lib/session";
 
 interface TutorialItem {
   title: string;
@@ -137,9 +140,17 @@ export default function OnboardingFlow() {
     }
   }, []);
 
-  const handleSkip = () => {
+  const goToSetup = () => {
+    const sessionId = getStoredSession()?.sessionId;
+
+    if (sessionId && !getStoredOnboardingDetail(sessionId)) {
+      markInitialSetupStarted(sessionId);
+    }
+
     router.push(ROUTES.setup);
   };
+
+  const handleSkip = goToSetup;
 
   const handleNext = async () => {
     if (!isLastSlide) {
@@ -150,7 +161,7 @@ export default function OnboardingFlow() {
     }
 
     await requestLocationPermission();
-    router.push(ROUTES.setup);
+    goToSetup();
   };
 
   const handlePrevious = () => {

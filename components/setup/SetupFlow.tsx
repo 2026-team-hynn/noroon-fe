@@ -27,6 +27,7 @@ import { TooltipBubble } from "@/components/common/Tooltip";
 import IcChipDivider from "@/src/assets/icon/ic_chip_divider.svg";
 import { saveOnboardingSetup } from "@/src/lib/onboarding";
 import { COLORS } from "@/src/lib/colors";
+import { markFirstHomeTooltipReady } from "@/src/lib/first-home-tooltip";
 import { formatHousingBudget } from "@/src/lib/housing";
 import { ROUTES } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
@@ -388,6 +389,7 @@ export default function SetupFlow() {
 
     try {
       await saveOnboardingSetup(request);
+      markFirstHomeTooltipReady(request.session_id);
       router.push(ROUTES.home);
     } finally {
       setIsSaving(false);
