@@ -1829,7 +1829,10 @@ function createScoreComparisonItems(
     },
     {
       colorClassName: "bg-gray-100",
-      label: regionDetail.sido_name,
+      label:
+        regionDetail.sido_name === "서울특별시"
+          ? "서울시"
+          : regionDetail.sido_name,
       score: comparison?.sido_average ?? analysis.score,
       textClassName: "text-white",
     },
