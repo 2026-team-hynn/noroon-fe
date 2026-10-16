@@ -29,7 +29,7 @@ import {
 import { COLORS } from "@/src/lib/colors";
 import { getStoredOnboardingDetail } from "@/src/lib/onboarding";
 import { getHomeMapRegions } from "@/src/lib/regions";
-import { ROUTES } from "@/src/lib/routes";
+import { createFocusedRegionRoute, ROUTES } from "@/src/lib/routes";
 import {
   getRecentRegionKeywords,
   getTrendingRegions,
@@ -284,6 +284,10 @@ export default function SearchFlow() {
     setKeyword(recentKeyword);
   };
 
+  const handleTrendingRegionClick = (region: TrendingRegionItem) => {
+    router.push(createFocusedRegionRoute(region.region_code));
+  };
+
   const handleKeywordChange = (value: string) => {
     setKeyword(value);
 
@@ -343,6 +347,7 @@ export default function SearchFlow() {
         ) : (
           <SearchLandingView
             onRecentKeywordClick={handleRecentKeywordClick}
+            onTrendingRegionClick={handleTrendingRegionClick}
             recentKeywords={recentKeywords}
             trendingRegions={trendingRegions}
           />
@@ -363,6 +368,7 @@ export default function SearchFlow() {
         onKeywordChange={handleKeywordChange}
         onRecentKeywordClick={handleRecentKeywordClick}
         onRegionClick={(region) => void handleRegionClick(region)}
+        onTrendingRegionClick={handleTrendingRegionClick}
         onRemoveCompareItem={handleRemoveCompareItem}
         onSetupClick={() => router.push(ROUTES.setup)}
         onSortChange={(sort) => setActiveSort(sort)}
@@ -440,6 +446,7 @@ interface DesktopSearchMapViewProps {
   onViewportChange: (viewport: { center: MapCenter; zoom: number }) => void;
   onRecentKeywordClick: (keyword: string) => void;
   onRegionClick: (region: RegionSearchItem) => void;
+  onTrendingRegionClick: (region: TrendingRegionItem) => void;
   onRemoveCompareItem: (id: string) => void;
   onSetupClick: () => void;
   onSortChange: (sort: RegionSearchSort) => void;
@@ -473,6 +480,7 @@ function DesktopSearchMapView({
   onViewportChange,
   onRecentKeywordClick,
   onRegionClick,
+  onTrendingRegionClick,
   onRemoveCompareItem,
   onSetupClick,
   onSortChange,
@@ -521,6 +529,7 @@ function DesktopSearchMapView({
             onKeywordChange={onKeywordChange}
             onRecentKeywordClick={onRecentKeywordClick}
             onRegionClick={onRegionClick}
+            onTrendingRegionClick={onTrendingRegionClick}
             onSetupClick={onSetupClick}
             onSortChange={onSortChange}
             onSubmit={onSubmit}
@@ -545,6 +554,7 @@ interface DesktopSearchPanelContentProps {
   onKeywordChange: (value: string) => void;
   onRecentKeywordClick: (keyword: string) => void;
   onRegionClick: (region: RegionSearchItem) => void;
+  onTrendingRegionClick: (region: TrendingRegionItem) => void;
   onSetupClick: () => void;
   onSortChange: (sort: RegionSearchSort) => void;
   onSubmit: () => void;
@@ -567,6 +577,7 @@ function DesktopSearchPanelContent({
   onKeywordChange,
   onRecentKeywordClick,
   onRegionClick,
+  onTrendingRegionClick,
   onSetupClick,
   onSortChange,
   onSubmit,
@@ -608,6 +619,7 @@ function DesktopSearchPanelContent({
           <SearchLandingView
             layout="desktop"
             onRecentKeywordClick={onRecentKeywordClick}
+            onTrendingRegionClick={onTrendingRegionClick}
             recentKeywords={recentKeywords}
             trendingRegions={trendingRegions}
           />
@@ -622,6 +634,7 @@ interface SearchLandingViewProps {
   recentKeywords: RecentRegionKeyword[];
   trendingRegions: TrendingRegionItem[];
   onRecentKeywordClick: (keyword: string) => void;
+  onTrendingRegionClick: (region: TrendingRegionItem) => void;
 }
 
 /**
@@ -636,6 +649,7 @@ interface SearchLandingViewProps {
 function SearchLandingView({
   layout = "mobile",
   onRecentKeywordClick,
+  onTrendingRegionClick,
   recentKeywords,
   trendingRegions,
 }: SearchLandingViewProps) {
@@ -647,7 +661,11 @@ function SearchLandingView({
           onKeywordClick={onRecentKeywordClick}
           recentKeywords={recentKeywords}
         />
-        <TrendingRegionSection layout="desktop" regions={trendingRegions} />
+        <TrendingRegionSection
+          layout="desktop"
+          onRegionClick={onTrendingRegionClick}
+          regions={trendingRegions}
+        />
       </div>
     );
   }
@@ -658,7 +676,10 @@ function SearchLandingView({
         onKeywordClick={onRecentKeywordClick}
         recentKeywords={recentKeywords}
       />
-      <TrendingRegionSection regions={trendingRegions} />
+      <TrendingRegionSection
+        onRegionClick={onTrendingRegionClick}
+        regions={trendingRegions}
+      />
     </ListScrollArea>
   );
 }
@@ -735,6 +756,7 @@ function RecentSearchSection({
 
 interface TrendingRegionSectionProps {
   layout?: "mobile" | "desktop";
+  onRegionClick: (region: TrendingRegionItem) => void;
   regions: TrendingRegionItem[];
 }
 
@@ -749,6 +771,7 @@ interface TrendingRegionSectionProps {
  */
 function TrendingRegionSection({
   layout = "mobile",
+  onRegionClick,
   regions,
 }: TrendingRegionSectionProps) {
   return (
@@ -791,9 +814,13 @@ function TrendingRegionSection({
               >
                 {region.rank}
               </span>
-              <span className="min-w-0 truncate">
+              <button
+                className="min-w-0 truncate text-left focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--search-page-rank-primary)]"
+                onClick={() => onRegionClick(region)}
+                type="button"
+              >
                 {region.sigungu_name} {region.region_name}
-              </span>
+              </button>
             </span>
             {layout === "desktop" && (
               <span className="shrink-0 text-[var(--search-page-muted)]">
