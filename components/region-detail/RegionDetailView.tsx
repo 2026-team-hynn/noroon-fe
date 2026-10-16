@@ -48,6 +48,10 @@ import {
   type RentHousingType,
 } from "@/src/lib/housing";
 import {
+  createMapDirectionLinks,
+  getStationCoordinate,
+} from "@/src/lib/map-directions";
+import {
   createFocusedRegionRoute,
   createRegionDetailRoute,
   ROUTES,
@@ -512,6 +516,31 @@ export default function RegionDetailView({
       )
     : "상관 없음";
   const detailTabs = createDetailTabs(regionDetail.housing_cost.contract_type);
+  const regionSearchQuery = encodeURIComponent(
+    `${regionDetail.sigungu_name} ${regionDetail.region_name}`,
+  );
+  const naverPayMapQuery = new URLSearchParams({
+    center: `${regionDetail.center_lng}-${regionDetail.center_lat}`,
+    zoom: "15",
+    tradeTypes:
+      regionDetail.housing_cost.contract_type === "jeonse" ? "B1" : "B2",
+  });
+  const destination = getStationCoordinate({
+    stationId:
+      onboardingSetup?.target_station?.station_id ??
+      regionDetail.commute?.target_station_id,
+    stationName: commuteTargetName,
+  });
+  const directionLinks = destination
+    ? createMapDirectionLinks(
+        {
+          name: `${regionDetail.sigungu_name} ${regionDetail.region_name}`,
+          lat: regionDetail.center_lat,
+          lng: regionDetail.center_lng,
+        },
+        destination,
+      )
+    : null;
 
   const detailTabBar = (
     <TabBar
@@ -766,8 +795,17 @@ export default function RegionDetailView({
         open={openModal === "map"}
         regionName={regionDetail.region_name}
         services={[
-          { href: "https://map.naver.com", service: "naver" },
-          { href: "https://map.kakao.com", service: "kakao" },
+          {
+            href:
+              directionLinks?.naver ?? "https://map.naver.com/p/directions/",
+            service: "naver",
+          },
+          {
+            href:
+              directionLinks?.kakao ??
+              `https://map.kakao.com/link/from/${encodeURIComponent(`${regionDetail.sigungu_name} ${regionDetail.region_name}`)},${regionDetail.center_lat},${regionDetail.center_lng}`,
+            service: "kakao",
+          },
         ]}
         variant="map"
       />
@@ -777,8 +815,14 @@ export default function RegionDetailView({
         onClose={() => setOpenModal(null)}
         open={openModal === "estate"}
         services={[
-          { href: "https://new.land.naver.com", service: "npay" },
-          { href: "https://www.zigbang.com", service: "zigbang" },
+          {
+            href: `https://fin.land.naver.com/map?${naverPayMapQuery.toString()}`,
+            service: "npay",
+          },
+          {
+            href: `https://www.zigbang.com/home/oneroom/map?search_keyword=${regionSearchQuery}`,
+            service: "zigbang",
+          },
         ]}
         variant="estate"
       />
