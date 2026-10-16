@@ -1104,8 +1104,10 @@ function ScorePanel({
 
   const handleCategoryChange = (category: ScoreCategory) => {
     setOpenMetric(null);
-    setIsScoreBarAnimated(false);
-    setSelectedCategory(category);
+    if (category !== selectedCategory) {
+      setIsScoreBarAnimated(false);
+      setSelectedCategory(category);
+    }
     scrollToAnchor(chipAnchorRef.current);
   };
 
