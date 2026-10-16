@@ -182,6 +182,38 @@ function getSetupStepConfig(
   };
 }
 
+/** 입력값과 명시적인 상관없음 선택을 구분해 단계 완료 여부를 확인합니다. */
+function isSetupStepComplete(
+  stepKey: SetupStepKey,
+  values: SetupValues,
+): boolean {
+  if (stepKey === "contractType") {
+    return values.contractType !== null;
+  }
+
+  if (stepKey === "housingBudget") {
+    return (
+      values.contractType !== null &&
+      (values.noBudgetPreference ||
+        (values.housingBudget !== null && values.housingBudget > 0))
+    );
+  }
+
+  if (stepKey === "targetStation") {
+    return values.noStationPreference || values.targetStation !== null;
+  }
+
+  return (
+    values.hasNoCommuteLimit ||
+    (values.maxCommuteMinutes !== null && values.maxCommuteMinutes > 0)
+  );
+}
+
+/** 모든 필수 단계가 입력 또는 상관없음으로 결정되었는지 확인합니다. */
+function isSetupComplete(values: SetupValues): boolean {
+  return SETUP_STEPS.every(({ key }) => isSetupStepComplete(key, values));
+}
+
 /**
  * @function joinClassNames
  *
@@ -342,7 +374,7 @@ export default function SetupFlow() {
   };
 
   const saveSetup = async () => {
-    if (!values.contractType) {
+    if (!isSetupComplete(values)) {
       return;
     }
 
@@ -415,6 +447,7 @@ export default function SetupFlow() {
                 setStationKeyword(keyword);
                 setValues((currentValues) => ({
                   ...currentValues,
+                  noStationPreference: false,
                   targetStation: null,
                 }));
               }}
@@ -445,7 +478,7 @@ export default function SetupFlow() {
           <CompleteActions
             isEditingAfterComplete={isEditingAfterComplete}
             isSaving={isSaving}
-            isValid={Boolean(values.contractType)}
+            isValid={isSetupComplete(values)}
             onSave={saveSetup}
           />
         )}
@@ -474,6 +507,7 @@ export default function SetupFlow() {
                 setStationKeyword(keyword);
                 setValues((currentValues) => ({
                   ...currentValues,
+                  noStationPreference: false,
                   targetStation: null,
                 }));
               }}
@@ -507,6 +541,7 @@ export default function SetupFlow() {
           setStationKeyword(keyword);
           setValues((currentValues) => ({
             ...currentValues,
+            noStationPreference: false,
             targetStation: null,
           }));
         }}
@@ -959,7 +994,7 @@ function DesktopSummaryPanel({
       </div>
       <Button
         className="w-full"
-        isDisabled={isSaving || !values.contractType}
+        isDisabled={isSaving || !isSetupComplete(values)}
         leftIcon={null}
         onClick={onSave}
         rightIcon={null}
@@ -1267,11 +1302,7 @@ function SetupStepPanel({
         )}
         <Button
           className="min-w-0 flex-1"
-          isDisabled={
-            (activeStepKey === "contractType" ||
-              activeStepKey === "housingBudget") &&
-            values.contractType === null
-          }
+          isDisabled={!isSetupStepComplete(activeStepKey, values)}
           leftIcon={null}
           onClick={onNext}
           rightIcon={null}
@@ -1613,17 +1644,29 @@ function formatSummaryValue(
   }
 
   if (stepKey === "housingBudget") {
-    return values.contractType
-      ? formatHousingBudget(values.contractType, values.housingBudget)
-      : "선택 전";
+    if (
+      !values.contractType ||
+      (!values.noBudgetPreference && values.housingBudget === null)
+    ) {
+      return "선택 전";
+    }
+
+    return formatHousingBudget(values.contractType, values.housingBudget);
   }
 
   if (stepKey === "targetStation") {
-    return values.targetStation?.station_name ?? "상관 없음";
+    return (
+      values.targetStation?.station_name ??
+      (values.noStationPreference ? "상관 없음" : "선택 전")
+    );
   }
 
-  if (values.hasNoCommuteLimit || values.maxCommuteMinutes === null) {
+  if (values.hasNoCommuteLimit) {
     return "상관 없음";
+  }
+
+  if (values.maxCommuteMinutes === null || values.maxCommuteMinutes <= 0) {
+    return "선택 전";
   }
 
   return `${values.maxCommuteMinutes} 분`;
