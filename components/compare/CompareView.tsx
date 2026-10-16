@@ -39,6 +39,7 @@ import {
 } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
 import { getComparisonShareTitle } from "@/src/lib/sharePreview";
+import { shareResult } from "@/src/lib/shareResult";
 import type {
   ComparisonCategory,
   ComparisonMetric,
@@ -207,18 +208,11 @@ export default function CompareView({
     if (status.state !== "success") return;
 
     const regionNames = regions.map((region) => region.region_name);
-    if (navigator.share) {
-      await navigator.share({
-        title: getComparisonShareTitle(regionNames),
-        text: `${regionNames.join("·")} 중 어디가 더 좋을까? 비교 결과 같이 봐줘.`,
-        url: `${window.location.origin}${createComparisonShareRoute(status.data.comparison_id)}`,
-      });
-      return;
-    }
-
-    await navigator.clipboard.writeText(
-      `${window.location.origin}${createComparisonShareRoute(status.data.comparison_id)}`,
-    );
+    await shareResult({
+      title: getComparisonShareTitle(regionNames),
+      message: `${regionNames.join("·")} 중 어디가 더 좋을까? 비교 결과 같이 봐줘.`,
+      url: `${window.location.origin}${createComparisonShareRoute(status.data.comparison_id)}`,
+    });
   };
 
   const handleDownloadImage = async () => {

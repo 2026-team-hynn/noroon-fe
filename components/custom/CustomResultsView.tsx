@@ -39,6 +39,7 @@ import {
   ROUTES,
 } from "@/src/lib/routes";
 import { getStoredSession } from "@/src/lib/session";
+import { shareResult } from "@/src/lib/shareResult";
 import type {
   OnboardingDetailResponse,
   OnboardingStation,
@@ -206,20 +207,13 @@ export default function CustomResultsView({
     if (status.state !== "success") return;
 
     const firstRegion = status.data.regions[0]?.regionName;
-    const shareData = {
+    await shareResult({
       title: getRecommendationShareTitle(firstRegion),
-      text: firstRegion
+      message: firstRegion
         ? `내 추천 1위는 ${firstRegion}이야. 결과 같이 볼래?`
         : "내 추천 결과를 같이 볼래?",
       url: `${window.location.origin}${createRecommendationShareRoute(status.data.request_id)}`,
-    };
-
-    if (navigator.share) {
-      await navigator.share(shareData);
-      return;
-    }
-
-    await navigator.clipboard.writeText(shareData.url);
+    });
   };
 
   if (status.state === "loading") {
