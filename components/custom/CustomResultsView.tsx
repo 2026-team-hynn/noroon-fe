@@ -356,6 +356,7 @@ export default function CustomResultsView({
                       }
                       rank={region.rank}
                       regionName={region.regionName}
+                      showMapLabel={false}
                       travelTime={region.travelTime}
                       variant="map"
                     />
