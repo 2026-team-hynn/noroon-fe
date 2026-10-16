@@ -487,11 +487,6 @@ export default function RentDistributionChart({
           value={cityValueText}
         />
       ) : null}
-
-      <figcaption className="absolute inset-x-3 bottom-3 flex justify-between text-[var(--rent-chart-caption)] typo-caption1-r-11">
-        <span>상위 100%</span>
-        <span>상위 0%</span>
-      </figcaption>
     </figure>
   );
 }
