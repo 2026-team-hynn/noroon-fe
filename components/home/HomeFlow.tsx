@@ -56,7 +56,12 @@ import {
   getRegionDetail,
 } from "@/src/lib/regions";
 import { MEDIA_QUERIES } from "@/src/lib/responsive";
-import { getHousingCostLabel } from "@/src/lib/housing";
+import {
+  getHousingCostLabel,
+  orderRentHousingTypesByData,
+  RENT_HOUSING_TYPES,
+  type RentHousingType,
+} from "@/src/lib/housing";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { clearStoredSession, getStoredSession } from "@/src/lib/session";
 import type { NaverMapFitBoundsOptions } from "@/src/types/naver-map";
@@ -98,17 +103,14 @@ const MOBILE_REGION_FOCUS_BOUNDS_OPTIONS: NaverMapFitBoundsOptions = {
   left: 24,
   maxZoom: 18,
 };
-const HOUSING_TYPES = ["연립다세대", "오피스텔", "아파트"] as const;
-const HOUSING_TYPE_LABEL: Record<string, HousingType> = {
+const HOUSING_TYPE_LABEL: Record<string, RentHousingType> = {
   villa: "연립다세대",
   officetel: "오피스텔",
   apartment: "아파트",
 };
 
-type HousingType = (typeof HOUSING_TYPES)[number];
-
 interface HomeRentDistribution {
-  housingType: HousingType;
+  housingType: RentHousingType;
   neighborhoodAverage: number | null;
   cityAverage: number | null;
 }
@@ -984,8 +986,10 @@ function HomeSidePanelRegionSummary({
   onDetailClick,
   region,
 }: HomeSidePanelRegionSummaryProps) {
-  const [selectedHousingType, setSelectedHousingType] =
-    useState<HousingType>("연립다세대");
+  const [housingSelection, setHousingSelection] = useState<{
+    regionCode: string;
+    housingType: RentHousingType;
+  } | null>(null);
   const [rentByHousingState, setRentByHousingState] =
     useState<HomeRentByHousingState | null>(null);
   const { regionDetail, commuteStationName, commuteMinutes } =
@@ -1003,6 +1007,13 @@ function HomeSidePanelRegionSummary({
     regionDetail?.housing_cost.contract_type ?? region.housing_cost.contract_type;
   const nearbyStations = regionDetail?.nearby_stations ?? [];
   const rentDistributions = getHomeRentDistributions(rentByHousingType);
+  const housingTypes = orderRentHousingTypesByData(
+    (housingType) => rentDistributions[housingType].neighborhoodAverage,
+  );
+  const selectedHousingType =
+    housingSelection?.regionCode === region.region_code
+      ? housingSelection.housingType
+      : housingTypes[0];
   const selectedRentDistribution = rentDistributions[selectedHousingType];
   const showHousingCostEmpty =
     (currentRentState?.loaded || regionDetail !== null) &&
@@ -1099,13 +1110,18 @@ function HomeSidePanelRegionSummary({
             {getHousingCostLabel(contractType)}
           </h3>
           <div className="flex items-center gap-2">
-            {HOUSING_TYPES.map((housingType) => (
+            {housingTypes.map((housingType) => (
               <TagButton
                 aria-pressed={selectedHousingType === housingType}
                 appearance="filled"
                 key={housingType}
                 label={housingType}
-                onClick={() => setSelectedHousingType(housingType)}
+                onClick={() =>
+                  setHousingSelection({
+                    regionCode: region.region_code,
+                    housingType,
+                  })
+                }
                 size="l"
                 state={selectedHousingType === housingType ? "on" : "off"}
               />
@@ -1237,15 +1253,15 @@ function SidePanelInfoRow({ children, label }: SidePanelInfoRowProps) {
  * @function getHomeRentDistributions
  *
  * @param {HousingCostByHousingType[] | null} rentByHousingType - 유형별 거주비 응답입니다.
- * @returns {Record<HousingType, HomeRentDistribution>} - 동네/서울 평균 차트 데이터입니다.
+ * @returns {Record<RentHousingType, HomeRentDistribution>} - 동네/서울 평균 차트 데이터입니다.
  * @example getHomeRentDistributions(items).오피스텔
  * @note API가 null을 반환하면 다른 유형의 금액으로 대체하지 않습니다.
  * @author 목소연
  */
 function getHomeRentDistributions(
   rentByHousingType: HousingCostByHousingType[] | null,
-): Record<HousingType, HomeRentDistribution> {
-  const distributions = HOUSING_TYPES.reduce(
+): Record<RentHousingType, HomeRentDistribution> {
+  const distributions = RENT_HOUSING_TYPES.reduce(
     (currentDistributions, housingType) => ({
         ...currentDistributions,
         [housingType]: {
@@ -1254,7 +1270,7 @@ function getHomeRentDistributions(
           neighborhoodAverage: null,
         },
       }),
-    {} as Record<HousingType, HomeRentDistribution>,
+    {} as Record<RentHousingType, HomeRentDistribution>,
   );
 
   rentByHousingType?.forEach((rentItem) => {

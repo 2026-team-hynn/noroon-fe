@@ -1,5 +1,26 @@
 import type { ContractType, HousingCost } from "@/src/types/housing";
 
+export const RENT_HOUSING_TYPES = ["연립다세대", "오피스텔", "아파트"] as const;
+export type RentHousingType = (typeof RENT_HOUSING_TYPES)[number];
+
+/** 동네 평균값이 있는 주거 유형을 먼저 두고 각 그룹의 기본 순서는 유지합니다. */
+export function orderRentHousingTypesByData(
+  getNeighborhoodAverage: (housingType: RentHousingType) => number | null,
+): RentHousingType[] {
+  const available: RentHousingType[] = [];
+  const unavailable: RentHousingType[] = [];
+
+  for (const housingType of RENT_HOUSING_TYPES) {
+    const average = getNeighborhoodAverage(housingType);
+    (average !== null && Number.isFinite(average)
+      ? available
+      : unavailable
+    ).push(housingType);
+  }
+
+  return [...available, ...unavailable];
+}
+
 const COST_FORMATTER = new Intl.NumberFormat("ko-KR", {
   maximumFractionDigits: 2,
 });

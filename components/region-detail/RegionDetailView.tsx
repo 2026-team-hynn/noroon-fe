@@ -44,6 +44,8 @@ import {
   formatHousingBudget,
   formatHousingCost,
   getHousingCostLabel,
+  orderRentHousingTypesByData,
+  type RentHousingType,
 } from "@/src/lib/housing";
 import {
   createFocusedRegionRoute,
@@ -917,14 +919,25 @@ function RentPanel({
     regionDetail,
     housingAnalysis?.housing_cost_by_housing_type,
   );
-  const [selectedHousing, setSelectedHousing] = useState("연립다세대");
+  const [housingSelection, setHousingSelection] = useState<{
+    regionCode: string;
+    housingType: RentHousingType;
+  } | null>(null);
   const chipAnchorRef = useRef<HTMLDivElement>(null);
-  const housingTypes = Object.keys(rentDistributions);
-  const selectedRent =
-    rentDistributions[selectedHousing] ?? rentDistributions[housingTypes[0]];
+  const housingTypes = orderRentHousingTypesByData(
+    (housingType) => rentDistributions[housingType].neighborhoodAverage,
+  );
+  const selectedHousing =
+    housingSelection?.regionCode === regionDetail.region_code
+      ? housingSelection.housingType
+      : housingTypes[0];
+  const selectedRent = rentDistributions[selectedHousing];
 
-  const handleHousingChange = (label: string) => {
-    setSelectedHousing(label);
+  const handleHousingChange = (label: RentHousingType) => {
+    setHousingSelection({
+      regionCode: regionDetail.region_code,
+      housingType: label,
+    });
     scrollToAnchor(chipAnchorRef.current);
   };
 
