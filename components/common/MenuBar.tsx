@@ -13,6 +13,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 
 import ModalTab from "@/components/common/ModalTab";
+import { CACHE_CLEAR_REDIRECT_DELAY_MS } from "@/components/common/CacheClearFeedback";
 import Toast from "@/components/common/Toast";
 import IcCompare from "@/src/assets/icon/ic_compare.svg";
 import IcEdit from "@/src/assets/icon/ic_edit.svg";
@@ -60,7 +61,6 @@ const MENU_ICON: Record<
 };
 
 const MENU_ICON_STROKE_WIDTH = 2;
-const CACHE_CLEAR_REDIRECT_DELAY_MS = 2000;
 
 /**
  * @function getActiveMenuItem

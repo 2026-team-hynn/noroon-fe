@@ -27,7 +27,10 @@ import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
 import StationTag from "@/components/common/StationTag";
 import TagButton from "@/components/common/TagButton";
-import { showCacheClearFeedback } from "@/components/common/CacheClearFeedback";
+import {
+  CACHE_CLEAR_REDIRECT_DELAY_MS,
+  showCacheClearFeedback,
+} from "@/components/common/CacheClearFeedback";
 import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import { TooltipBubble } from "@/components/common/Tooltip";
 import MobileHomeSideMenu from "@/components/home/MobileHomeSideMenu";
@@ -306,6 +309,7 @@ export default function HomeFlow({
   const homeColorStyle = useMemo(() => createHomeColorStyle(), []);
   const isDesktopViewport = useIsDesktopViewport();
   const focusedRequestedRegionCodeRef = useRef<string | null>(null);
+  const cacheClearRedirectTimerRef = useRef<number | null>(null);
   const {
     center,
     centerUpdateKey,
@@ -385,6 +389,15 @@ export default function HomeFlow({
 
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(
+    () => () => {
+      if (cacheClearRedirectTimerRef.current !== null) {
+        window.clearTimeout(cacheClearRedirectTimerRef.current);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!isCompareLimitToastVisible) {
@@ -471,7 +484,12 @@ export default function HomeFlow({
     clearStoredSession(false);
     setIsMobileSideMenuOpen(false);
     showCacheClearFeedback();
-    router.replace(ROUTES.splash);
+    if (cacheClearRedirectTimerRef.current !== null) {
+      window.clearTimeout(cacheClearRedirectTimerRef.current);
+    }
+    cacheClearRedirectTimerRef.current = window.setTimeout(() => {
+      router.replace(ROUTES.splash);
+    }, CACHE_CLEAR_REDIRECT_DELAY_MS);
   };
 
   return (

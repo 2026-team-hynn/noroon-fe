@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 
 const CACHE_CLEAR_FEEDBACK_EVENT = "noroon:cache-clear-feedback";
+export const CACHE_CLEAR_REDIRECT_DELAY_MS = 2000;
 
 export function showCacheClearFeedback() {
   window.dispatchEvent(new Event(CACHE_CLEAR_FEEDBACK_EVENT));
