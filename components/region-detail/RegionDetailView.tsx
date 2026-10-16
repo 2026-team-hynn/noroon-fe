@@ -1182,7 +1182,9 @@ function PopulationPanel({
   }
 
   const ageGroups = createAgeGroups(demographics);
-  const nativeRatio = Math.max(0, 100 - demographics.foreign_resident_ratio);
+  const foreignRatio = demographics.foreign_resident_ratio;
+  const hasForeignResidents = Number(foreignRatio.toFixed(1)) > 0;
+  const nativeRatio = hasForeignResidents ? Math.max(0, 100 - foreignRatio) : 100;
   const metrics = createPopulationMetrics(analysis?.metrics);
   const summary = analysis?.summary?.description;
 
@@ -1213,22 +1215,25 @@ function PopulationPanel({
         <div
           className="grid overflow-x-auto rounded-xl bg-gray-600"
           style={{
-            gridTemplateColumns: createPopulationColumns([
-              demographics.foreign_resident_ratio,
-              nativeRatio,
-            ]),
+            gridTemplateColumns: createPopulationColumns(
+              hasForeignResidents ? [foreignRatio, nativeRatio] : [nativeRatio],
+            ),
           }}
         >
-          <span className="flex h-[60px] flex-col items-center justify-center bg-gray-500 px-[10px] py-0.5 text-center text-white">
-            <span className="typo-caption1-m-11 whitespace-nowrap">외국인</span>
-            <span className="typo-body1-m-15 whitespace-nowrap">
-              {formatRatio(demographics.foreign_resident_ratio)}
+          {hasForeignResidents && (
+            <span className="flex h-[60px] flex-col items-center justify-center bg-gray-500 px-[10px] py-0.5 text-center text-white">
+              <span className="typo-caption1-m-11 whitespace-nowrap">
+                외국인
+              </span>
+              <span className="typo-body1-m-15 whitespace-nowrap">
+                {formatResidentRatio(foreignRatio)}
+              </span>
             </span>
-          </span>
+          )}
           <span className="flex h-[60px] flex-col items-center justify-center bg-gray-600 px-1 py-0.5 text-center text-white">
             <span className="typo-caption1-m-11 whitespace-nowrap">내국인</span>
             <span className="typo-body1-m-15 whitespace-nowrap">
-              {formatRatio(nativeRatio)}
+              {formatResidentRatio(nativeRatio)}
             </span>
           </span>
         </div>
@@ -1354,6 +1359,10 @@ function formatPercentile(
  */
 function formatRatio(ratio: number): string {
   return `${Math.round(ratio)}%`;
+}
+
+function formatResidentRatio(ratio: number): string {
+  return `${Number(ratio.toFixed(1))}%`;
 }
 
 function SimilarPanel({
