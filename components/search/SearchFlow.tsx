@@ -15,7 +15,7 @@ import AppHeader from "@/components/common/AppHeader";
 import Button from "@/components/common/Button";
 import type { CompareBarItem } from "@/components/common/CompareBar";
 import DesktopMapControls from "@/components/common/DesktopMapControls";
-import ListScrollArea from "@/components/common/ListScrollArea";
+import ScrollArea from "@/components/common/ScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
@@ -671,7 +671,7 @@ function SearchLandingView({
   }
 
   return (
-    <ListScrollArea className="flex-1 px-4 pt-2 pb-8">
+    <ScrollArea variant="reserved" className="flex-1 px-4 pt-2 pb-8">
       <RecentSearchSection
         onKeywordClick={onRecentKeywordClick}
         recentKeywords={recentKeywords}
@@ -680,7 +680,7 @@ function SearchLandingView({
         onRegionClick={onTrendingRegionClick}
         regions={trendingRegions}
       />
-    </ListScrollArea>
+    </ScrollArea>
   );
 }
 
@@ -718,7 +718,8 @@ function RecentSearchSection({
         최근 검색
       </h1>
       {displayedRecentKeywords.length > 0 ? (
-        <ListScrollArea
+        <ScrollArea
+          variant="reserved"
           orientation={layout === "desktop" ? "vertical" : "horizontal"}
           className={layout === "desktop" ? "" : "-mx-4 px-4 pb-1"}
           viewportClassName={layout === "desktop" ? "max-h-[88px]" : ""}
@@ -744,7 +745,7 @@ function RecentSearchSection({
               </div>
             ),
           )}
-        </ListScrollArea>
+        </ScrollArea>
       ) : (
         <p className="text-[var(--search-page-muted)] typo-body1-r-15">
           최근 검색어가 없습니다.
@@ -921,7 +922,8 @@ function RegionSearchResults({
   const shouldShowDistance = layout === "desktop" && activeSort === "distance";
 
   return (
-    <ListScrollArea
+    <ScrollArea
+      variant="reserved"
       ref={scrollContainerRef}
       className={joinClassNames(
         "flex-1",
@@ -946,7 +948,7 @@ function RegionSearchResults({
           ) : null}
         </button>
       ))}
-    </ListScrollArea>
+    </ScrollArea>
   );
 }
 

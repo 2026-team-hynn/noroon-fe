@@ -13,7 +13,7 @@ import BackButton from "@/components/common/BackButton";
 import type { CompareBarItem } from "@/components/common/CompareBar";
 import DesktopMapControls from "@/components/common/DesktopMapControls";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
-import ListScrollArea from "@/components/common/ListScrollArea";
+import ScrollArea from "@/components/common/ScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import RegionCard from "@/components/common/RegionCard";
@@ -291,7 +291,8 @@ export default function RankingsView({ state }: RankingsViewProps) {
               ) : isError ? (
                 <ErrorMessage className="flex-1" theme="light" />
               ) : (
-                <ListScrollArea
+                <ScrollArea
+                  variant="reserved"
                   className="mt-7 flex-1"
                   contentClassName="flex flex-col gap-3"
                 >
@@ -306,7 +307,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
                       theme="light"
                     />
                   ))}
-                </ListScrollArea>
+                </ScrollArea>
               )}
             </div>
           </SidePanel>

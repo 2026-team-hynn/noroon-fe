@@ -1,5 +1,6 @@
 "use client";
 
+import DocumentScrollbar from "@/components/common/DocumentScrollbar";
 import type { CSSProperties, TouchEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image, { type StaticImageData } from "next/image";
@@ -308,6 +309,7 @@ interface DesktopOnboardingProps {
 function DesktopOnboarding({ onSkip }: DesktopOnboardingProps) {
   return (
     <section className="hidden min-h-dvh desktop:flex desktop:flex-col">
+      <DocumentScrollbar theme="light" />
       <div className="mx-auto flex w-full max-w-[1024px] flex-col gap-10 px-4 pb-20 pt-5">
         <AppHeader
           className="sticky top-0 z-20 desktop:h-14"

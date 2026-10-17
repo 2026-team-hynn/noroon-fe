@@ -9,7 +9,7 @@ import type {
 import { useLayoutEffect, useRef, useState } from "react";
 
 import Button from "@/components/common/Button";
-import ListScrollArea from "@/components/common/ListScrollArea";
+import ScrollArea from "@/components/common/ScrollArea";
 import IcRight16 from "@/src/assets/icon/ic_right_16.svg";
 import { COLORS } from "@/src/lib/colors";
 
@@ -18,6 +18,10 @@ import EggScore from "./EggScore";
 type BottomSheetVariant = "map" | "onboarding";
 type BottomSheetState = "collapsed" | "default" | "long";
 type BottomSheetPresentation = "fixed" | "inline" | "contained";
+
+function ReservedSheetScrollArea(props: React.ComponentProps<typeof ScrollArea>) {
+  return <ScrollArea {...props} variant="reserved" />;
+}
 
 interface BottomSheetRegionData {
   regionName: string;
@@ -461,7 +465,7 @@ export default function BottomSheet({
     setDragDeltaY(0);
   };
 
-  const ContentContainer = variant === "map" ? "div" : ListScrollArea;
+  const ContentContainer = variant === "map" ? "div" : ReservedSheetScrollArea;
 
   return (
     <section

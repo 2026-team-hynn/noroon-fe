@@ -1,5 +1,7 @@
 "use client";
 
+import DocumentScrollbar from "@/components/common/DocumentScrollbar";
+
 import {
   useEffect,
   useMemo,
@@ -16,7 +18,7 @@ import { useRouter } from "next/navigation";
 import AppHeader from "@/components/common/AppHeader";
 import BottomSheet from "@/components/common/BottomSheet";
 import Button from "@/components/common/Button";
-import ListScrollArea from "@/components/common/ListScrollArea";
+import ScrollArea from "@/components/common/ScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import StationTag from "@/components/common/StationTag";
@@ -452,8 +454,10 @@ export default function SetupEditFlow({
       className="min-h-dvh bg-[var(--setup-edit-bg)] text-[var(--setup-edit-text)]"
       style={setupEditColorStyle}
     >
+      <DocumentScrollbar theme="light" />
       <section className="relative flex h-dvh w-full flex-col justify-between overflow-hidden desktop:hidden">
-        <ListScrollArea
+        <ScrollArea
+          variant="reserved"
           className="min-h-0 w-full"
           contentClassName="flex flex-col gap-2"
         >
@@ -505,7 +509,7 @@ export default function SetupEditFlow({
               </>
             )}
           </div>
-        </ListScrollArea>
+        </ScrollArea>
 
         <div className="flex w-full shrink-0 flex-col px-4 pb-6">
           <Button

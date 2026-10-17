@@ -21,7 +21,7 @@ import CompareBar, {
 import DesktopMapControls from "@/components/common/DesktopMapControls";
 import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
-import ListScrollArea from "@/components/common/ListScrollArea";
+import ScrollArea from "@/components/common/ScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
@@ -1107,10 +1107,10 @@ function HomeSidePanelRegionSummary({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <ListScrollArea
+      <ScrollArea
+        variant="overlay"
         className="flex-1 px-4 pt-2 pb-5"
         contentClassName="flex flex-col gap-6"
-        reserveScrollbarSpace={false}
         showScrollbar={false}
       >
         <div className="flex flex-col gap-3">
@@ -1204,7 +1204,7 @@ function HomeSidePanelRegionSummary({
             </>
           )}
         </section>
-      </ListScrollArea>
+      </ScrollArea>
 
       <div className="flex shrink-0 gap-2 bg-white px-4 pt-3 pb-5">
         <Button

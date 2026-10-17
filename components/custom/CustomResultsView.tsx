@@ -1,5 +1,6 @@
 "use client";
 
+import ScrollArea from "@/components/common/ScrollArea";
 import { useEffect, useRef, useState } from "react";
 
 import Image from "next/image";
@@ -318,7 +319,7 @@ export default function CustomResultsView({
           theme="dark"
         />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-[100px] pb-10">
+          <ScrollArea variant="overlay" theme="dark" className="flex-1" viewportClassName="px-4 pt-[100px] pb-10">
             <div
               className="flex w-full flex-col items-center gap-[100px]"
               ref={desktopCaptureRef}
@@ -358,7 +359,7 @@ export default function CustomResultsView({
                 </div>
               </section>
             </div>
-          </div>
+          </ScrollArea>
           <div className="sticky bottom-0 z-30 shrink-0 bg-gray-800 px-4 py-5">
             <ResultActions
               desktop

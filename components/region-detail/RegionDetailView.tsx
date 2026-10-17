@@ -1,5 +1,6 @@
 "use client";
 
+import DocumentScrollbar from "@/components/common/DocumentScrollbar";
 import {
   useEffect,
   useLayoutEffect,
@@ -19,7 +20,7 @@ import DetailCard from "@/components/common/DetailCard";
 import EggScore from "@/components/common/EggScore";
 import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
 import Tooltip from "@/components/common/Tooltip";
-import ListScrollArea from "@/components/common/ListScrollArea";
+import ScrollArea from "@/components/common/ScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import PopupModal from "@/components/common/PopupModal";
@@ -574,6 +575,7 @@ export default function RegionDetailView({
         "--detail-filter-duration": `${detailFilterDuration}ms`,
       } as CSSProperties}
     >
+      <DocumentScrollbar theme="dark" />
       <MenuBar
         activeItem={origin}
         className="sticky top-0 hidden h-dvh self-start desktop:flex"
@@ -994,8 +996,10 @@ function RentPanel({
       />
       <DetailPanelNavigation tabs={tabs}>
         <div className="flex items-center justify-between gap-3 bg-gray-800 py-4 desktop:py-0">
-          <ListScrollArea
+          <ScrollArea
+            variant="overlay"
             orientation="horizontal"
+            theme="dark"
             contentClassName="flex w-max min-w-full gap-2"
           >
             {housingTypes.map((label) => (
@@ -1008,7 +1012,7 @@ function RentPanel({
                 state={selectedHousing === label ? "on" : "off"}
               />
             ))}
-          </ListScrollArea>
+          </ScrollArea>
           <button
             aria-label="부동산 실거래 정보 보기"
             className="flex size-11 shrink-0 items-center justify-end hover:text-gray-200 active:text-gray-300"
@@ -1119,8 +1123,10 @@ function ScorePanel({
         ref={chipAnchorRef}
       />
       <DetailPanelNavigation tabs={tabs}>
-        <ListScrollArea
+        <ScrollArea
+          variant="overlay"
           orientation="horizontal"
+          theme="dark"
           className="bg-gray-800 py-6 desktop:py-0"
           contentClassName="flex w-max min-w-full gap-2"
         >
@@ -1134,7 +1140,7 @@ function ScorePanel({
               state={selectedCategory === label ? "on" : "off"}
             />
           ))}
-        </ListScrollArea>
+        </ScrollArea>
       </DetailPanelNavigation>
       {selectedAnalysis ? (
         <div className="flex flex-col gap-[30px]">
@@ -1641,8 +1647,10 @@ function SimilarPanel({
         ref={chipAnchorRef}
       />
       <DetailPanelNavigation tabs={tabs}>
-        <ListScrollArea
+        <ScrollArea
+          variant="overlay"
           orientation="horizontal"
+          theme="dark"
           className="bg-gray-800 pt-4 desktop:py-0"
           contentClassName="flex w-max min-w-full gap-2"
         >
@@ -1656,7 +1664,7 @@ function SimilarPanel({
               state={activeCriterion === label ? "on" : "off"}
             />
           ))}
-        </ListScrollArea>
+        </ScrollArea>
       </DetailPanelNavigation>
 
       <div

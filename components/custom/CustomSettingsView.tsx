@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 import AppHeader from "@/components/common/AppHeader";
 import Button from "@/components/common/Button";
-import ListScrollArea from "@/components/common/ListScrollArea";
+import ScrollArea from "@/components/common/ScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PriorityItem from "@/components/common/PriorityItem";
 import Tooltip from "@/components/common/Tooltip";
@@ -68,7 +68,7 @@ export default function CustomSettingsView() {
         <header className="sticky top-0 z-30 shrink-0 bg-white">
           <AppHeader onBackClick={() => router.back()} variant="none" />
         </header>
-        <ListScrollArea className="flex-1 pt-2">
+        <ScrollArea variant="reserved" className="flex-1 pt-2">
           <PriorityPanel
             draggedIndex={draggedIndex}
             onDragEnd={() => setDraggedIndex(null)}
@@ -79,7 +79,7 @@ export default function CustomSettingsView() {
             priorities={priorities}
             selectedPriority={selectedPriority}
           />
-        </ListScrollArea>
+        </ScrollArea>
         <div className="sticky bottom-0 z-30 flex shrink-0 flex-col gap-3 bg-white px-4 pt-2 pb-6">
           <PriorityDescription priority={selectedPriority} />
           <Button
@@ -98,11 +98,8 @@ export default function CustomSettingsView() {
       <div className="hidden h-dvh desktop:flex">
         <MenuBar activeItem="recommend" className="h-full" />
         <section className="flex min-w-0 flex-1 flex-col items-center overflow-hidden px-4 pb-5">
-          <ListScrollArea
-            className="w-full flex-1"
-            contentClassName="flex justify-center pt-10 pb-7"
-          >
-            <div className="w-full max-w-[572px]">
+          <ScrollArea variant="overlay" theme="light" className="w-full flex-1">
+            <div className="mx-auto w-full max-w-[572px] pt-10 pb-7">
               <PriorityPanel
                 desktop
                 draggedIndex={draggedIndex}
@@ -115,7 +112,7 @@ export default function CustomSettingsView() {
                 selectedPriority={selectedPriority}
               />
             </div>
-          </ListScrollArea>
+          </ScrollArea>
           <div className="flex w-full max-w-[572px] gap-2 pt-3">
             <Button
               className="w-[120px]"
