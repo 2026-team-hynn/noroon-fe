@@ -21,7 +21,7 @@ import CompareBar, {
 import DesktopMapControls from "@/components/common/DesktopMapControls";
 import EggScore from "@/components/common/EggScore";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
-import ListScrollArea from "@/components/common/ListScrollArea";
+import ScrollArea from "@/components/common/ScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
@@ -31,7 +31,7 @@ import {
   CACHE_CLEAR_REDIRECT_DELAY_MS,
   showCacheClearFeedback,
 } from "@/components/common/CacheClearFeedback";
-import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
+import { TOAST_DURATION_MS } from "@/components/common/Toast";
 import { TooltipBubble } from "@/components/common/Tooltip";
 import MobileHomeSideMenu from "@/components/home/MobileHomeSideMenu";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
@@ -43,8 +43,8 @@ import {
   useMapViewport,
   type MapCenter,
 } from "@/providers/MapViewportProvider";
-import IcCompareLimit from "@/src/assets/icon/ic_compare_limit.svg";
-import IcErrorQuestion from "@/src/assets/icon/ic_error_question.svg";
+import CompareNoticeToast, { type CompareNoticeReason } from "@/components/common/CompareNoticeToast";
+import ErrorIcon from "@/components/common/ErrorIcon";
 import IcRight16 from "@/src/assets/icon/ic_right_16.svg";
 import { DESKTOP_SIDE_PANEL_WIDTH } from "@/src/lib/map-layout";
 import { COLORS } from "@/src/lib/colors";
@@ -336,6 +336,7 @@ export default function HomeFlow({
   const [isMobileRegionSheetOpen, setIsMobileRegionSheetOpen] = useState(true);
   const [isMobileSideMenuOpen, setIsMobileSideMenuOpen] = useState(false);
   const [compareLimitToastKey, setCompareLimitToastKey] = useState(0);
+  const [compareNoticeReason, setCompareNoticeReason] = useState<CompareNoticeReason>("limit");
   const [isCompareLimitToastVisible, setIsCompareLimitToastVisible] =
     useState(false);
   const [isTooltipVisible, setIsTooltipVisible] = useState(true);
@@ -488,12 +489,20 @@ export default function HomeFlow({
       return;
     }
 
+    if (useCompareItems.getState().items.some((item) => item.id === selectedRegion.region_code)) {
+      setCompareNoticeReason("duplicate");
+      setCompareLimitToastKey((key) => key + 1);
+      setIsCompareLimitToastVisible(true);
+      return;
+    }
+
     const hasAdded = addStoredCompareItem({
       id: selectedRegion.region_code,
       label: selectedRegion.region_name,
     });
 
     if (!hasAdded) {
+      setCompareNoticeReason("limit");
       setCompareLimitToastKey((key) => key + 1);
       setIsCompareLimitToastVisible(true);
     }
@@ -552,6 +561,7 @@ export default function HomeFlow({
           <MobileHomeOverlay
             compareItems={compareItems}
             compareLimitToastKey={compareLimitToastKey}
+            compareNoticeReason={compareNoticeReason}
             isCompareLimitToastVisible={isCompareLimitToastVisible}
             isSideMenuOpen={isMobileSideMenuOpen}
             isRegionSheetOpen={isMobileRegionSheetOpen}
@@ -585,6 +595,7 @@ export default function HomeFlow({
             <MapLayer
               center={center}
               centerUpdateKey={centerUpdateKey}
+              centerInsetLeft={isSidePanelOpen ? DESKTOP_SIDE_PANEL_WIDTH : 0}
               currentLocation={currentLocation}
               focusedRegion={
                 shouldFocusRequestedRegion ? routedSelectedRegion : null
@@ -602,6 +613,7 @@ export default function HomeFlow({
             <DesktopMapOverlay
               compareItems={compareItems}
               compareLimitToastKey={compareLimitToastKey}
+              compareNoticeReason={compareNoticeReason}
               isCompareLimitToastVisible={isCompareLimitToastVisible}
               isSidePanelOpen={isSidePanelOpen}
               isTooltipVisible={isTooltipVisible}
@@ -622,6 +634,7 @@ export default function HomeFlow({
 }
 
 interface MapLayerProps {
+  centerInsetLeft?: number;
   center: MapCenter;
   centerUpdateKey: number;
   currentLocation: MapCenter | null;
@@ -648,6 +661,7 @@ interface MapLayerProps {
  * @author 목소연
  */
 function MapLayer({
+  centerInsetLeft = 0,
   onBackgroundClick,
   center,
   centerUpdateKey,
@@ -672,6 +686,7 @@ function MapLayer({
       <NaverMapCanvas
         center={center}
         centerUpdateKey={centerUpdateKey}
+        centerInsetLeft={centerInsetLeft}
         currentLocation={currentLocation}
         focusedRegion={focusedRegion}
         focusBoundsOptions={focusBoundsOptions}
@@ -708,6 +723,7 @@ interface MobileHomeOverlayProps {
   isRegionSheetOpen: boolean;
   compareItems: CompareBarItem[];
   compareLimitToastKey: number;
+  compareNoticeReason: CompareNoticeReason;
   isCompareLimitToastVisible: boolean;
   isSideMenuOpen: boolean;
   isTooltipVisible: boolean;
@@ -740,6 +756,7 @@ function MobileHomeOverlay({
   isRegionSheetOpen,
   compareItems,
   compareLimitToastKey,
+  compareNoticeReason,
   isCompareLimitToastVisible,
   isSideMenuOpen,
   isTooltipVisible,
@@ -806,7 +823,8 @@ function MobileHomeOverlay({
         {compareItems.length > 0 && (
           <div className="pointer-events-auto relative w-full">
             {isCompareLimitToastVisible && (
-              <CompareLimitToast
+              <CompareNoticeToast
+            reason={compareNoticeReason}
                 key={compareLimitToastKey}
                 className="absolute left-1/2 bottom-[60px] -translate-x-1/2"
               />
@@ -843,6 +861,7 @@ function MobileHomeOverlay({
 interface DesktopMapOverlayProps {
   compareItems: CompareBarItem[];
   compareLimitToastKey: number;
+  compareNoticeReason: CompareNoticeReason;
   isCompareLimitToastVisible: boolean;
   isSidePanelOpen: boolean;
   isTooltipVisible: boolean;
@@ -868,6 +887,7 @@ interface DesktopMapOverlayProps {
 function DesktopMapOverlay({
   compareItems,
   compareLimitToastKey,
+  compareNoticeReason,
   isCompareLimitToastVisible,
   isSidePanelOpen,
   isTooltipVisible,
@@ -911,36 +931,14 @@ function DesktopMapOverlay({
         onRemoveCompareItem={onRemoveCompareItem}
         onCurrentLocationClick={onCurrentLocationClick}
         compareNotice={isCompareLimitToastVisible ? (
-          <CompareLimitToast
+          <CompareNoticeToast
+            reason={compareNoticeReason}
             key={compareLimitToastKey}
             className="absolute left-1/2 bottom-[60px] -translate-x-1/2"
           />
         ) : null}
       />
     </>
-  );
-}
-
-interface CompareLimitToastProps {
-  className?: string;
-}
-
-/**
- * @component CompareLimitToast
- *
- * @param {CompareLimitToastProps} props - 토스트 위치 조정을 위한 className입니다.
- * @returns {JSX.Element} - 비교함 최대 개수 초과 안내 토스트입니다.
- * @example <CompareLimitToast />
- * @note CompareBar보다 8px 위에 잠시 표시되는 홈 전용 안내입니다.
- * @author 목소연
- */
-function CompareLimitToast({ className = "" }: CompareLimitToastProps) {
-  return (
-    <Toast
-      className={className}
-      icon={<IcCompareLimit aria-hidden="true" className="shrink-0" />}
-      message="최대 3개까지만 비교 가능해요"
-    />
   );
 }
 
@@ -1003,12 +1001,7 @@ function HomeSidePanelContent({
 function HomeSidePanelEmpty() {
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 text-gray-500">
-      <IcErrorQuestion
-        aria-hidden="true"
-        className="size-[100px] shrink-0"
-        height={100}
-        width={100}
-      />
+      <ErrorIcon variant="question" />
       <p className="text-center typo-body1-m-15">
         궁금한 동네를 클릭해 정보를 확인해보세요.
       </p>
@@ -1107,10 +1100,10 @@ function HomeSidePanelRegionSummary({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <ListScrollArea
+      <ScrollArea
+        variant="overlay"
         className="flex-1 px-4 pt-2 pb-5"
         contentClassName="flex flex-col gap-6"
-        reserveScrollbarSpace={false}
         showScrollbar={false}
       >
         <div className="flex flex-col gap-3">
@@ -1204,7 +1197,7 @@ function HomeSidePanelRegionSummary({
             </>
           )}
         </section>
-      </ListScrollArea>
+      </ScrollArea>
 
       <div className="flex shrink-0 gap-2 bg-white px-4 pt-3 pb-5">
         <Button

@@ -171,9 +171,9 @@ export default function AppHeader({
           >
             <IcEgg
               aria-hidden="true"
-              className="size-5"
-              height={20}
-              width={20}
+              className="size-[30px]"
+              height={30}
+              width={30}
             />
           </button>
         </>

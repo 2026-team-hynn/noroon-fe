@@ -1,5 +1,6 @@
 "use client";
 
+import DocumentScrollbar from "@/components/common/DocumentScrollbar";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
@@ -10,7 +11,7 @@ import type { CompareBarItem } from "@/components/common/CompareBar";
 import CompareResultChip from "@/components/common/CompareResultChip";
 import DownloadIcon from "@/components/common/DownloadIcon";
 import ImageSaveDialog from "@/components/common/ImageSaveDialog";
-import ListScrollArea from "@/components/common/ListScrollArea";
+import ScrollArea from "@/components/common/ScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import SharedResultErrorView from "@/components/common/SharedResultErrorView";
@@ -19,7 +20,7 @@ import Tooltip from "@/components/common/Tooltip";
 import CustomLoadingView from "@/components/custom/CustomLoadingView";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
 import { createComparison, getComparison } from "@/src/apis/comparison";
-import IcErrorX from "@/src/assets/icon/ic_error_x.svg";
+import ErrorIcon from "@/components/common/ErrorIcon";
 import { hasApiBaseUrl } from "@/src/lib/api";
 import { COLORS } from "@/src/lib/colors";
 import {
@@ -286,6 +287,7 @@ export default function CompareView({
       data-browser-theme="dark"
       className="h-dvh overflow-hidden bg-gray-800 text-white desktop:flex desktop:h-auto desktop:min-h-dvh desktop:min-w-[1024px] desktop:overflow-visible"
     >
+      <DocumentScrollbar theme="dark" />
       <MenuBar
         activeItem="compare"
         className="hidden h-dvh min-h-0 desktop:sticky desktop:top-0 desktop:flex"
@@ -297,11 +299,12 @@ export default function CompareView({
           <BackButton className="text-white" onClick={() => router.back()} />
         </header>
 
-        <ListScrollArea
+        <ScrollArea
+
+          variant="overlay"
           className="mb-[88px] flex-1 desktop:mb-0 desktop:contents"
           viewportClassName="desktop:contents"
           contentClassName="min-h-full flex flex-col desktop:contents"
-          reserveScrollbarSpace={false}
           showScrollbar={false}
         >
           <div className="mx-auto flex w-full flex-1 flex-col px-4 pb-2 pt-4 desktop:min-h-dvh desktop:w-[908px] desktop:max-w-none desktop:justify-center desktop:px-0 desktop:pb-[128px] desktop:pt-10">
@@ -345,7 +348,7 @@ export default function CompareView({
               onShare={handleShare}
             />
           </div>
-        </ListScrollArea>
+        </ScrollArea>
       </main>
       <ImageSaveDialog
         error={imageSaveError}
@@ -536,6 +539,7 @@ function ComparisonStateView({ onRetry, state }: ComparisonStateViewProps) {
       data-browser-theme="dark"
       className="min-h-dvh bg-gray-800 text-white desktop:flex desktop:min-w-[1024px]"
     >
+      <DocumentScrollbar theme="dark" />
       <MenuBar
         activeItem="compare"
         className="hidden h-dvh min-h-0 desktop:sticky desktop:top-0 desktop:flex"
@@ -557,9 +561,9 @@ function ComparisonStateView({ onRetry, state }: ComparisonStateViewProps) {
 function EmptyComparisonPanel() {
   return (
     <section className="flex min-h-56 flex-col items-center justify-center px-6 text-center desktop:h-[533px] desktop:min-h-0 desktop:rounded-xl desktop:bg-gray-700">
-      <IcErrorX
-        aria-hidden="true"
-        className="hidden desktop:mb-2.5 desktop:block desktop:size-[100px]"
+      <ErrorIcon
+        variant="x-dark"
+        className="hidden desktop:mb-2.5 desktop:flex"
       />
       <p className="text-gray-300 typo-body1-r-15">
         아직 비교할 동네가 없어요.

@@ -1,6 +1,6 @@
 "use client";
 
-import ListScrollArea from "@/components/common/ListScrollArea";
+import ScrollArea from "@/components/common/ScrollArea";
 import StationTag from "@/components/common/StationTag";
 import type { StationSearchResult } from "@/src/types/onboarding";
 
@@ -11,7 +11,7 @@ interface StationSearchResultsProps {
   onStationSelect: (station: StationSearchResult) => void;
 }
 
-/** Shared station list with 44px rows and a persistent 4px scroll indicator. */
+/** Shared station list with 44px rows and a reserved 4px scroll indicator. */
 export default function StationSearchResults({
   results,
   variant = "mobile",
@@ -19,7 +19,8 @@ export default function StationSearchResults({
   onStationSelect,
 }: StationSearchResultsProps) {
   return (
-    <ListScrollArea
+    <ScrollArea
+      variant="reserved"
       contentClassName="flex flex-col"
       viewportClassName={
         variant === "desktop"
@@ -57,6 +58,6 @@ export default function StationSearchResults({
           </span>
         </button>
       ))}
-    </ListScrollArea>
+    </ScrollArea>
   );
 }

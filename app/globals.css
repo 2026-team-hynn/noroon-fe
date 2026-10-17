@@ -58,6 +58,82 @@ body {
   background-color: var(--color-white);
 }
 
+/* Only documents using the custom overlay hide their native scrollbar. */
+html[data-document-scrollbar="overlay"],
+html[data-document-scrollbar="overlay"] > body {
+  scrollbar-width: none;
+}
+
+html[data-document-scrollbar="overlay"]::-webkit-scrollbar,
+html[data-document-scrollbar="overlay"] > body::-webkit-scrollbar {
+  display: none;
+}
+
+.overlay-scrollbar {
+  --overlay-thumb: var(--color-gray-200);
+  --overlay-track: rgb(0 0 0 / 5%);
+  opacity: 0;
+  touch-action: none;
+  user-select: none;
+  transition: opacity 200ms, background-color 150ms;
+}
+
+.overlay-scrollbar[data-theme="dark"] {
+  --overlay-thumb: var(--color-gray-600);
+  --overlay-track: rgb(255 255 255 / 8%);
+}
+
+.overlay-scrollbar[data-orientation="vertical"] { width: 20px; }
+.overlay-scrollbar[data-orientation="horizontal"] { height: 20px; }
+
+.overlay-scrollbar[data-visible="true"],
+.overlay-scrollbar:hover,
+.overlay-scrollbar:focus-visible,
+.overlay-scrollbar[data-dragging="true"] {
+  opacity: 1;
+}
+
+.overlay-scrollbar:hover,
+.overlay-scrollbar:focus-visible,
+.overlay-scrollbar[data-dragging="true"] {
+  background-color: var(--overlay-track);
+}
+
+.overlay-scrollbar:focus-visible {
+  outline: 1px solid var(--overlay-thumb);
+  outline-offset: -1px;
+}
+
+.overlay-scrollbar-thumb {
+  position: absolute;
+  border-radius: 9999px;
+  background-color: var(--overlay-thumb);
+  cursor: grab;
+  transition: width 150ms, height 150ms;
+}
+
+.overlay-scrollbar[data-orientation="vertical"] .overlay-scrollbar-thumb {
+  top: 0;
+  right: 4px;
+  width: 8px;
+  transition-property: width;
+}
+
+.overlay-scrollbar[data-orientation="horizontal"] .overlay-scrollbar-thumb {
+  left: 0;
+  bottom: 4px;
+  height: 8px;
+  transition-property: height;
+}
+
+.overlay-scrollbar:is(:hover, :focus-visible, [data-dragging="true"])[data-orientation="vertical"] .overlay-scrollbar-thumb { width: 12px; }
+.overlay-scrollbar:is(:hover, :focus-visible, [data-dragging="true"])[data-orientation="horizontal"] .overlay-scrollbar-thumb { height: 12px; }
+.overlay-scrollbar[data-dragging="true"] .overlay-scrollbar-thumb { cursor: grabbing; }
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay-scrollbar, .overlay-scrollbar-thumb { transition: none; }
+}
+
 /* Reserve the viewport scrollbar space even while a detail popup locks scrolling. */
 html:has([data-page="region-detail"]) {
   scrollbar-gutter: stable;

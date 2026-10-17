@@ -1,5 +1,4 @@
-import IcErrorX from "@/src/assets/icon/ic_error_x.svg";
-import IcHousingEmpty from "@/src/assets/icon/ic_housing_empty.svg";
+import ErrorIcon from "@/components/common/ErrorIcon";
 
 interface HousingCostEmptyStateProps {
   regionName: string;
@@ -22,12 +21,7 @@ export default function HousingCostEmptyState({
     <div
       className={`flex h-[208px] flex-col items-center justify-center gap-3 rounded-xl px-3 py-6 ${isLight ? "bg-gray-100" : "bg-gray-700"}`}
     >
-      <div
-        aria-hidden="true"
-        className="flex size-[100px] shrink-0 items-center justify-center"
-      >
-        {isLight ? <IcErrorX className="size-[100px]" /> : <IcHousingEmpty />}
-      </div>
+      <ErrorIcon variant={isLight ? "x-light" : "x-dark"} />
       <p
         className={`max-w-full text-center typo-body1-r-15 ${isLight ? "text-gray-600" : "text-gray-100"}`}
       >

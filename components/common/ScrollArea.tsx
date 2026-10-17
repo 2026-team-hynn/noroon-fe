@@ -1,34 +1,38 @@
 "use client";
 
 import { useLayoutEffect, useRef, type HTMLAttributes, type Ref } from "react";
+import Scrollbar from "./Scrollbar";
+import OverlayScrollbar from "./OverlayScrollbar";
+import {
+  SCROLLBAR,
+  getScrollbarMetrics,
+  type ScrollbarVariant,
+} from "./scrollbarMetrics";
 
-interface ListScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
+interface ScrollAreaProps extends HTMLAttributes<HTMLDivElement> {
   ref?: Ref<HTMLDivElement>;
   orientation?: "vertical" | "horizontal";
   viewportClassName?: string;
   contentClassName?: string;
-  reserveScrollbarSpace?: boolean;
+  theme?: "light" | "dark";
+  variant?: ScrollbarVariant;
   showScrollbar?: boolean;
 }
 
-const SCROLLBAR_THICKNESS = 4;
-const SCROLLBAR_GAP = 10;
-const MIN_THUMB_LENGTH = 24;
-const SCROLLBAR_SPACE = `${SCROLLBAR_THICKNESS + SCROLLBAR_GAP}px`;
-
-/** Persistent 4px indicator; reserves a 10px content gap only on overflow. */
-export default function ListScrollArea({
+/** Reserved indicator or interactive overlay; native wheel/touch scrolling is retained. */
+export default function ScrollArea({
   children,
   className = "",
   contentClassName = "",
   viewportClassName = "",
   orientation = "vertical",
-  reserveScrollbarSpace = true,
+  theme = "light",
+  variant = "reserved",
   showScrollbar = true,
   ref,
   onScroll,
   ...props
-}: ListScrollAreaProps) {
+}: ScrollAreaProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -36,37 +40,37 @@ export default function ListScrollArea({
   const horizontal = orientation === "horizontal";
 
   useLayoutEffect(() => {
+    if (variant !== "reserved") return;
     const container = containerRef.current;
     const viewport = viewportRef.current;
     const content = contentRef.current;
     const thumb = thumbRef.current;
     if (!container || !viewport || !content || !thumb) return;
 
+    thumb.style.opacity = "1";
+
     const update = () => {
       const size = horizontal ? viewport.clientWidth : viewport.clientHeight;
       const total = horizontal ? viewport.scrollWidth : viewport.scrollHeight;
       const offset = horizontal ? viewport.scrollLeft : viewport.scrollTop;
-      const range = total - size;
-      const overflowing = size > 0 && range > 1;
-      viewport.dataset.scrollable = String(overflowing);
-      content.style.paddingRight =
-        !horizontal && overflowing && reserveScrollbarSpace ? SCROLLBAR_SPACE : "";
-      content.style.paddingBottom =
-        horizontal && overflowing && reserveScrollbarSpace ? SCROLLBAR_SPACE : "";
-      thumb.hidden = !overflowing || !showScrollbar;
-      if (!overflowing) return;
-
-      const length = Math.min(
+      const { overflowing, length, position } = getScrollbarMetrics(
         size,
-        Math.max(MIN_THUMB_LENGTH, (size * size) / total),
+        total,
+        offset,
       );
-      const position =
-        Math.max(0, Math.min(1, offset / range)) * (size - length);
+      viewport.dataset.scrollable = String(overflowing);
+      thumb.hidden = !overflowing || !showScrollbar;
+      if (overflowing) thumb.style.opacity = "1";
+      if (!overflowing || !showScrollbar) {
+        thumb.style.opacity = "0";
+        return;
+      }
+
       thumb.style.width = horizontal
         ? `${length}px`
-        : `${SCROLLBAR_THICKNESS}px`;
+        : `${SCROLLBAR.thickness}px`;
       thumb.style.height = horizontal
-        ? `${SCROLLBAR_THICKNESS}px`
+        ? `${SCROLLBAR.thickness}px`
         : `${length}px`;
       thumb.style.top = horizontal ? "auto" : `${viewport.offsetTop}px`;
       thumb.style.left = horizontal ? `${viewport.offsetLeft}px` : "auto";
@@ -98,11 +102,12 @@ export default function ListScrollArea({
       mutations.disconnect();
       viewport.removeEventListener("scroll", update);
     };
-  }, [horizontal, reserveScrollbarSpace, showScrollbar]);
+  }, [horizontal, showScrollbar, variant]);
 
   return (
     <div
       ref={containerRef}
+      data-custom-scroll-area="true"
       className={`relative flex min-h-0 min-w-0 flex-col ${className}`}
     >
       <div
@@ -115,16 +120,32 @@ export default function ListScrollArea({
           if (ref) ref.current = node;
         }}
       >
-        <div className={contentClassName} ref={contentRef}>
+        <div
+          className={contentClassName}
+          ref={contentRef}
+          style={
+            variant === "reserved" && showScrollbar
+              ? {
+                  paddingRight: horizontal ? undefined : SCROLLBAR.gutter,
+                  paddingBottom: horizontal ? SCROLLBAR.gutter : undefined,
+                }
+              : undefined
+          }
+        >
           {children}
         </div>
       </div>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute rounded-full bg-gray-200"
-        hidden
-        ref={thumbRef}
-      />
+      {variant === "overlay" && showScrollbar && (
+        <OverlayScrollbar
+          targetRef={viewportRef}
+          contentRef={contentRef}
+          orientation={orientation}
+          theme={theme}
+        />
+      )}
+      {variant === "reserved" && (
+        <Scrollbar ref={thumbRef} theme={theme} variant="reserved" />
+      )}
     </div>
   );
 }

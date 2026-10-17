@@ -13,12 +13,13 @@ import BackButton from "@/components/common/BackButton";
 import type { CompareBarItem } from "@/components/common/CompareBar";
 import DesktopMapControls from "@/components/common/DesktopMapControls";
 import FloatingActionButton from "@/components/common/FloatingActionButton";
-import ListScrollArea from "@/components/common/ListScrollArea";
+import ScrollArea from "@/components/common/ScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import PageError from "@/components/common/PageError";
 import RegionCard from "@/components/common/RegionCard";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
+import { DESKTOP_SIDE_PANEL_WIDTH } from "@/src/lib/map-layout";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
 import {
@@ -291,7 +292,8 @@ export default function RankingsView({ state }: RankingsViewProps) {
               ) : isError ? (
                 <ErrorMessage className="flex-1" theme="light" />
               ) : (
-                <ListScrollArea
+                <ScrollArea
+                  variant="reserved"
                   className="mt-7 flex-1"
                   contentClassName="flex flex-col gap-3"
                 >
@@ -306,7 +308,7 @@ export default function RankingsView({ state }: RankingsViewProps) {
                       theme="light"
                     />
                   ))}
-                </ListScrollArea>
+                </ScrollArea>
               )}
             </div>
           </SidePanel>
@@ -487,6 +489,7 @@ function RankingMap({
       <NaverMapCanvas
         center={center}
         centerUpdateKey={centerUpdateKey}
+        centerInsetLeft={isSidePanelOpen ? DESKTOP_SIDE_PANEL_WIDTH : 0}
         currentLocation={currentLocation}
         onRegionSelect={onRegionSelect}
         onViewportChange={onViewportChange}

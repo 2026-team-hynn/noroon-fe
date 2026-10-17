@@ -15,11 +15,12 @@ import AppHeader from "@/components/common/AppHeader";
 import Button from "@/components/common/Button";
 import type { CompareBarItem } from "@/components/common/CompareBar";
 import DesktopMapControls from "@/components/common/DesktopMapControls";
-import ListScrollArea from "@/components/common/ListScrollArea";
+import ScrollArea from "@/components/common/ScrollArea";
 import MenuBar from "@/components/common/MenuBar";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
 import TabBar, { type TabBarItem } from "@/components/common/TabBar";
+import { DESKTOP_SIDE_PANEL_WIDTH } from "@/src/lib/map-layout";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
 import {
@@ -502,6 +503,7 @@ function DesktopSearchMapView({
         <NaverMapCanvas
           center={mapCenter}
           centerUpdateKey={mapCenterUpdateKey}
+          centerInsetLeft={isSidePanelOpen ? DESKTOP_SIDE_PANEL_WIDTH : 0}
           currentLocation={currentLocation}
           onRegionSelect={onMapRegionSelect}
           onViewportChange={onViewportChange}
@@ -671,7 +673,7 @@ function SearchLandingView({
   }
 
   return (
-    <ListScrollArea className="flex-1 px-4 pt-2 pb-8">
+    <ScrollArea variant="reserved" className="flex-1 px-4 pt-2 pb-8">
       <RecentSearchSection
         onKeywordClick={onRecentKeywordClick}
         recentKeywords={recentKeywords}
@@ -680,7 +682,7 @@ function SearchLandingView({
         onRegionClick={onTrendingRegionClick}
         regions={trendingRegions}
       />
-    </ListScrollArea>
+    </ScrollArea>
   );
 }
 
@@ -711,16 +713,17 @@ function RecentSearchSection({
     <section className={layout === "desktop" ? "" : "mb-8"}>
       <h1
         className={joinClassNames(
-          "mb-2",
-          layout === "desktop" ? "typo-head3-m-18" : "typo-head3-r-18",
+          displayedRecentKeywords.length > 0 ? "mb-2" : "mb-4",
+          layout === "desktop" ? "px-2.5 typo-head3-m-18" : "typo-head3-r-18",
         )}
       >
         최근 검색
       </h1>
       {displayedRecentKeywords.length > 0 ? (
-        <ListScrollArea
+        <ScrollArea
+          variant="reserved"
           orientation={layout === "desktop" ? "vertical" : "horizontal"}
-          className={layout === "desktop" ? "" : "-mx-4 px-4 pb-1"}
+          className={layout === "desktop" ? "px-2.5" : "-mx-4 px-4 pb-1"}
           viewportClassName={layout === "desktop" ? "max-h-[88px]" : ""}
           contentClassName={
             layout === "desktop"
@@ -744,9 +747,12 @@ function RecentSearchSection({
               </div>
             ),
           )}
-        </ListScrollArea>
+        </ScrollArea>
       ) : (
-        <p className="text-[var(--search-page-muted)] typo-body1-r-15">
+        <p className={joinClassNames(
+          "text-[var(--search-page-muted)] typo-body1-r-15",
+          layout === "desktop" && "px-2.5",
+        )}>
           최근 검색어가 없습니다.
         </p>
       )}
@@ -779,7 +785,7 @@ function TrendingRegionSection({
       <h1
         className={joinClassNames(
           "mb-2",
-          layout === "desktop" ? "typo-head3-m-18" : "typo-head3-r-18",
+          layout === "desktop" ? "px-2.5 typo-head3-m-18" : "typo-head3-r-18",
         )}
       >
         요즘 뜨는 동네
@@ -791,22 +797,44 @@ function TrendingRegionSection({
             : "grid grid-flow-col grid-cols-2 grid-rows-5 gap-0",
         )}
       >
-        {regions.map((region) => (
+        {regions.map((region) => layout === "desktop" ? (
+          <button
+            className="flex h-11 w-full min-w-0 items-center justify-between gap-3 rounded px-2.5 text-left text-[var(--search-page-text)] transition-colors duration-150 hover:bg-gray-50 active:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--search-page-rank-primary)] typo-body1-r-15"
+            key={region.region_code}
+            onClick={() => onRegionClick(region)}
+            type="button"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                className={joinClassNames(
+                  "w-3 shrink-0 text-right typo-body1-m-15",
+                  region.rank <= 3
+                    ? "text-[var(--search-page-rank-primary)]"
+                    : "text-[var(--search-page-rank-secondary)]",
+                )}
+              >
+                {region.rank}
+              </span>
+              <span className="min-w-0 truncate">
+                {region.sigungu_name} {region.region_name}
+              </span>
+            </span>
+            <span className="shrink-0 text-[var(--search-page-muted)]">
+              {region.distance_km?.toFixed(1) ?? "-"} km
+            </span>
+          </button>
+        ) : (
           <div
             className={joinClassNames(
               "min-w-0 typo-body1-r-15",
-              layout === "desktop"
-                ? "flex h-11 items-center justify-between gap-3"
-                : "flex h-11 items-center gap-2",
+              "flex h-11 items-center gap-2",
             )}
             key={region.region_code}
           >
             <span className="flex min-w-0 items-center gap-2">
               <span
                 className={joinClassNames(
-                  layout === "desktop"
-                    ? "w-3 shrink-0 text-right typo-body1-m-15"
-                    : "shrink-0 typo-body1-sb-15",
+                  "shrink-0 typo-body1-sb-15",
                   region.rank <= 3
                     ? "text-[var(--search-page-rank-primary)]"
                     : "text-[var(--search-page-rank-secondary)]",
@@ -822,11 +850,6 @@ function TrendingRegionSection({
                 {region.sigungu_name} {region.region_name}
               </button>
             </span>
-            {layout === "desktop" && (
-              <span className="shrink-0 text-[var(--search-page-muted)]">
-                {region.distance_km?.toFixed(1) ?? "-"} km
-              </span>
-            )}
           </div>
         ))}
       </div>
@@ -921,7 +944,8 @@ function RegionSearchResults({
   const shouldShowDistance = layout === "desktop" && activeSort === "distance";
 
   return (
-    <ListScrollArea
+    <ScrollArea
+      variant="reserved"
       ref={scrollContainerRef}
       className={joinClassNames(
         "flex-1",
@@ -946,7 +970,7 @@ function RegionSearchResults({
           ) : null}
         </button>
       ))}
-    </ListScrollArea>
+    </ScrollArea>
   );
 }
 

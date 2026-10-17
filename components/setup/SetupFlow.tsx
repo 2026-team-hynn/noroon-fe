@@ -1,5 +1,7 @@
 "use client";
 
+import DocumentScrollbar from "@/components/common/DocumentScrollbar";
+
 import {
   useEffect,
   useMemo,
@@ -401,6 +403,7 @@ export default function SetupFlow() {
       className="min-h-dvh bg-[var(--setup-bg)] text-[var(--setup-text)]"
       style={setupColorStyle}
     >
+      <DocumentScrollbar theme="light" />
       <div className="relative h-dvh w-full overflow-hidden bg-[var(--setup-bg)] desktop:hidden">
         <AppHeader
           className="relative z-10"
@@ -954,7 +957,7 @@ function DesktopSummaryPanel({
   values,
 }: DesktopSummaryPanelProps) {
   return (
-    <aside className="sticky top-10 flex w-[236px] shrink-0 flex-col gap-[60px] py-10">
+    <aside className="sticky top-10 flex w-[236px] shrink-0 flex-col gap-[60px] pb-10">
       <div className="flex flex-col">
         {SETUP_STEPS.map((rawStep) => {
           const step = getSetupStepConfig(rawStep, values.contractType);
