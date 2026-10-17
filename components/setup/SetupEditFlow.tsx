@@ -962,7 +962,7 @@ function DesktopSetupEditSummaryPanel({
   values,
 }: DesktopSetupEditSummaryPanelProps) {
   return (
-    <aside className="sticky top-10 flex w-[236px] shrink-0 flex-col gap-[60px] py-10">
+    <aside className="sticky top-10 flex w-[236px] shrink-0 flex-col gap-[60px] pb-10">
       <div className="grid gap-0">
         {SUMMARY_STEP_KEYS.map((stepKey) => (
           <DesktopSetupEditSummaryRow

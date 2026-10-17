@@ -21,7 +21,7 @@ const SIZE_CLASS: Record<TagButtonSize, string> = {
   s: "h-7 px-2 py-1",
   l: "h-8 px-3 py-2",
   xl_v1: "px-3 py-1.5",
-  xl_v2: "border px-3 py-1.5",
+  xl_v2: "px-3 py-1.5",
 };
 
 const COLOR_CLASS: Record<
@@ -83,6 +83,9 @@ export default function TagButton({
   type = "button",
   ...props
 }: TagButtonProps) {
+  const borderClass = size === "xl_v2"
+    ? selected ? "border-[1.5px]" : "border"
+    : "";
   const colorClass = selected
     ? "border-pri-300 bg-white text-black hover:bg-gray-100 active:bg-gray-200"
     : `${size === "xl_v2" ? "border-gray-500" : ""} ${appearance === "filled" ? FILLED_COLOR_CLASS[state] : getColorClass(size, state)}`;
@@ -94,7 +97,7 @@ export default function TagButton({
       type={type}
     >
       <span
-        className={`typo-body1-r-15 flex items-center justify-center rounded-[44px] whitespace-nowrap ${SIZE_CLASS[size]} ${colorClass}`}
+        className={`typo-body1-r-15 flex items-center justify-center rounded-[44px] whitespace-nowrap ${SIZE_CLASS[size]} ${borderClass} ${colorClass}`}
       >
         {leftIcon}
         {label}

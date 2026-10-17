@@ -1,7 +1,6 @@
 "use client";
 
 import TagButton from "@/components/common/TagButton";
-import IcCheck from "@/src/assets/icon/ic_check.svg";
 
 interface SetupNoMatterButtonProps {
   selected: boolean;
@@ -22,15 +21,6 @@ export default function SetupNoMatterButton({
       disabled={disabled}
       aria-pressed={selected}
       onClick={onClick}
-      leftIcon={
-        selected ? (
-          <IcCheck
-            aria-hidden="true"
-            className="size-4 shrink-0 stroke-black"
-            strokeWidth={1.5}
-          />
-        ) : undefined
-      }
     />
   );
 }

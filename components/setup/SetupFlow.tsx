@@ -957,7 +957,7 @@ function DesktopSummaryPanel({
   values,
 }: DesktopSummaryPanelProps) {
   return (
-    <aside className="sticky top-10 flex w-[236px] shrink-0 flex-col gap-[60px] py-10">
+    <aside className="sticky top-10 flex w-[236px] shrink-0 flex-col gap-[60px] pb-10">
       <div className="flex flex-col">
         {SETUP_STEPS.map((rawStep) => {
           const step = getSetupStepConfig(rawStep, values.contractType);
