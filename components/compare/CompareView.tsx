@@ -307,9 +307,10 @@ export default function CompareView({
           contentClassName="min-h-full flex flex-col desktop:contents"
           showScrollbar={false}
         >
-          <div className="mx-auto flex w-full flex-1 flex-col px-4 pb-2 pt-4 desktop:min-h-dvh desktop:w-[908px] desktop:max-w-none desktop:justify-center desktop:px-0 desktop:pb-[128px] desktop:pt-10">
+          <div className="mx-auto flex w-full flex-1 flex-col px-4 pb-2 pt-4 desktop:min-h-dvh desktop:w-[908px] desktop:max-w-none desktop:justify-start desktop:gap-10 desktop:px-0 desktop:pb-0 desktop:pt-10">
+            <div className={canCompare ? "contents" : "contents desktop:flex desktop:flex-1 desktop:items-center"}>
             <div
-              className="grid flex-1 content-start gap-10 desktop:flex-none desktop:grid-cols-[404px_404px] desktop:gap-[100px]"
+              className={`grid flex-1 content-start gap-10 desktop:content-stretch desktop:items-start desktop:grid-cols-[404px_404px] desktop:gap-[100px] ${!canCompare ? "desktop:h-[min(600px,calc(100dvh-160px))] desktop:min-h-fit desktop:w-full desktop:flex-none" : ""}`}
               ref={captureRef}
             >
               <section aria-label="지역별 주요 지표 비교" className="min-w-0">
@@ -338,6 +339,7 @@ export default function CompareView({
               ) : (
                 <EmptyComparisonPanel />
               )}
+            </div>
             </div>
 
             <CompareActions
@@ -376,7 +378,7 @@ function CompareChips({ onSelect, regions, slotCount }: CompareChipsProps) {
 
   return (
     <div
-      className={`grid gap-2 ${slotCount === 2 ? "grid-cols-2" : "grid-cols-3"}`}
+      className={`grid gap-2 desktop:gap-4 ${slotCount === 2 ? "grid-cols-2" : "grid-cols-3"}`}
     >
       {slots.map((slot, index) =>
         slot.region ? (
@@ -515,7 +517,7 @@ function AiSummary({ summary }: AiSummaryProps) {
       <h2 className="mb-5 typo-head2-m-20" id="ai-summary-title">
         AI 비교 요약
       </h2>
-      <div className="grid gap-2 text-gray-300 typo-body1-r-15">
+      <div className="grid gap-2 text-gray-300 typo-body1-r-15 desktop:gap-3">
         {paragraphs.length === 0 && <p>비교 요약 정보가 없어요.</p>}
         {paragraphs.map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
@@ -560,12 +562,12 @@ function ComparisonStateView({ onRetry, state }: ComparisonStateViewProps) {
 
 function EmptyComparisonPanel() {
   return (
-    <section className="flex min-h-56 flex-col items-center justify-center px-6 text-center desktop:h-[533px] desktop:min-h-0 desktop:rounded-xl desktop:bg-gray-700">
+    <section className="flex min-h-56 flex-col items-center justify-center px-6 text-center desktop:h-full desktop:max-h-[600px] desktop:min-h-0 desktop:py-10 desktop:rounded-xl desktop:bg-gray-700">
       <ErrorIcon
         variant="x-dark"
         className="hidden desktop:mb-2.5 desktop:flex"
       />
-      <p className="text-gray-300 typo-body1-r-15">
+      <p className="text-gray-300 typo-body1-r-15 desktop:typo-body1-m-15">
         아직 비교할 동네가 없어요.
         <br />
         관심 있는 동네를 비교함에 담아보세요.
@@ -590,7 +592,7 @@ function CompareActions({
   onShare,
 }: CompareActionsProps) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 desktop:left-[84px] desktop:px-0 desktop:pb-5 desktop:pt-3">
+    <div className="fixed inset-x-0 bottom-0 z-30 bg-gray-800 px-4 pb-6 pt-2 desktop:static desktop:shrink-0 desktop:px-0 desktop:pb-5 desktop:pt-3">
       <div className="mx-auto flex w-full gap-2 desktop:w-[572px]">
         {canCompare ? (
           <>
