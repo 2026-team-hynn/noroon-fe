@@ -154,6 +154,14 @@ body:has([data-browser-theme="responsive"]) {
 }
 
 /* Keep the document canvas opaque during region-detail overscroll. */
+@media (min-width: 64rem) {
+  [data-page="region-detail"] [data-detail-header],
+  [data-page="region-detail"] [data-detail-navigation] > div {
+    /* Cover subpixel seams without changing the sticky frame's dimensions. */
+    box-shadow: 0 0 0 1px var(--color-gray-800);
+  }
+}
+
 html:has([data-page="region-detail"]),
 body:has([data-page="region-detail"]) {
   background-color: var(--color-gray-800);

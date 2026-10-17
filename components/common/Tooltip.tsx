@@ -344,7 +344,6 @@ export default function Tooltip({
     bubble.style.removeProperty("width");
     bubble.style.removeProperty("min-width");
     bubble.style.removeProperty("--tooltip-arrow-left");
-    if (window.matchMedia("(min-width: 64rem)").matches) return;
 
     // First wrap at the available maximum, then hug the longest rendered line.
     bubble.style.minWidth = "0px";

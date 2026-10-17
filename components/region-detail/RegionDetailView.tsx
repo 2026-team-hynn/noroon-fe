@@ -1082,7 +1082,7 @@ function ScorePanel({
         </ScrollArea>
       </DetailPanelNavigation>
       {selectedAnalysis ? (
-        <div className="flex flex-col gap-[30px]">
+        <div className="flex flex-col gap-5 desktop:gap-6">
           <h2 className="flex items-center gap-2 typo-head1-m-24">
             <span className="text-pri-700">{selectedCategory}</span>
             <span className="text-white">{selectedScore}점</span>
