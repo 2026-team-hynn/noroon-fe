@@ -119,13 +119,14 @@ interface ScoreMetricView {
 }
 
 const LOWER_IS_BETTER_METRICS = new Set([
+  "출퇴근시간대버스이용혼잡도",
   "피해침수발생건수",
   "대규모공사장수",
   "소음진동민원발생수",
 ]);
 
 const SCORE_METRIC_DESCRIPTIONS: Record<string, string> = {
-  출퇴근시간대버스이용밀도:
+  출퇴근시간대버스이용혼잡도:
     "출퇴근 시간대에 버스 이용객이 얼마나 집중되는지를 나타내요.",
   지하철역접근성:
     "접근하기 쉬운 지하철 역과 호선수가 얼마나 많은지를 나타내요.",
@@ -1867,6 +1868,7 @@ function createScoreMetrics(
   return (metrics ?? []).filter(hasVisiblePercentile).map((metric) => {
     const name = metric.display_name
       .replace(/[\s·ㆍ]/g, "")
+      .replace("출퇴근시간대버스이용밀도", "출퇴근시간대버스이용혼잡도")
       .replace("지하철접근성", "지하철역접근성");
     const isFavorable = LOWER_IS_BETTER_METRICS.has(name)
       ? metric.percentile_label === "bottom"
@@ -1874,7 +1876,9 @@ function createScoreMetrics(
 
     return {
       description: SCORE_METRIC_DESCRIPTIONS[name],
-      label: metric.display_name,
+      label: name === "출퇴근시간대버스이용혼잡도"
+        ? "출퇴근 시간대 버스 이용 혼잡도"
+        : metric.display_name,
       tone: isFavorable ? "high" : "low",
       value: formatPercentile(
         metric.percentile_label ?? undefined,

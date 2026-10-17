@@ -31,10 +31,10 @@ export default function StationSearchResults({
       {results.map((station) => (
         <button
           aria-pressed={station.station_id === selectedStationId}
-          className={`flex h-11 shrink-0 items-center text-left text-black transition-colors hover:bg-gray-100 hover:[--station-tag-surface:var(--color-gray-100)] ${
+          className={`flex h-11 shrink-0 items-center text-left text-black transition-colors ${
             variant === "desktop"
-              ? "rounded-xl px-3 [--station-tag-surface:var(--color-white)]"
-              : "rounded-md [--station-tag-surface:var(--bottom-sheet-bg)]"
+              ? "rounded px-3 [--station-tag-surface:var(--color-white)] hover:bg-gray-50 hover:[--station-tag-surface:var(--color-gray-50)] active:bg-gray-100 active:[--station-tag-surface:var(--color-gray-100)]"
+              : "rounded-md [--station-tag-surface:var(--bottom-sheet-bg)] hover:bg-gray-100 hover:[--station-tag-surface:var(--color-gray-100)]"
           }`}
           key={station.station_id}
           onClick={() => onStationSelect(station)}
