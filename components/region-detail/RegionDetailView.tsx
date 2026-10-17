@@ -18,7 +18,7 @@ import Button from "@/components/common/Button";
 import CompareBar from "@/components/common/CompareBar";
 import DetailCard from "@/components/common/DetailCard";
 import EggScore from "@/components/common/EggScore";
-import Toast, { TOAST_DURATION_MS } from "@/components/common/Toast";
+import { TOAST_DURATION_MS } from "@/components/common/Toast";
 import Tooltip from "@/components/common/Tooltip";
 import ScrollArea from "@/components/common/ScrollArea";
 import MenuBar from "@/components/common/MenuBar";
@@ -30,7 +30,7 @@ import StationTag from "@/components/common/StationTag";
 import TabBar from "@/components/common/TabBar";
 import TagButton from "@/components/common/TagButton";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
-import IcCompareLimit from "@/src/assets/icon/ic_compare_limit.svg";
+import CompareNoticeToast, { type CompareNoticeReason } from "@/components/common/CompareNoticeToast";
 import IcNext from "@/src/assets/icon/ic_next.svg";
 import {
   getOnboardingSetup,
@@ -117,6 +117,12 @@ interface ScoreMetricView {
   tone: "high" | "low";
   value: string;
 }
+
+const LOWER_IS_BETTER_METRICS = new Set([
+  "피해침수발생건수",
+  "대규모공사장수",
+  "소음진동민원발생수",
+]);
 
 const SCORE_METRIC_DESCRIPTIONS: Record<string, string> = {
   출퇴근시간대버스이용밀도:
@@ -230,9 +236,6 @@ export default function RegionDetailView({
     useState<RegionAnalysisResponse | null>(null);
   const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement>(null);
-  const [detailFilterOffset, setDetailFilterOffset] = useState(68);
-  const [detailFilterDuration, setDetailFilterDuration] = useState(0);
-  const navigationScrollPauseUntil = useRef(0);
   const [headerHeight, setHeaderHeight] = useState(0);
   const footerRef = useRef<HTMLElement>(null);
   const tabBarRef = useRef<HTMLDivElement>(null);
@@ -242,6 +245,7 @@ export default function RegionDetailView({
   const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
   const isCompareBarOpen = compareItems.length > 0;
   const [compareLimitToastKey, setCompareLimitToastKey] = useState(0);
+  const [compareNoticeReason, setCompareNoticeReason] = useState<CompareNoticeReason>("limit");
 
   useEffect(() => {
     if (!compareLimitToastKey) return;
@@ -254,11 +258,18 @@ export default function RegionDetailView({
       return;
     }
 
+    if (useCompareItems.getState().items.some((item) => item.id === regionDetail.region_code)) {
+      setCompareNoticeReason("duplicate");
+      setCompareLimitToastKey((key) => key + 1);
+      return;
+    }
+
     const hasAdded = addStoredCompareItem({
       id: regionDetail.region_code,
       label: regionDetail.region_name,
     });
     if (!hasAdded) {
+      setCompareNoticeReason("limit");
       setCompareLimitToastKey((key) => key + 1);
     }
   };
@@ -414,65 +425,6 @@ export default function RegionDetailView({
     return () => window.cancelAnimationFrame(animationFrame);
   }, [activeTab]);
 
-  useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 64rem)");
-    let previousY = window.scrollY;
-    let direction = 0;
-    let distance = 0;
-    let frame = 0;
-
-    const updateNavigation = () => {
-      frame = 0;
-      const currentY = Math.max(0, window.scrollY);
-      const delta = currentY - previousY;
-      previousY = currentY;
-      const anchor = tabBarRef.current;
-      const header = headerRef.current;
-      const isPinned = Boolean(
-        desktop.matches && anchor && header &&
-        anchor.getBoundingClientRect().top <= header.offsetHeight + 1,
-      );
-      if (!isPinned) {
-        distance = 0;
-        direction = 0;
-        setDetailFilterOffset(68);
-        setDetailFilterDuration(0);
-        return;
-      }
-      if (performance.now() < navigationScrollPauseUntil.current) {
-        distance = 0;
-        direction = 0;
-        return;
-      }
-      if (!delta) return;
-      const nextDirection = Math.sign(delta);
-      distance = nextDirection === direction ? distance + Math.abs(delta) : Math.abs(delta);
-      direction = nextDirection;
-      if (delta > 0 && distance >= 16) {
-        // Dismiss a revealed filter as a unit instead of dragging it with the page.
-        setDetailFilterDuration(160);
-        setDetailFilterOffset(68);
-        distance = 0;
-      } else if (delta < 0 && distance >= 8) {
-        setDetailFilterDuration(200);
-        setDetailFilterOffset(0);
-        distance = 0;
-      }
-    };
-    const scheduleUpdate = () => {
-      if (!frame) frame = requestAnimationFrame(updateNavigation);
-    };
-    window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate);
-    desktop.addEventListener("change", scheduleUpdate);
-    scheduleUpdate();
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
-      desktop.removeEventListener("change", scheduleUpdate);
-    };
-  }, [activeTab, headerHeight]);
 
   if (!regionDetail && loadErrorMessage) {
     return <PageError theme="dark" activeItem={origin} />;
@@ -558,21 +510,8 @@ export default function RegionDetailView({
     <main
       data-page="region-detail"
       className="flex min-h-dvh bg-gray-800 text-white"
-      onClickCapture={(event) => {
-        if ((event.target as HTMLElement).closest("[data-detail-navigation]")) {
-          navigationScrollPauseUntil.current = performance.now() + 800;
-          setDetailFilterOffset(0);
-        }
-      }}
-      onFocusCapture={(event) => {
-        if ((event.target as HTMLElement).closest("[data-detail-navigation]")) {
-          setDetailFilterOffset(0);
-        }
-      }}
       style={{
         "--detail-header-height": `${headerHeight}px`,
-        "--detail-filter-offset": `${detailFilterOffset}px`,
-        "--detail-filter-duration": `${detailFilterDuration}ms`,
       } as CSSProperties}
     >
       <DocumentScrollbar theme="dark" />
@@ -712,11 +651,10 @@ export default function RegionDetailView({
           >
             <div className="relative mx-auto w-full max-w-[572px]">
               {compareLimitToastKey > 0 && (
-                <Toast
+                <CompareNoticeToast
+                  reason={compareNoticeReason}
                   key={compareLimitToastKey}
                   className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2"
-                  icon={<IcCompareLimit aria-hidden="true" className="shrink-0" />}
-                  message="최대 3개까지만 비교 가능해요"
                 />
               )}
               <div className="flex w-full flex-col gap-3 desktop:hidden">
@@ -927,7 +865,7 @@ const HOUSING_TYPE_ALIASES: Record<string, keyof typeof HOUSING_TYPE_LABELS> = {
   오피스텔: "officetel",
 };
 
-/** Keep primary tabs pinned while only the filters respond to scroll direction. */
+/** Keep chips pinned below the primary tabs with shared vertical padding. */
 function DetailPanelNavigation({
   tabs,
   children,
@@ -943,7 +881,7 @@ function DetailPanelNavigation({
       <div className="hidden bg-gray-800 desktop:sticky desktop:top-[var(--detail-header-height)] desktop:z-20 desktop:block">
         {tabs}
       </div>
-      <div className="contents desktop:sticky desktop:top-[calc(var(--detail-header-height)+40px-var(--detail-filter-offset))] desktop:z-10 desktop:block desktop:bg-gray-800 desktop:py-3 desktop:transition-[top] desktop:duration-[var(--detail-filter-duration)] motion-reduce:transition-none">
+      <div className="sticky top-[138px] z-10 bg-gray-800 py-4 desktop:top-[calc(var(--detail-header-height)+40px)]">
         {children}
       </div>
     </div>
@@ -995,7 +933,7 @@ function RentPanel({
         ref={chipAnchorRef}
       />
       <DetailPanelNavigation tabs={tabs}>
-        <div className="flex items-center justify-between gap-3 bg-gray-800 py-4 desktop:py-0">
+        <div className="flex items-center justify-between gap-3 bg-gray-800">
           <ScrollArea
             variant="overlay"
             orientation="horizontal"
@@ -1127,7 +1065,7 @@ function ScorePanel({
           variant="overlay"
           orientation="horizontal"
           theme="dark"
-          className="bg-gray-800 py-6 desktop:py-0"
+          className="bg-gray-800"
           contentClassName="flex w-max min-w-full gap-2"
         >
           {categories.map((label) => (
@@ -1302,7 +1240,7 @@ function PopulationPanel({
           </div>
         ))}
       </div>
-      {summary && <p className="typo-body3-r-13">▶ {summary}</p>}
+      {summary && <p className="typo-body1-r-15 text-white">▶ {summary}</p>}
     </div>
   );
 }
@@ -1640,7 +1578,7 @@ function SimilarPanel({
   };
 
   return (
-    <div className="relative flex flex-col gap-4 desktop:min-h-[inherit] desktop:gap-0">
+    <div className="relative flex flex-col gap-0 desktop:min-h-[inherit]">
       <div
         aria-hidden="true"
         className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[var(--detail-header-height)]"
@@ -1651,7 +1589,7 @@ function SimilarPanel({
           variant="overlay"
           orientation="horizontal"
           theme="dark"
-          className="bg-gray-800 pt-4 desktop:py-0"
+          className="bg-gray-800"
           contentClassName="flex w-max min-w-full gap-2"
         >
           {criteria.map((label) => (
@@ -1742,7 +1680,7 @@ function SimilarPanel({
       </div>
       <div
         aria-label={`유사 지역 ${activeRegionIndex + 1} / ${similarRegions.length}`}
-        className="flex justify-center gap-1 desktop:hidden"
+        className="flex justify-center gap-1 pt-4 desktop:hidden"
       >
         {similarRegions.map((region, index) => (
           <button
@@ -1926,20 +1864,24 @@ function createScoreComparisonItems(
 function createScoreMetrics(
   metrics: RegionAnalysisMetric[] | undefined,
 ): ScoreMetricView[] {
-  return (metrics ?? []).filter(hasVisiblePercentile).map((metric) => ({
-    description:
-      SCORE_METRIC_DESCRIPTIONS[
-        metric.display_name
-          .replace(/[\s·ㆍ]/g, "")
-          .replace("지하철접근성", "지하철역접근성")
-      ],
-    label: metric.display_name,
-    tone: metric.percentile_label === "bottom" ? "low" : "high",
-    value: formatPercentile(
-      metric.percentile_label ?? undefined,
-      metric.display_percent ?? undefined,
-    ),
-  }));
+  return (metrics ?? []).filter(hasVisiblePercentile).map((metric) => {
+    const name = metric.display_name
+      .replace(/[\s·ㆍ]/g, "")
+      .replace("지하철접근성", "지하철역접근성");
+    const isFavorable = LOWER_IS_BETTER_METRICS.has(name)
+      ? metric.percentile_label === "bottom"
+      : metric.percentile_label === "top";
+
+    return {
+      description: SCORE_METRIC_DESCRIPTIONS[name],
+      label: metric.display_name,
+      tone: isFavorable ? "high" : "low",
+      value: formatPercentile(
+        metric.percentile_label ?? undefined,
+        metric.display_percent ?? undefined,
+      ),
+    };
+  });
 }
 
 /**

@@ -20,7 +20,7 @@ import Tooltip from "@/components/common/Tooltip";
 import CustomLoadingView from "@/components/custom/CustomLoadingView";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
 import { createComparison, getComparison } from "@/src/apis/comparison";
-import IcErrorX from "@/src/assets/icon/ic_error_x.svg";
+import ErrorIcon from "@/components/common/ErrorIcon";
 import { hasApiBaseUrl } from "@/src/lib/api";
 import { COLORS } from "@/src/lib/colors";
 import {
@@ -561,9 +561,9 @@ function ComparisonStateView({ onRetry, state }: ComparisonStateViewProps) {
 function EmptyComparisonPanel() {
   return (
     <section className="flex min-h-56 flex-col items-center justify-center px-6 text-center desktop:h-[533px] desktop:min-h-0 desktop:rounded-xl desktop:bg-gray-700">
-      <IcErrorX
-        aria-hidden="true"
-        className="hidden desktop:mb-2.5 desktop:block desktop:size-[100px]"
+      <ErrorIcon
+        variant="x-dark"
+        className="hidden desktop:mb-2.5 desktop:flex"
       />
       <p className="text-gray-300 typo-body1-r-15">
         아직 비교할 동네가 없어요.
