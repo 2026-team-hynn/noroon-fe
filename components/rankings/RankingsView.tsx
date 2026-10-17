@@ -19,6 +19,7 @@ import PageError from "@/components/common/PageError";
 import RegionCard from "@/components/common/RegionCard";
 import Search from "@/components/common/Search";
 import SidePanel from "@/components/common/SidePanel";
+import { DESKTOP_SIDE_PANEL_WIDTH } from "@/src/lib/map-layout";
 import NaverMapCanvas from "@/components/home/NaverMapCanvas";
 import { useCompareItems } from "@/providers/CompareItemsProvider";
 import {
@@ -488,6 +489,7 @@ function RankingMap({
       <NaverMapCanvas
         center={center}
         centerUpdateKey={centerUpdateKey}
+        centerInsetLeft={isSidePanelOpen ? DESKTOP_SIDE_PANEL_WIDTH : 0}
         currentLocation={currentLocation}
         onRegionSelect={onRegionSelect}
         onViewportChange={onViewportChange}

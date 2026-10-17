@@ -62,7 +62,7 @@ export default function FloatingActionButton({
           <span className="relative size-6 shrink-0">
             <IcCrosshairDesktop
               aria-hidden="true"
-              className="absolute -left-px -top-px"
+              className="absolute -left-[0.75px] -top-[0.75px]"
               focusable="false"
             />
           </span>
@@ -71,7 +71,7 @@ export default function FloatingActionButton({
             aria-hidden="true"
             className={`size-6 ${iconColor}`}
             focusable="false"
-            strokeWidth={2}
+            strokeWidth={variant === "location" ? 1.5 : 2}
           />
         )}
       </span>

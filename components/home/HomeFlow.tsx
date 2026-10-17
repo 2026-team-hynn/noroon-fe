@@ -595,6 +595,7 @@ export default function HomeFlow({
             <MapLayer
               center={center}
               centerUpdateKey={centerUpdateKey}
+              centerInsetLeft={isSidePanelOpen ? DESKTOP_SIDE_PANEL_WIDTH : 0}
               currentLocation={currentLocation}
               focusedRegion={
                 shouldFocusRequestedRegion ? routedSelectedRegion : null
@@ -633,6 +634,7 @@ export default function HomeFlow({
 }
 
 interface MapLayerProps {
+  centerInsetLeft?: number;
   center: MapCenter;
   centerUpdateKey: number;
   currentLocation: MapCenter | null;
@@ -659,6 +661,7 @@ interface MapLayerProps {
  * @author 목소연
  */
 function MapLayer({
+  centerInsetLeft = 0,
   onBackgroundClick,
   center,
   centerUpdateKey,
@@ -683,6 +686,7 @@ function MapLayer({
       <NaverMapCanvas
         center={center}
         centerUpdateKey={centerUpdateKey}
+        centerInsetLeft={centerInsetLeft}
         currentLocation={currentLocation}
         focusedRegion={focusedRegion}
         focusBoundsOptions={focusBoundsOptions}

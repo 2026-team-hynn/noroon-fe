@@ -38,6 +38,7 @@ interface MapCenter {
 interface NaverMapCanvasProps {
   center: MapCenter;
   centerUpdateKey?: number;
+  centerInsetLeft?: number;
   currentLocation?: MapCenter | null;
   initialCenter?: MapCenter;
   initialPanOffsetX?: number;
@@ -134,6 +135,7 @@ function getNaverMaps(): NaverMapsNamespace | null {
 export default function NaverMapCanvas({
   center,
   centerUpdateKey = 0,
+  centerInsetLeft = 0,
   currentLocation,
   focusedRegion,
   focusBoundsOptions,
@@ -650,7 +652,16 @@ export default function NaverMapCanvas({
 
     lastAppliedCenterUpdateKeyRef.current = centerUpdateKey;
 
-    const nextCenter = new maps.LatLng(center.lat, center.lng);
+    const requestedCenter = new maps.LatLng(center.lat, center.lng);
+    const projection = mapRef.current.getProjection();
+    const point = projection.fromCoordToPoint(requestedCenter);
+    // Shift the map center left so the requested location sits in the visible area.
+    const nextCenter = centerInsetLeft > 0
+      ? projection.fromPointToCoord(new maps.Point(
+          point.x - centerInsetLeft / 2 / projection.factor(mapRef.current.getZoom()),
+          point.y,
+        ))
+      : requestedCenter;
 
     if (mapRef.current.panTo) {
       mapRef.current.panTo(nextCenter);
@@ -658,7 +669,7 @@ export default function NaverMapCanvas({
     }
 
     mapRef.current.setCenter(nextCenter);
-  }, [center.lat, center.lng, centerUpdateKey, isMapReady]);
+  }, [center.lat, center.lng, centerUpdateKey, centerInsetLeft, isMapReady]);
 
   useEffect(() => {
     const maps = getNaverMaps();
