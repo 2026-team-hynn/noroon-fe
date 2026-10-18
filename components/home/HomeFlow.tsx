@@ -339,8 +339,7 @@ export default function HomeFlow({
   const [compareNoticeReason, setCompareNoticeReason] = useState<CompareNoticeReason>("limit");
   const [isCompareLimitToastVisible, setIsCompareLimitToastVisible] =
     useState(false);
-  const [isTooltipVisible, setIsTooltipVisible] = useState(true);
-  const [isMobileTooltipVisible, setIsMobileTooltipVisible] = useState(false);
+  const [isTooltipVisible, setIsTooltipVisible] = useState(false);
   const routedSelectedRegion = useMemo(() => {
     if (
       !requestedRegionCode ||
@@ -387,24 +386,13 @@ export default function HomeFlow({
   }, [initializeCurrentLocation]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setIsTooltipVisible(false);
-    }, HOME_TOOLTIP_DURATION_MS);
-
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
     if (isDesktopViewport === null) {
       return;
     }
 
     const timer = window.setTimeout(() => {
-      if (
-        consumeFirstHomeTooltip(getStoredSession()?.sessionId) &&
-        !isDesktopViewport
-      ) {
-        setIsMobileTooltipVisible(true);
+      if (consumeFirstHomeTooltip(getStoredSession()?.sessionId)) {
+        setIsTooltipVisible(true);
       }
     }, 0);
 
@@ -412,16 +400,16 @@ export default function HomeFlow({
   }, [isDesktopViewport]);
 
   useEffect(() => {
-    if (!isMobileTooltipVisible) {
+    if (!isTooltipVisible) {
       return;
     }
 
     const timer = window.setTimeout(() => {
-      setIsMobileTooltipVisible(false);
+      setIsTooltipVisible(false);
     }, HOME_TOOLTIP_DURATION_MS);
 
     return () => window.clearTimeout(timer);
-  }, [isMobileTooltipVisible]);
+  }, [isTooltipVisible]);
 
   useEffect(
     () => () => {
@@ -565,7 +553,7 @@ export default function HomeFlow({
             isCompareLimitToastVisible={isCompareLimitToastVisible}
             isSideMenuOpen={isMobileSideMenuOpen}
             isRegionSheetOpen={isMobileRegionSheetOpen}
-            isTooltipVisible={isMobileTooltipVisible}
+            isTooltipVisible={isTooltipVisible}
             onCompareAdd={addCompareItem}
             onCompareClick={() => handleMobileMenuRouteClick(ROUTES.compare)}
             onCurrentLocationClick={moveToCurrentLocation}
