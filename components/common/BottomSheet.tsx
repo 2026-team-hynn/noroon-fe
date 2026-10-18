@@ -19,8 +19,8 @@ type BottomSheetVariant = "map" | "onboarding";
 type BottomSheetState = "collapsed" | "default" | "long";
 type BottomSheetPresentation = "fixed" | "inline" | "contained";
 
-function ReservedSheetScrollArea(props: React.ComponentProps<typeof ScrollArea>) {
-  return <ScrollArea {...props} variant="reserved" />;
+function OverlaySheetScrollArea(props: React.ComponentProps<typeof ScrollArea>) {
+  return <ScrollArea {...props} variant="overlay" />;
 }
 
 interface BottomSheetRegionData {
@@ -465,7 +465,7 @@ export default function BottomSheet({
     setDragDeltaY(0);
   };
 
-  const ContentContainer = variant === "map" ? "div" : ReservedSheetScrollArea;
+  const ContentContainer = variant === "map" ? "div" : OverlaySheetScrollArea;
 
   return (
     <section
