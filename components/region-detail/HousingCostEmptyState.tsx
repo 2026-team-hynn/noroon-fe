@@ -19,7 +19,7 @@ export default function HousingCostEmptyState({
 
   return (
     <div
-      className={`flex h-[208px] flex-col items-center justify-center gap-3 rounded-xl px-3 py-6 ${isLight ? "bg-gray-100" : "bg-gray-700"}`}
+      className={`flex h-48 flex-col items-center justify-center gap-3 rounded-xl px-3 py-[13.5px] ${isLight ? "bg-gray-100" : "bg-gray-700"}`}
     >
       <ErrorIcon variant={isLight ? "x-light" : "x-dark"} />
       <p

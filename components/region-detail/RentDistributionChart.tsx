@@ -41,10 +41,10 @@ interface DistributionPoint {
 type RentDistributionChartStyle = CSSProperties &
   Record<`--rent-chart-${string}`, string>;
 
-const RENT_CHART_GRAPH_TOP = 62;
-const RENT_CHART_GRAPH_HEIGHT = 115;
+const RENT_CHART_GRAPH_TOP = 64;
+const RENT_CHART_GRAPH_HEIGHT = 114.5;
 const RENT_CHART_LABEL_OFFSET = 48;
-const RENT_CHART_LABEL_MIN_TOP = 8;
+const RENT_CHART_LABEL_MIN_TOP = 13.5;
 const RENT_CHART_LABEL_MAX_TOP = 114;
 const RENT_CHART_HORIZONTAL_INSET = 12;
 const RENT_CHART_LABEL_COLLISION_GAP = 8;
@@ -72,9 +72,6 @@ function createRentDistributionChartStyle(
 
   return {
     "--rent-chart-bg": isWhiteVariant ? COLORS.gray[100] : COLORS.gray[700],
-    "--rent-chart-caption": isWhiteVariant
-      ? COLORS.gray[500]
-      : COLORS.gray[300],
     "--rent-chart-city-fill": isWhiteVariant
       ? COLORS.gray[500]
       : COLORS.gray[100],
@@ -231,12 +228,12 @@ export default function RentDistributionChart({
   return (
     <figure
       aria-label={`${housingType} ${contractType === "jeonse" ? "전세" : "월세"} 분포. 동네 평균 ${neighborhoodValueText}, 서울시 평균 ${cityValueText}`}
-      className="pointer-events-none relative h-[207px] select-none overflow-hidden rounded-xl bg-[var(--rent-chart-bg)]"
+      className="pointer-events-none relative h-48 select-none overflow-hidden rounded-xl bg-[var(--rent-chart-bg)]"
       ref={chartRef}
       role="img"
       style={chartStyle}
     >
-      <div className="absolute inset-x-3 bottom-[30px] top-[62px]">
+      <div className="absolute inset-x-3 bottom-[13.5px] top-16">
         <ResponsiveContainer height="100%" width="100%">
           <ComposedChart
             key={chartAnimationKey}
@@ -342,7 +339,7 @@ export default function RentDistributionChart({
                 x1="0"
                 x2="0"
                 y1="0"
-                y2="115"
+                y2={RENT_CHART_GRAPH_HEIGHT}
               >
                 <stop offset="0%" stopColor="var(--rent-chart-neighborhood-line)" />
                 <stop
@@ -362,7 +359,7 @@ export default function RentDistributionChart({
                 x1="0"
                 x2="0"
                 y1="0"
-                y2="115"
+                y2={RENT_CHART_GRAPH_HEIGHT}
               >
                 <stop offset="0%" stopColor="var(--rent-chart-city-line)" />
                 <stop
