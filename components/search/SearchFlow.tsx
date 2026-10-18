@@ -673,7 +673,7 @@ function SearchLandingView({
   }
 
   return (
-    <ScrollArea variant="reserved" className="flex-1 px-4 pt-2 pb-8">
+    <ScrollArea variant="reserved" showScrollbar={false} className="flex-1 px-4 pt-2 pb-8">
       <RecentSearchSection
         onKeywordClick={onRecentKeywordClick}
         recentKeywords={recentKeywords}

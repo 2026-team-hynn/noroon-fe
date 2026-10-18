@@ -272,6 +272,7 @@ export default function OverlayScrollbar({
       aria-valuemax={0}
       aria-valuenow={0}
       tabIndex={-1}
+      data-page={page}
       data-orientation={orientation}
       data-theme={theme}
       className={`overlay-scrollbar ${page ? "fixed z-[9999]" : "absolute z-10"}`}

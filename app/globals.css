@@ -139,6 +139,26 @@ html:has([data-page="region-detail"]) {
   scrollbar-gutter: stable;
 }
 
+@media (max-width: 63.999rem) {
+  html,
+  body {
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
+  }
+
+  html:has([data-page="region-detail"]) {
+    scrollbar-gutter: auto;
+  }
+
+  .overlay-scrollbar[data-page="true"] {
+    display: none;
+  }
+}
+
 html:has([data-browser-theme="dark"]),
 body:has([data-browser-theme="dark"]),
 html:has([data-browser-theme="responsive"]),

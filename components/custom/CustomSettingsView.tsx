@@ -68,7 +68,7 @@ export default function CustomSettingsView() {
         <header className="sticky top-0 z-30 shrink-0 bg-white">
           <AppHeader onBackClick={() => router.back()} variant="none" />
         </header>
-        <ScrollArea variant="reserved" className="flex-1 pt-2">
+        <ScrollArea variant="reserved" showScrollbar={false} className="flex-1 pt-2">
           <PriorityPanel
             draggedIndex={draggedIndex}
             onDragEnd={() => setDraggedIndex(null)}

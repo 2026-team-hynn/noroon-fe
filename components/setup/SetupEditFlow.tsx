@@ -458,6 +458,7 @@ export default function SetupEditFlow({
       <section className="relative flex h-dvh w-full flex-col justify-between overflow-hidden desktop:hidden">
         <ScrollArea
           variant="reserved"
+          showScrollbar={false}
           className="min-h-0 w-full"
           contentClassName="flex flex-col gap-2"
         >
