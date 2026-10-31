@@ -68,6 +68,13 @@ import {
 } from "@/src/lib/housing";
 import { createRegionDetailRoute, ROUTES } from "@/src/lib/routes";
 import { clearStoredSession, getStoredSession } from "@/src/lib/session";
+import {
+  getYouthHousingPinPolicies,
+  YOUTH_HOUSING_PINS,
+  YOUTH_POLICY_SIGUNGU_NAME,
+  type YouthHousingPin,
+  type YouthPolicy,
+} from "@/src/lib/youthHousing";
 import type { NaverMapFitBoundsOptions } from "@/src/types/naver-map";
 import type { OnboardingDetailResponse } from "@/src/types/onboarding";
 import type {
@@ -326,6 +333,8 @@ export default function HomeFlow({
   const [regions, setRegions] = useState<MapRegionFeature[]>([]);
   const [selectedMapRegion, setSelectedMapRegion] =
     useState<MapRegionFeature | null>(null);
+  const [selectedHousingPin, setSelectedHousingPin] =
+    useState<YouthHousingPin | null>(null);
   const [ignoredRequestedRegionCode, setIgnoredRequestedRegionCode] = useState<
     string | null
   >(null);
@@ -452,10 +461,49 @@ export default function HomeFlow({
 
   const handleRegionSelect = useCallback((region: MapRegionFeature) => {
     setSelectedMapRegion(region);
+    setSelectedHousingPin(null);
     setIsMobileRegionSheetOpen(true);
     setIgnoredRequestedRegionCode(null);
     setIsSidePanelOpen(true);
   }, []);
+
+  const handleHousingPinSelect = useCallback(
+    (pin: YouthHousingPin) => {
+      setSelectedHousingPin(pin);
+      setSelectedMapRegion(null);
+      setIgnoredRequestedRegionCode(requestedRegionCode ?? null);
+      setIsSidePanelOpen(true);
+      moveToMapCenter({ lat: pin.lat, lng: pin.lng });
+    },
+    [moveToMapCenter, requestedRegionCode],
+  );
+
+  const findHousingPinRegion = (pin: YouthHousingPin) =>
+    regions.find(
+      (region) =>
+        region.sigungu_name === YOUTH_POLICY_SIGUNGU_NAME &&
+        region.region_name === pin.regionName,
+    ) ?? null;
+
+  const goToHousingPinPolicy = (pin: YouthHousingPin) => {
+    const region = findHousingPinRegion(pin);
+
+    if (!region) {
+      return;
+    }
+
+    router.push(
+      `${createRegionDetailRoute(region.region_code, "home")}&tab=policy`,
+    );
+  };
+
+  const selectHousingPinRegion = (pin: YouthHousingPin) => {
+    const region = findHousingPinRegion(pin);
+
+    if (region) {
+      handleRegionSelect(region);
+    }
+  };
 
   const handleMapBackgroundClick = useCallback(() => {
     setSelectedMapRegion(null);
@@ -468,6 +516,7 @@ export default function HomeFlow({
 
     if (!open) {
       setSelectedMapRegion(null);
+      setSelectedHousingPin(null);
       setIgnoredRequestedRegionCode(requestedRegionCode ?? null);
     }
   };
@@ -589,12 +638,15 @@ export default function HomeFlow({
                 shouldFocusRequestedRegion ? routedSelectedRegion : null
               }
               focusBoundsOptions={DESKTOP_REGION_FOCUS_BOUNDS_OPTIONS}
+              housingPins={YOUTH_HOUSING_PINS}
               initialCenter={DEFAULT_MAP_CENTER}
               initialPanOffsetX={DESKTOP_INITIAL_MAP_PAN_OFFSET_X}
               isInitialLocationReady={isInitialLocationReady}
+              onHousingPinSelect={handleHousingPinSelect}
               onRegionSelect={handleRegionSelect}
               onViewportChange={updateViewport}
               regions={regions}
+              selectedHousingPinId={selectedHousingPin?.id}
               selectedRegionCode={selectedRegionCode}
               zoom={zoom}
             />
@@ -609,9 +661,12 @@ export default function HomeFlow({
               onCompareClick={() => router.push(ROUTES.compare)}
               onCurrentLocationClick={moveToCurrentLocation}
               onDetailClick={goToSelectedRegionDetail}
+              onHousingPolicyClick={goToHousingPinPolicy}
+              onHousingRegionClick={selectHousingPinRegion}
               onRemoveCompareItem={removeCompareItem}
               onSearchOpen={() => router.push(ROUTES.search)}
               onSidePanelOpenChange={handleSidePanelOpenChange}
+              selectedHousingPin={selectedHousingPin}
               selectedRegion={selectedRegion}
             />
           </div>
@@ -631,10 +686,13 @@ interface MapLayerProps {
   initialCenter?: MapCenter;
   initialPanOffsetX?: number;
   isInitialLocationReady: boolean;
+  housingPins?: readonly YouthHousingPin[];
   zoom: number;
   regions: MapRegionFeature[];
+  selectedHousingPinId?: string;
   selectedRegionCode?: string;
   onViewportChange: (viewport: { center: MapCenter; zoom: number }) => void;
+  onHousingPinSelect?: (pin: YouthHousingPin) => void;
   onRegionSelect: (region: MapRegionFeature) => void;
   onBackgroundClick?: () => void;
 }
@@ -656,12 +714,15 @@ function MapLayer({
   currentLocation,
   focusedRegion,
   focusBoundsOptions,
+  housingPins,
   initialCenter,
   initialPanOffsetX = 0,
   isInitialLocationReady,
+  onHousingPinSelect,
   onRegionSelect,
   onViewportChange,
   regions,
+  selectedHousingPinId,
   selectedRegionCode,
   zoom,
 }: MapLayerProps) {
@@ -678,12 +739,15 @@ function MapLayer({
         currentLocation={currentLocation}
         focusedRegion={focusedRegion}
         focusBoundsOptions={focusBoundsOptions}
+        housingPins={housingPins}
         initialCenter={initialCenter}
         initialPanOffsetX={initialPanOffsetX}
         onBackgroundClick={onBackgroundClick}
+        onHousingPinSelect={onHousingPinSelect}
         onRegionSelect={onRegionSelect}
         onViewportChange={onViewportChange}
         regions={regions}
+        selectedHousingPinId={selectedHousingPinId}
         selectedRegionCode={selectedRegionCode}
         zoom={zoom}
       />
@@ -853,11 +917,14 @@ interface DesktopMapOverlayProps {
   isCompareLimitToastVisible: boolean;
   isSidePanelOpen: boolean;
   isTooltipVisible: boolean;
+  selectedHousingPin: YouthHousingPin | null;
   selectedRegion: MapRegionFeature | null;
   onCompareAdd: () => void;
   onCompareClick: () => void;
   onCurrentLocationClick: () => void;
   onDetailClick: () => void;
+  onHousingPolicyClick: (pin: YouthHousingPin) => void;
+  onHousingRegionClick: (pin: YouthHousingPin) => void;
   onRemoveCompareItem: (id: string) => void;
   onSearchOpen: () => void;
   onSidePanelOpenChange: (open: boolean) => void;
@@ -883,9 +950,12 @@ function DesktopMapOverlay({
   onCompareClick,
   onCurrentLocationClick,
   onDetailClick,
+  onHousingPolicyClick,
+  onHousingRegionClick,
   onRemoveCompareItem,
   onSearchOpen,
   onSidePanelOpenChange,
+  selectedHousingPin,
   selectedRegion,
 }: DesktopMapOverlayProps) {
   return (
@@ -898,7 +968,10 @@ function DesktopMapOverlay({
         <HomeSidePanelContent
           onCompareAdd={onCompareAdd}
           onDetailClick={onDetailClick}
+          onHousingPolicyClick={onHousingPolicyClick}
+          onHousingRegionClick={onHousingRegionClick}
           onSearchClick={onSearchOpen}
+          selectedHousingPin={selectedHousingPin}
           selectedRegion={selectedRegion}
         />
       </SidePanel>
@@ -931,9 +1004,12 @@ function DesktopMapOverlay({
 }
 
 interface HomeSidePanelContentProps {
+  selectedHousingPin?: YouthHousingPin | null;
   selectedRegion: MapRegionFeature | null;
   onCompareAdd: () => void;
   onDetailClick: () => void;
+  onHousingPolicyClick?: (pin: YouthHousingPin) => void;
+  onHousingRegionClick?: (pin: YouthHousingPin) => void;
   onSearchClick: () => void;
 }
 
@@ -949,7 +1025,10 @@ interface HomeSidePanelContentProps {
 function HomeSidePanelContent({
   onCompareAdd,
   onDetailClick,
+  onHousingPolicyClick,
+  onHousingRegionClick,
   onSearchClick,
+  selectedHousingPin,
   selectedRegion,
 }: HomeSidePanelContentProps) {
   return (
@@ -965,7 +1044,14 @@ function HomeSidePanelContent({
         />
       </div>
 
-      {selectedRegion ? (
+      {selectedHousingPin ? (
+        <HomeSidePanelHousingInfo
+          key={selectedHousingPin.id}
+          onPolicyClick={() => onHousingPolicyClick?.(selectedHousingPin)}
+          onRegionClick={() => onHousingRegionClick?.(selectedHousingPin)}
+          pin={selectedHousingPin}
+        />
+      ) : selectedRegion ? (
         <HomeSidePanelRegionSummary
           onCompareAdd={onCompareAdd}
           onDetailClick={onDetailClick}
@@ -1209,6 +1295,160 @@ function HomeSidePanelRegionSummary({
           상세 분석
         </Button>
       </div>
+    </div>
+  );
+}
+
+interface HomeSidePanelHousingInfoProps {
+  pin: YouthHousingPin;
+  onPolicyClick: () => void;
+  onRegionClick: () => void;
+}
+
+/**
+ * @component HomeSidePanelHousingInfo
+ *
+ * @param {HomeSidePanelHousingInfoProps} props - 선택한 청년 주택 핀과 액션입니다.
+ * @returns {JSX.Element} - 청년 주택 공급 정보를 보여주는 사이드패널 본문입니다.
+ * @example <HomeSidePanelHousingInfo pin={pin} />
+ * @note 해커톤 시연용 하드코딩 데이터(src/lib/youthHousing.ts)를 사용합니다.
+ */
+function HomeSidePanelHousingInfo({
+  onPolicyClick,
+  onRegionClick,
+  pin,
+}: HomeSidePanelHousingInfoProps) {
+  const policies = getYouthHousingPinPolicies(pin);
+  const [selectedPolicyId, setSelectedPolicyId] = useState(policies[0].id);
+  const policy =
+    policies.find((item) => item.id === selectedPolicyId) ?? policies[0];
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <ScrollArea
+        variant="overlay"
+        className="flex-1 px-4 pt-2 pb-5"
+        contentClassName="flex flex-col gap-6"
+        showScrollbar={false}
+      >
+        <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-pri-900 typo-body3-m-13">청년 주택</span>
+            <div className="flex min-w-0 items-baseline gap-2">
+              <h2 className="truncate typo-head1-sb-24">{pin.name}</h2>
+              <span className="shrink-0 text-gray-900 typo-body1-r-15">
+                {YOUTH_POLICY_SIGUNGU_NAME} {pin.regionName}
+              </span>
+            </div>
+          </div>
+          <SidePanelInfoRow label="주소">
+            <span className="flex min-h-8 max-w-[260px] items-center rounded bg-gray-100 px-2 py-1 text-right text-black typo-body1-r-15">
+              {pin.address}
+            </span>
+          </SidePanelInfoRow>
+          <SidePanelInfoRow label="공급 유형">
+            <span className="flex h-8 items-center justify-center rounded bg-gray-100 px-2 py-1 text-black typo-body1-r-15">
+              {policy.type}
+            </span>
+          </SidePanelInfoRow>
+        </div>
+
+        <div className="h-px w-full bg-gray-200" />
+
+        <section className="flex flex-col gap-4">
+          {policies.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {policies.map((item) => (
+                <TagButton
+                  aria-pressed={item.id === policy.id}
+                  appearance="filled"
+                  key={item.id}
+                  label={getHousingPolicyTagLabel(item)}
+                  onClick={() => setSelectedPolicyId(item.id)}
+                  size="l"
+                  state={item.id === policy.id ? "on" : "off"}
+                />
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="min-w-0 text-black typo-head3-m-18">
+              {policy.name}
+            </h3>
+            {policy.badge && (
+              <span className="flex h-7 shrink-0 items-center rounded bg-pri-900 px-2 text-white typo-body3-m-13">
+                {policy.badge}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1 rounded-lg bg-pri-50 p-4">
+            <span className="text-pri-900 typo-body3-m-13">핵심 혜택</span>
+            <p className="text-black typo-body1-m-15">{policy.benefit}</p>
+          </div>
+
+          <dl className="flex flex-col gap-3">
+            <HousingPolicyInfoRow label="주관">{policy.provider}</HousingPolicyInfoRow>
+            <HousingPolicyInfoRow label="자격">{policy.eligibility}</HousingPolicyInfoRow>
+            <HousingPolicyInfoRow label="2026 신청">
+              {policy.applyPeriod}
+            </HousingPolicyInfoRow>
+            <HousingPolicyInfoRow label="주기·시기">{policy.cycle}</HousingPolicyInfoRow>
+            <HousingPolicyInfoRow label="중복 여부">{policy.overlap}</HousingPolicyInfoRow>
+            <HousingPolicyInfoRow label="신청처">{policy.contact}</HousingPolicyInfoRow>
+          </dl>
+        </section>
+      </ScrollArea>
+
+      <div className="flex shrink-0 gap-2 bg-white px-4 pt-3 pb-5">
+        <Button
+          className="w-[122px]"
+          leftIcon={null}
+          onClick={onRegionClick}
+          rightIcon={null}
+          size="l"
+          variant="outline"
+        >
+          동네 보기
+        </Button>
+        <Button
+          className="min-w-0 flex-1"
+          leftIcon={null}
+          onClick={onPolicyClick}
+          rightIcon={<IcRight16 aria-hidden="true" className="shrink-0" />}
+          size="l"
+          variant="pri"
+        >
+          {pin.regionName} 지원정책
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** 같은 건물의 민간/공공 공급을 구분하는 짧은 태그 문구입니다. */
+function getHousingPolicyTagLabel(policy: YouthPolicy): string {
+  if (policy.name.includes("(공공)")) return "공공 재공급";
+  if (policy.name.includes("(민간)")) return "민간 임대";
+
+  return policy.type;
+}
+
+interface HousingPolicyInfoRowProps {
+  label: string;
+  children: ReactNode;
+}
+
+function HousingPolicyInfoRow({ children, label }: HousingPolicyInfoRowProps) {
+  return (
+    <div className="flex w-full items-start gap-4">
+      <dt className="w-[72px] shrink-0 text-gray-500 typo-body1-r-15">
+        {label}
+      </dt>
+      <dd className="min-w-0 flex-1 break-keep text-black typo-body1-r-15">
+        {children}
+      </dd>
     </div>
   );
 }

@@ -365,3 +365,88 @@ select {
     max-width: none;
   }
 }
+
+/* 청년 주택 지도 핀 (default / hover / active) */
+.youth-housing-pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: var(--font-pretendard-local), var(--font-pretendard), sans-serif;
+  transform: translate(-50%, -100%);
+  --pin-bg: var(--color-white);
+  --pin-fg: var(--color-pri-900);
+  --pin-border: var(--color-pri-900);
+}
+
+.youth-housing-pin__body {
+  display: flex;
+  height: 36px;
+  min-width: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 2px solid var(--pin-border);
+  border-radius: 18px;
+  background: var(--pin-bg);
+  color: var(--pin-fg);
+  padding: 0 7px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 18%);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
+}
+
+.youth-housing-pin__icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.youth-housing-pin__name {
+  display: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 140%;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.youth-housing-pin__tail {
+  width: 0;
+  height: 0;
+  margin-top: -1px;
+  border-top: 8px solid var(--pin-border);
+  border-right: 6px solid transparent;
+  border-left: 6px solid transparent;
+}
+
+.youth-housing-pin:hover {
+  --pin-bg: var(--color-pri-50);
+}
+
+.youth-housing-pin:hover .youth-housing-pin__body {
+  padding: 0 10px 0 8px;
+  transform: translateY(-2px);
+}
+
+.youth-housing-pin:hover .youth-housing-pin__name,
+.youth-housing-pin[data-active="true"] .youth-housing-pin__name {
+  display: inline;
+}
+
+.youth-housing-pin[data-active="true"] {
+  --pin-bg: var(--color-pri-900);
+  --pin-fg: var(--color-white);
+  --pin-border: var(--color-pri-900);
+}
+
+.youth-housing-pin[data-active="true"] .youth-housing-pin__body {
+  height: 40px;
+  border-radius: 20px;
+  padding: 0 12px 0 10px;
+}

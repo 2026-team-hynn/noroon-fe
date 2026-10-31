@@ -11,7 +11,7 @@ interface RegionDetailPageProps {
   params: Promise<{
     regionId: string;
   }>;
-  searchParams: Promise<{ from?: string }>;
+  searchParams: Promise<{ from?: string; tab?: string }>;
 }
 
 /**
@@ -28,10 +28,11 @@ export default async function RegionDetailPage({
   searchParams,
 }: RegionDetailPageProps) {
   const { regionId } = await params;
-  const { from } = await searchParams;
+  const { from, tab } = await searchParams;
 
   return (
     <RegionDetailView
+      initialTab={tab}
       regionId={regionId}
       origin={getRegionDetailOrigin(from)}
     />

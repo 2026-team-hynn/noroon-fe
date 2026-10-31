@@ -13,6 +13,7 @@ import {
 
 import { COLORS } from "@/src/lib/colors";
 import { getMapSigunguBoundaries } from "@/src/lib/regions";
+import type { YouthHousingPin } from "@/src/lib/youthHousing";
 import type {
   NaverMap,
   NaverMapFitBoundsOptions,
@@ -44,13 +45,18 @@ interface NaverMapCanvasProps {
   initialPanOffsetX?: number;
   focusedRegion?: MapRegionFeature | null;
   focusBoundsOptions?: NaverMapFitBoundsOptions;
+  housingPins?: readonly YouthHousingPin[];
   regions: MapRegionFeature[];
+  selectedHousingPinId?: string;
   selectedRegionCode?: string;
   zoom?: number;
   onViewportChange?: (viewport: { center: MapCenter; zoom: number }) => void;
+  onHousingPinSelect?: (pin: YouthHousingPin) => void;
   onRegionSelect: (region: MapRegionFeature) => void;
   onBackgroundClick?: () => void;
 }
+
+const EMPTY_HOUSING_PINS: readonly YouthHousingPin[] = [];
 
 const NAVER_MAP_SCRIPT_ID = "naver-map-sdk";
 const NAVER_MAP_CALLBACK_NAME = "noroonNaverMapReady";
@@ -66,6 +72,8 @@ const NAVER_MAP_READY_INTERVAL_MS = 50;
 const REGION_LABEL_MARKER_Z_INDEX = 10;
 const SELECTED_REGION_LABEL_MARKER_Z_INDEX = 20;
 const CURRENT_LOCATION_MARKER_Z_INDEX = 30;
+const HOUSING_PIN_MARKER_Z_INDEX = 25;
+const SELECTED_HOUSING_PIN_MARKER_Z_INDEX = 28;
 const SIGUNGU_BOUNDARY_Z_INDEX = 1;
 const SIGUNGU_LABEL_MARKER_Z_INDEX = 5;
 const REGION_BOUNDARY_Z_INDEX = 2;
@@ -139,12 +147,15 @@ export default function NaverMapCanvas({
   currentLocation,
   focusedRegion,
   focusBoundsOptions,
+  housingPins = EMPTY_HOUSING_PINS,
   initialCenter,
   initialPanOffsetX = 0,
   onBackgroundClick,
+  onHousingPinSelect,
   onRegionSelect,
   onViewportChange,
   regions: sourceRegions,
+  selectedHousingPinId,
   selectedRegionCode,
   zoom = DEFAULT_ZOOM,
 }: NaverMapCanvasProps) {
@@ -174,6 +185,9 @@ export default function NaverMapCanvas({
   const polygonsRef = useRef<NaverMapPolygon[]>([]);
   const regionMarkersRef = useRef<RegionLabelMarker[]>([]);
   const currentLocationMarkerRef = useRef<NaverMapMarker | null>(null);
+  const housingPinMarkersRef = useRef<NaverMapMarker[]>([]);
+  const housingPinListenersRef = useRef<NaverMapListener[]>([]);
+  const onHousingPinSelectRef = useRef(onHousingPinSelect);
   const listenersRef = useRef<NaverMapListener[]>([]);
   const sigunguListenersRef = useRef<NaverMapListener[]>([]);
   const viewportListenersRef = useRef<NaverMapListener[]>([]);
@@ -201,6 +215,10 @@ export default function NaverMapCanvas({
   useEffect(() => {
     onViewportChangeRef.current = onViewportChange;
   }, [onViewportChange]);
+
+  useEffect(() => {
+    onHousingPinSelectRef.current = onHousingPinSelect;
+  }, [onHousingPinSelect]);
 
   useEffect(() => {
     zoomRef.current = zoom;
@@ -286,6 +304,7 @@ export default function NaverMapCanvas({
         );
         updateRegionLabelMarkerVisibility(map, regionMarkersRef.current);
         updateSigunguBoundaryVisibility(map, sigunguOverlaysRef.current);
+        updateHousingPinVisibility(map, housingPinMarkersRef.current);
         updateRenderableRegionCodes(
           map,
           regionsRef.current,
@@ -710,7 +729,50 @@ export default function NaverMapCanvas({
     mapRef.current.setZoom(zoom);
     updateRegionLabelMarkerVisibility(mapRef.current, regionMarkersRef.current);
     updateSigunguBoundaryVisibility(mapRef.current, sigunguOverlaysRef.current);
+    updateHousingPinVisibility(mapRef.current, housingPinMarkersRef.current);
   }, [isMapReady, zoom]);
+
+  useEffect(() => {
+    const maps = getNaverMaps();
+
+    if (!isMapReady || !maps || !mapRef.current) {
+      return;
+    }
+
+    const map = mapRef.current;
+
+    housingPins.forEach((pin) => {
+      const isSelected = pin.id === selectedHousingPinId;
+      const marker = new maps.Marker({
+        icon: {
+          anchor: new maps.Point(0, 0),
+          content: createHousingPinMarkerContent(pin, isSelected),
+        },
+        map,
+        position: new maps.LatLng(pin.lat, pin.lng),
+        zIndex: isSelected
+          ? SELECTED_HOUSING_PIN_MARKER_Z_INDEX
+          : HOUSING_PIN_MARKER_Z_INDEX,
+      });
+      const clickListener = maps.Event.addListener(marker, "click", () =>
+        onHousingPinSelectRef.current?.(pin),
+      );
+
+      housingPinMarkersRef.current.push(marker);
+      housingPinListenersRef.current.push(clickListener);
+    });
+
+    updateHousingPinVisibility(map, housingPinMarkersRef.current);
+
+    return () => {
+      housingPinListenersRef.current.forEach((listener) =>
+        maps.Event.removeListener(listener),
+      );
+      housingPinMarkersRef.current.forEach((marker) => marker.setMap(null));
+      housingPinListenersRef.current = [];
+      housingPinMarkersRef.current = [];
+    };
+  }, [housingPins, isMapReady, selectedHousingPinId]);
 
   useEffect(() => {
     const maps = getNaverMaps();
@@ -1745,6 +1807,60 @@ function createCurrentLocationMarkerContent(): string {
       ></span>
     </div>
   `;
+}
+
+/**
+ * @function createHousingPinMarkerContent
+ *
+ * @param {YouthHousingPin} pin - 지도에 표시할 청년 주택입니다.
+ * @param {boolean} isSelected - 사이드패널에 열린 주택인지 여부입니다.
+ * @returns {string} - 네이버 Marker icon content HTML입니다.
+ * @example createHousingPinMarkerContent(pin, false)
+ * @note default/hover/active 스타일은 globals.css의 .youth-housing-pin에서 관리합니다.
+ */
+function createHousingPinMarkerContent(
+  pin: YouthHousingPin,
+  isSelected: boolean,
+): string {
+  const label = escapeHtml(pin.name);
+
+  return `
+    <button
+      aria-label="${label} 청년 주택 정보 보기"
+      aria-pressed="${isSelected}"
+      class="youth-housing-pin"
+      data-active="${isSelected}"
+      type="button"
+    >
+      <span class="youth-housing-pin__body">
+        <svg aria-hidden="true" class="youth-housing-pin__icon" fill="none" viewBox="0 0 24 24">
+          <path d="M3.5 10.5 12 3.5l8.5 7" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+          <path d="M5.5 9v11.5h13V9" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/>
+          <path d="M10 20.5v-5.5h4v5.5" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/>
+        </svg>
+        <span class="youth-housing-pin__name">${label}</span>
+      </span>
+      <span aria-hidden="true" class="youth-housing-pin__tail"></span>
+    </button>
+  `;
+}
+
+/**
+ * @function updateHousingPinVisibility
+ *
+ * @param {NaverMap} map - 현재 네이버 지도 인스턴스입니다.
+ * @param {NaverMapMarker[]} markers - 청년 주택 핀 마커 목록입니다.
+ * @returns {void}
+ * @example updateHousingPinVisibility(map, markers)
+ * @note 법정동 라벨이 노출되는 줌부터 핀을 함께 보여줍니다.
+ */
+function updateHousingPinVisibility(
+  map: NaverMap,
+  markers: NaverMapMarker[],
+): void {
+  const shouldShow = map.getZoom() >= REGION_LABEL_MIN_ZOOM;
+
+  markers.forEach((marker) => marker.setMap(shouldShow ? map : null));
 }
 
 /**

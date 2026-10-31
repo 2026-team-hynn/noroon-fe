@@ -74,14 +74,23 @@ import type {
   HousingCostByHousingType,
 } from "@/src/types/housing";
 
+import {
+  getYouthPolicies,
+  isYouthPolicyRegion,
+  YOUTH_POLICY_CATEGORIES,
+  type YouthPolicyCategory,
+} from "@/src/lib/youthHousing";
+
 import HousingCostEmptyState from "./HousingCostEmptyState";
 import RentDistributionChart from "./RentDistributionChart";
+import YouthPolicyCard from "./YouthPolicyCard";
 
-type DetailTab = "rent" | "score" | "similar";
+type DetailTab = "rent" | "score" | "similar" | "policy";
 
 interface RegionDetailViewProps {
   regionId: string;
   origin: RegionDetailOrigin;
+  initialTab?: string;
 }
 
 type ScoreCategory = "교통" | "생활편의" | "안전" | "소음" | "인구특성";
@@ -144,12 +153,16 @@ const SCORE_METRIC_DESCRIPTIONS: Record<string, string> = {
     "최근 5년 동안 해당 지역에서 발생한 소음·진동 관련 민원이 얼마나 많은지를 나타내요.",
 };
 
-function createDetailTabs(contractType: "jeonse" | "monthly") {
+function createDetailTabs(
+  contractType: "jeonse" | "monthly",
+  hasYouthPolicy: boolean,
+) {
   return [
     { label: getHousingCostLabel(contractType), value: "rent" },
     { label: "세부 점수", value: "score" },
     { label: "유사 지역", value: "similar" },
-  ] as const;
+    ...(hasYouthPolicy ? [{ label: "지원정책", value: "policy" }] : []),
+  ];
 }
 
 const POPULATION_AGE_BACKGROUND_CLASSES = [
@@ -217,9 +230,11 @@ function getStationLines(lines: string[]): string[] {
 export default function RegionDetailView({
   regionId,
   origin,
+  initialTab,
 }: RegionDetailViewProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<DetailTab>("rent");
+  const requestedTab: DetailTab = initialTab === "policy" ? "policy" : "rent";
+  const [selectedTab, setActiveTab] = useState<DetailTab>(requestedTab);
   const [openModal, setOpenModal] = useState<"map" | "estate" | null>(null);
   const [footerHeight, setFooterHeight] = useState(0);
   const [regionDetail, setRegionDetail] = useState<RegionDetailResponse | null>(
@@ -240,7 +255,13 @@ export default function RegionDetailView({
   const [headerHeight, setHeaderHeight] = useState(0);
   const footerRef = useRef<HTMLElement>(null);
   const tabBarRef = useRef<HTMLDivElement>(null);
-  const previousActiveTabRef = useRef<DetailTab>("rent");
+  const hasYouthPolicy = regionDetail ? isYouthPolicyRegion(regionDetail) : false;
+  // 지원정책 데이터가 없는 지역에서 policy 탭이 요청되면 기본 탭을 보여줍니다.
+  const activeTab: DetailTab =
+    selectedTab === "policy" && regionDetail && !hasYouthPolicy
+      ? "rent"
+      : selectedTab;
+  const previousActiveTabRef = useRef<DetailTab>(requestedTab);
   const compareItems = useCompareItems((state) => state.items);
   const addStoredCompareItem = useCompareItems((state) => state.addItem);
   const removeStoredCompareItem = useCompareItems((state) => state.removeItem);
@@ -469,7 +490,10 @@ export default function RegionDetailView({
         onboardingSetup.housing_budget,
       )
     : "상관 없음";
-  const detailTabs = createDetailTabs(regionDetail.housing_cost.contract_type);
+  const detailTabs = createDetailTabs(
+    regionDetail.housing_cost.contract_type,
+    hasYouthPolicy,
+  );
   const regionSearchQuery = encodeURIComponent(
     `${regionDetail.sigungu_name} ${regionDetail.region_name}`,
   );
@@ -633,6 +657,13 @@ export default function RegionDetailView({
                       origin={origin}
                       commuteTargetName={commuteTargetName}
                       isCommuteTargetMatched={isCommuteTargetMatched}
+                    />
+                  )}
+                  {activeTab === "policy" && (
+                    <PolicyPanel
+                      key={regionDetail.region_code}
+                      regionName={regionDetail.region_name}
+                      tabs={detailTabBar}
                     />
                   )}
                 </div>
@@ -990,6 +1021,60 @@ function RentPanel({
       ) : (
         <HousingCostEmptyState regionName={regionDetail.region_name} />
       )}
+    </div>
+  );
+}
+
+/** 해커톤 시연용: 관악구 신림·봉천·남현동 청년 주거 지원정책 탭입니다. */
+function PolicyPanel({
+  regionName,
+  tabs,
+}: {
+  regionName: string;
+  tabs: ReactNode;
+}) {
+  const [selectedCategory, setSelectedCategory] =
+    useState<YouthPolicyCategory>("rental");
+  const chipAnchorRef = useRef<HTMLDivElement>(null);
+  const policies = getYouthPolicies(regionName, selectedCategory);
+
+  const handleCategoryChange = (category: YouthPolicyCategory) => {
+    setSelectedCategory(category);
+    scrollToAnchor(chipAnchorRef.current);
+  };
+
+  return (
+    <div className="relative grid content-start gap-0 desktop:min-h-[inherit]">
+      <div
+        aria-hidden="true"
+        className="absolute top-0 h-0 scroll-mt-[138px] desktop:scroll-mt-[var(--detail-header-height)]"
+        ref={chipAnchorRef}
+      />
+      <DetailPanelNavigation tabs={tabs}>
+        <ScrollArea
+          variant="overlay"
+          orientation="horizontal"
+          theme="dark"
+          className="bg-gray-800"
+          contentClassName="flex w-max min-w-full gap-2"
+        >
+          {YOUTH_POLICY_CATEGORIES.map(({ label, value }) => (
+            <TagButton
+              aria-pressed={selectedCategory === value}
+              key={value}
+              label={`${label} ${getYouthPolicies(regionName, value).length}`}
+              onClick={() => handleCategoryChange(value)}
+              size="l"
+              state={selectedCategory === value ? "on" : "off"}
+            />
+          ))}
+        </ScrollArea>
+      </DetailPanelNavigation>
+      <div className="grid gap-4 pb-6 desktop:grid-cols-2">
+        {policies.map((policy) => (
+          <YouthPolicyCard key={policy.id} policy={policy} />
+        ))}
+      </div>
     </div>
   );
 }
