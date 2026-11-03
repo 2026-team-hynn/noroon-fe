@@ -20,6 +20,8 @@ export interface YouthPolicy {
   contact: string;
   /** 카드 상단에 강조할 상태 문구입니다. */
   badge?: string;
+  /** 헤더 화살표 아이콘을 눌렀을 때 새 탭으로 열 공고 링크입니다. */
+  url?: string;
 }
 
 export interface YouthHousingPin {
@@ -85,7 +87,7 @@ const POLICIES: Record<string, YouthPolicy> = {
     eligibility: "19~39세 무주택",
     overlap: "기존 계약자·당첨자(예비 포함) 신청 불가",
     cycle: "수시(2026년 1회)",
-    applyPeriod: "10.12~10.14(서류심사 10.15)",
+    applyPeriod: "10.12~10.14(심사 발표 10.15 17:00)",
     contact: "centersquaresnu.com · 02-877-0708",
   },
   sillimPublicResupply: {
@@ -296,6 +298,7 @@ const POLICIES: Record<string, YouthPolicy> = {
     cycle: "연 1회(3월 말 공고)",
     applyPeriod: "04.06 09:00~04.13 18:00(발표 5월)",
     contact: "관악구 행정접수",
+    url: "https://www.gwanak.go.kr/site/gwanak/ex/bbsNew/View.do?not_ancmt_mgt_no=40631&typeCode=1",
   },
   seoulBrokerageMoving: {
     id: "seoulBrokerageMoving",
@@ -447,7 +450,7 @@ export const YOUTH_HOUSING_PINS: readonly YouthHousingPin[] = [
     id: "pin-center-square",
     name: "센터스퀘어 서울대점",
     regionName: "신림동",
-    address: "서울 관악구 신림로 99 (신림동 240-3)",
+    address: "서울 관악구 신림로 91 (신림동 240-3)",
     lat: 37.4727,
     lng: 126.9343,
     policyIds: ["centerSquare", "sillimPublicResupply"],

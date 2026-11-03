@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import IcBack from "@/src/assets/icon/ic_back.svg";
 import type { YouthPolicy } from "@/src/lib/youthHousing";
 
 interface YouthPolicyCardProps {
@@ -78,7 +79,29 @@ export default function YouthPolicyCard({ policy }: YouthPolicyCardProps) {
             </span>
           )}
         </div>
-        <h3 className="text-white typo-head3-m-18">{policy.name}</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="min-w-0 text-white typo-head3-m-18">{policy.name}</h3>
+          {/* Figma: 20px 영역 안 8×16 쉐브론(ic_back 좌우반전), stroke 1.6 white.
+              SVGO가 ic_back의 viewBox를 제거하므로 직접 넣어야 크기에 맞춰 축소됩니다. */}
+          {policy.url ? (
+            <a
+              aria-label={`${policy.name} 공고 보기`}
+              className="flex size-5 shrink-0 items-center justify-center"
+              href={policy.url}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              <ChevronIcon />
+            </a>
+          ) : (
+            <span
+              aria-hidden="true"
+              className="flex size-5 shrink-0 items-center justify-center"
+            >
+              <ChevronIcon />
+            </span>
+          )}
+        </div>
       </header>
 
       <div className="flex flex-col gap-1 rounded-lg bg-gray-600 p-4">
@@ -113,6 +136,17 @@ export default function YouthPolicyCard({ policy }: YouthPolicyCardProps) {
         </span>
       </footer>
     </article>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <IcBack
+      aria-hidden="true"
+      className="size-[19.2px] -scale-x-100 [&_path]:stroke-white [&_path]:stroke-[1.6] [&_path]:[vector-effect:non-scaling-stroke]"
+      focusable="false"
+      viewBox="0 0 24 24"
+    />
   );
 }
 
